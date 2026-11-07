@@ -1,0 +1,58 @@
+"""页面基类：统一滚动区域、懒刷新机制。"""
+from __future__ import annotations
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import QScrollArea, QVBoxLayout, QWidget
+
+
+class BasePage(QWidget):
+    def __init__(self, services, context, parent=None):
+        super().__init__(parent)
+        self.services = services
+        self.context = context
+        self._dirty = True
+        self.setObjectName("PageBody")
+        self._build()
+
+    def _build(self) -> None:  # pragma: no cover - 子类实现
+        raise NotImplementedError
+
+    def refresh(self) -> None:  # pragma: no cover - 子类实现
+        pass
+
+    def on_show(self) -> None:
+        if self._dirty:
+            self.refresh()
+
+    def mark_dirty(self) -> None:
+        self._dirty = True
+
+    def after_refresh(self) -> None:
+        self._dirty = False
+
+
+class ScrollPage(BasePage):
+    def __init__(self, services, context, parent=None, margins=(28, 24, 28, 26), spacing: int = 16):
+        self._margins = margins
+        self._spacing = spacing
+        super().__init__(services, context, parent)
+
+    def _build(self) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QScrollArea.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.container = QWidget()
+        self.container.setObjectName("PageBody")
+        self.content = QVBoxLayout(self.container)
+        self.content.setContentsMargins(*self._margins)
+        self.content.setSpacing(self._spacing)
+        self.scroll.setWidget(self.container)
+        outer.addWidget(self.scroll)
+        self.build_content()
+
+    def build_content(self) -> None:  # pragma: no cover - 子类实现
+        raise NotImplementedError

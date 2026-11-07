@@ -1,0 +1,353 @@
+"""数据统计页：周 / 月 / 近 30 天回顾，包含真实数据生成的结论。"""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QCursor
+from PyQt5.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+
+from ...utils import format_hours, format_minutes, format_money, format_money_short, today
+from .. import theme
+from ..charts import BarChart, DonutChart, HBarChart
+from ..components import (
+    Card,
+    Dot,
+    PageHeader,
+    ProgressLine,
+    SectionHeader,
+    StatCard,
+    clear_layout,
+    make_button,
+    make_icon_button,
+    make_label,
+)
+from .base import ScrollPage
+
+
+class StatsPage(ScrollPage):
+    def __init__(self, services, context):
+        self.mode = "week"
+        self.offset = 0
+        super().__init__(services, context)
+
+    def build_content(self) -> None:
+        self.header = PageHeader("数据统计", "所有结论都由真实记录计算得出，不使用模拟数据。")
+        segment_frame = QFrame()
+        segment_frame.setStyleSheet("QFrame { background: #EDF1F8; border-radius: 10px; }")
+        segment_layout = QHBoxLayout(segment_frame)
+        segment_layout.setContentsMargins(3, 3, 3, 3)
+        segment_layout.setSpacing(2)
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        for key, text in (("week", "本周"), ("month", "本月"), ("days30", "近 30 天")):
+            button = QPushButton(text)
+            button.setObjectName("Segment")
+            button.setCheckable(True)
+            button.setCursor(QCursor(Qt.PointingHandCursor))
+            button.setProperty("mode", key)
+            button.setFixedHeight(30)
+            group.addButton(button)
+            if key == "week":
+                button.setChecked(True)
+            segment_layout.addWidget(button)
+        group.buttonClicked.connect(self._on_mode)
+        self.header.actions.addWidget(segment_frame)
+        self.header.actions.addSpacing(6)
+        self.prev_btn = make_icon_button("chevron-left", "上一个周期")
+        self.next_btn = make_icon_button("chevron-right", "下一个周期")
+        self.prev_btn.clicked.connect(lambda: self._shift(-1))
+        self.next_btn.clicked.connect(lambda: self._shift(1))
+        self.header.actions.addWidget(self.prev_btn)
+        self.header.actions.addWidget(self.next_btn)
+        self.reset_btn = make_button("回到本期", "Ghost")
+        self.reset_btn.clicked.connect(self._reset)
+        self.header.actions.addWidget(self.reset_btn)
+        self.content.addWidget(self.header)
+
+        # 结论
+        self.insight_card = Card(padding=(22, 18, 22, 18), spacing=8)
+        insight_head = QHBoxLayout()
+        insight_head.setSpacing(8)
+        insight_head.addWidget(make_label("本期回顾", "H2"))
+        self.range_label = make_label("", "Muted")
+        insight_head.addWidget(self.range_label)
+        insight_head.addStretch(1)
+        insight_head.addWidget(make_label("由真实记录自动生成", "Muted"))
+        self.insight_card.body.addLayout(insight_head)
+        self.insight_box = QVBoxLayout()
+        self.insight_box.setSpacing(6)
+        self.insight_card.body.addLayout(self.insight_box)
+        self.content.addWidget(self.insight_card)
+
+        stats = QHBoxLayout()
+        stats.setSpacing(14)
+        self.time_stat = StatCard("记录时间", "clock", theme.PRIMARY)
+        self.money_stat = StatCard("总支出", "wallet", "#F5A623")
+        self.schedule_stat = StatCard("日程完成率", "calendar", theme.PURPLE)
+        self.habit_stat = StatCard("习惯完成率", "check", "#2FA8A0")
+        for card in (self.time_stat, self.money_stat, self.schedule_stat, self.habit_stat):
+            stats.addWidget(card, 1)
+        self.content.addLayout(stats)
+
+        row1 = QHBoxLayout()
+        row1.setSpacing(14)
+        time_cat_card = Card()
+        time_cat_card.body.addWidget(SectionHeader("时间投向", "按活动类别汇总"))
+        self.time_hbar = HBarChart(value_formatter=lambda value: format_minutes(int(value), compact=True))
+        time_cat_card.body.addWidget(self.time_hbar)
+        time_cat_card.body.addStretch(1)
+        row1.addWidget(time_cat_card, 1)
+
+        expense_cat_card = Card()
+        expense_cat_card.body.addWidget(SectionHeader("消费结构", "按类别汇总"))
+        exp_body = QHBoxLayout()
+        exp_body.setSpacing(10)
+        self.expense_donut = DonutChart()
+        self.expense_donut.setMinimumWidth(160)
+        self.expense_donut.setMaximumWidth(180)
+        exp_body.addWidget(self.expense_donut)
+        self.expense_legend = QVBoxLayout()
+        self.expense_legend.setSpacing(7)
+        exp_body.addLayout(self.expense_legend, 1)
+        expense_cat_card.body.addLayout(exp_body)
+        expense_cat_card.body.addStretch(1)
+        row1.addWidget(expense_cat_card, 1)
+        self.content.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        row2.setSpacing(14)
+        daily_time_card = Card()
+        daily_time_card.body.addWidget(SectionHeader("每日时间", "单位：小时"))
+        self.daily_time_chart = BarChart(
+            color=theme.PRIMARY, value_formatter=lambda value: format_minutes(int(value))
+        )
+        daily_time_card.body.addWidget(self.daily_time_chart, 1)
+        row2.addWidget(daily_time_card, 1)
+
+        daily_money_card = Card()
+        daily_money_card.body.addWidget(SectionHeader("每日支出", "单位：元"))
+        self.daily_money_chart = BarChart(
+            color="#F5A623", value_formatter=lambda value: format_money(int(value))
+        )
+        daily_money_card.body.addWidget(self.daily_money_chart, 1)
+        row2.addWidget(daily_money_card, 1)
+        self.content.addLayout(row2)
+
+        monthly_card = Card()
+        monthly_card.body.addWidget(SectionHeader("近 6 个月支出", "按月汇总，观察长期变化"))
+        self.monthly_chart = BarChart(
+            color="#F5A623", value_formatter=lambda value: format_money(int(value))
+        )
+        self.monthly_chart.setMinimumHeight(170)
+        monthly_card.body.addWidget(self.monthly_chart)
+        self.content.addWidget(monthly_card)
+
+        row3 = QHBoxLayout()
+        row3.setSpacing(14)
+        habit_card = Card()
+        habit_card.body.addWidget(SectionHeader("习惯完成情况", "本周期内各习惯完成率"))
+        self.habit_rates_box = QVBoxLayout()
+        self.habit_rates_box.setSpacing(10)
+        habit_card.body.addLayout(self.habit_rates_box)
+        habit_card.body.addStretch(1)
+        row3.addWidget(habit_card, 1)
+
+        schedule_card = Card()
+        schedule_card.body.addWidget(SectionHeader("日程执行", "不含已取消的日程"))
+        self.schedule_value = make_label("", size=34, weight=700)
+        self.schedule_sub = make_label("", "Muted")
+        schedule_card.body.addWidget(self.schedule_value)
+        schedule_card.body.addWidget(self.schedule_sub)
+        self.schedule_bar = ProgressLine(height=9)
+        schedule_card.body.addWidget(self.schedule_bar)
+        self.schedule_breakdown = make_label("", "Muted")
+        schedule_card.body.addWidget(self.schedule_breakdown)
+        schedule_card.body.addStretch(1)
+        row3.addWidget(schedule_card, 1)
+        self.content.addLayout(row3)
+        self.content.addStretch(1)
+
+    # ------------------------------------------------------------ 周期计算
+    def _period(self) -> tuple[date, date, str, str]:
+        if self.mode == "week":
+            base = today() + timedelta(days=7 * self.offset)
+            start = base - timedelta(days=base.weekday())
+            end = start + timedelta(days=6)
+            label = "本周" if self.offset == 0 else ("上周" if self.offset == -1 else f"{-self.offset} 周前")
+            return start, end, label, ("上周" if self.offset == 0 else "上一周期")
+        if self.mode == "month":
+            ref = today().replace(day=1)
+            month = ref.month + self.offset
+            year = ref.year
+            while month < 1:
+                month += 12
+                year -= 1
+            while month > 12:
+                month -= 12
+                year += 1
+            start = date(year, month, 1)
+            if month == 12:
+                end = date(year + 1, 1, 1) - timedelta(days=1)
+            else:
+                end = date(year, month + 1, 1) - timedelta(days=1)
+            label = "本月" if self.offset == 0 else ("上月" if self.offset == -1 else f"{year} 年 {month} 月")
+            return start, end, label, ("上月" if self.offset == 0 else "上一周期")
+        end = today() + timedelta(days=30 * self.offset)
+        start = end - timedelta(days=29)
+        label = "近 30 天" if self.offset == 0 else "前 30 天"
+        return start, end, label, ("前 30 天" if self.offset == 0 else "上一周期")
+
+    def _on_mode(self, button) -> None:
+        self.mode = button.property("mode")
+        self.offset = 0
+        self.refresh()
+
+    def _shift(self, direction: int) -> None:
+        new_offset = self.offset + direction
+        if new_offset > 0:
+            return
+        self.offset = new_offset
+        self.refresh()
+
+    def _reset(self) -> None:
+        self.offset = 0
+        self.refresh()
+
+    # ------------------------------------------------------------ 刷新
+    def refresh(self) -> None:
+        start, end, label, prev_label = self._period()
+        self.next_btn.setEnabled(self.offset < 0)
+        self.range_label.setText(
+            f"{start.year} 年 {start.month} 月 {start.day} 日 – {end.month} 月 {end.day} 日"
+        )
+        current = self.services.stats.build(start, end, label)
+        prev_start, prev_end = self.services.stats.previous_period(start, end)
+        previous = self.services.stats.build(prev_start, prev_end, prev_label)
+
+        # 结论
+        clear_layout(self.insight_box)
+        for line in self.services.stats.insights(start, end, label, prev_label):
+            row = QWidget()
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(8)
+            dot = Dot(theme.PRIMARY, 6)
+            layout.addWidget(dot, 0, Qt.AlignTop)
+            text = make_label(line, "Secondary", wrap=True)
+            layout.addWidget(text, 1)
+            self.insight_box.addWidget(row)
+
+        # 指标
+        self.time_stat.set_value(format_hours(current.time_minutes) if current.time_minutes else "0 小时")
+        days_with_time = sum(1 for minutes in self.services.time.range_summary(start, end)[2].values() if minutes)
+        self.time_stat.set_sub(f"{days_with_time} 天有记录")
+        if previous.time_minutes:
+            diff = current.time_minutes - previous.time_minutes
+            self.time_stat.set_delta(
+                f"较{prev_label} {'+' if diff >= 0 else '−'}{format_hours(abs(diff))}",
+                "primary",
+            )
+        else:
+            self.time_stat.set_delta("", "muted")
+
+        self.money_stat.set_value(format_money(current.expense_fen))
+        days = max(1, (end - start).days + 1)
+        self.money_stat.set_sub(f"日均 {format_money(int(current.expense_fen / days))}")
+        if previous.expense_fen:
+            diff = current.expense_fen - previous.expense_fen
+            self.money_stat.set_delta(
+                f"较{prev_label} {'+' if diff >= 0 else '−'}{format_money_short(abs(diff))}",
+                "down" if diff > 0 else "up" if diff < 0 else "muted",
+            )
+        else:
+            self.money_stat.set_delta("", "muted")
+
+        self.schedule_stat.set_value(f"{current.schedule_rate:.0f}%" if current.schedule_total else "—")
+        self.schedule_stat.set_sub(f"完成 {current.schedule_done} / {current.schedule_total}")
+        if previous.schedule_total:
+            diff = current.schedule_rate - previous.schedule_rate
+            self.schedule_stat.set_delta(
+                f"{'+' if diff >= 0 else '−'}{abs(diff):.0f} pp",
+                "up" if diff > 0 else "down" if diff < 0 else "muted",
+            )
+        else:
+            self.schedule_stat.set_delta("", "muted")
+
+        habit_rates = [item for item in current.habit_rates if item[2] > 0]
+        average = sum(rate for _, rate, _ in habit_rates) / len(habit_rates) if habit_rates else 0
+        self.habit_stat.set_value(f"{average:.0f}%" if habit_rates else "—")
+        self.habit_stat.set_sub(f"{len(habit_rates)} 个习惯有打卡")
+        self.habit_stat.set_delta(label, "muted")
+
+        # 图表
+        self.time_hbar.set_data(
+            [(name, minutes, color) for name, minutes, color in current.time_by_category]
+        )
+        self.expense_donut.set_data(
+            [(name, amount, color) for name, amount, color in current.expense_by_category],
+            center_title=format_money_short(current.expense_fen) if current.expense_fen else "¥0",
+            center_sub="总支出",
+        )
+        clear_layout(self.expense_legend)
+        if not current.expense_by_category:
+            self.expense_legend.addWidget(make_label("暂无支出记录", "Muted", wrap=True))
+            self.expense_legend.addStretch(1)
+        else:
+            for name, amount, color in current.expense_by_category[:5]:
+                row = QHBoxLayout()
+                row.setSpacing(6)
+                row.addWidget(Dot(color, 8))
+                row.addWidget(make_label(name, "Secondary"))
+                row.addStretch(1)
+                row.addWidget(make_label(format_money(amount), "Secondary", weight=600))
+                self.expense_legend.addLayout(row)
+            self.expense_legend.addStretch(1)
+
+        time_series = self.services.stats.daily_time_series(start, end)
+        money_series = self.services.stats.daily_expense_series(start, end)
+        self.daily_time_chart.set_data(
+            [(f"{day.month}/{day.day}", minutes) for day, minutes in time_series],
+            color=theme.PRIMARY,
+        )
+        self.daily_money_chart.set_data(
+            [(f"{day.month}/{day.day}", fen) for day, fen in money_series], color="#F5A623"
+        )
+        monthly = self.services.expense.month_trend(6)
+        self.monthly_chart.set_data(
+            [(f"{int(key.split('-')[1])} 月", amount) for key, amount in monthly],
+            color="#F5A623",
+        )
+
+        # 习惯列表
+        clear_layout(self.habit_rates_box)
+        if not current.habit_rates:
+            self.habit_rates_box.addWidget(make_label("还没有建立习惯。", "Muted"))
+        else:
+            for name, rate, done_days in current.habit_rates[:6]:
+                row = QVBoxLayout()
+                row.setSpacing(4)
+                head = QHBoxLayout()
+                head.addWidget(make_label(name, "Secondary", weight=500))
+                head.addStretch(1)
+                head.addWidget(make_label(f"{done_days} 天 · {rate:.0f}%", "Muted"))
+                row.addLayout(head)
+                bar = ProgressLine(height=6)
+                bar.set_value(rate, theme.SUCCESS)
+                row.addWidget(bar)
+                container = QWidget()
+                container.setLayout(row)
+                self.habit_rates_box.addWidget(container)
+
+        # 日程
+        self.schedule_value.setText(
+            f"{current.schedule_rate:.0f}%" if current.schedule_total else "—"
+        )
+        self.schedule_sub.setText(
+            f"完成 {current.schedule_done} 项 · 共 {current.schedule_total} 项" if current.schedule_total else "本周期没有日程"
+        )
+        self.schedule_bar.set_value(current.schedule_rate, theme.PURPLE)
+        stats = self.services.schedule.stats(start, end)
+        self.schedule_breakdown.setText(
+            f"已完成 {stats['done']} · 待完成 {stats['pending']} · 已取消 {stats['cancelled']}"
+        )

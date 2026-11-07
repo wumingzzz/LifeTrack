@@ -1,0 +1,311 @@
+"""设置页：数据备份与导出、预算、分类管理、关于。"""
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from PyQt5.QtCore import QUrl, Qt
+from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtWidgets import (
+    QFileDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ... import config
+from ...models import Category
+from ...utils import format_money, today
+from .. import theme
+from ..components import (
+    Card,
+    ConfirmDialog,
+    Dot,
+    PageHeader,
+    ProgressLine,
+    SectionHeader,
+    clear_layout,
+    divider,
+    make_button,
+    make_icon_button,
+    make_label,
+)
+from ..dialogs.settings_dialogs import BudgetDialog, CategoryDialog
+from .base import ScrollPage
+
+
+class SettingsPage(ScrollPage):
+    def _build_refs(self) -> None:
+        self._budget_status = None
+
+    def build_content(self) -> None:
+        self.header = PageHeader("设置", "数据保存在本机，离线可用；建议定期备份。")
+        self.content.addWidget(self.header)
+
+        top = QHBoxLayout()
+        top.setSpacing(14)
+        self.content.addLayout(top)
+
+        # 数据与备份
+        data_card = Card(padding=(22, 18, 22, 18), spacing=10)
+        data_card.body.addWidget(SectionHeader("数据与备份", "SQLite 单文件数据库，可直接复制保存"))
+        path_label = make_label(str(config.DATA_DIR), "Secondary", wrap=True)
+        path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        path_label.setStyleSheet(
+            f"background: #F7F9FD; border: 1px solid {theme.BORDER_SOFT}; border-radius: 8px;"
+            f"padding: 9px 12px; color: {theme.TEXT_SECONDARY}; font-size: 12px;"
+        )
+        data_card.body.addWidget(path_label)
+        self.last_backup_label = make_label("", "Muted")
+        data_card.body.addWidget(self.last_backup_label)
+
+        buttons = QGridLayout()
+        buttons.setHorizontalSpacing(8)
+        buttons.setVerticalSpacing(8)
+        open_btn = make_button("打开数据目录", "Secondary", "folder")
+        backup_btn = make_button("立即备份", "Secondary", "download")
+        restore_btn = make_button("从备份恢复", "Secondary", "upload")
+        export_time_btn = make_button("导出时间 CSV", "Secondary", "download")
+        export_expense_btn = make_button("导出花销 CSV", "Secondary", "download")
+        open_export_btn = make_button("打开导出目录", "Secondary", "folder")
+        open_btn.clicked.connect(self._open_data_dir)
+        backup_btn.clicked.connect(self._backup_now)
+        restore_btn.clicked.connect(self._restore)
+        export_time_btn.clicked.connect(self._export_time)
+        export_expense_btn.clicked.connect(self._export_expense)
+        open_export_btn.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(config.EXPORT_DIR)))
+        )
+        for index, button in enumerate(
+            (open_btn, backup_btn, restore_btn, export_time_btn, export_expense_btn, open_export_btn)
+        ):
+            buttons.addWidget(button, index // 3, index % 3)
+        data_card.body.addLayout(buttons)
+        data_card.body.addWidget(
+            make_label(
+                "恢复备份会用备份文件替换当前数据库；恢复前会自动生成一份安全备份。",
+                "Muted",
+                wrap=True,
+            )
+        )
+        top.addWidget(data_card, 5)
+
+        right = QVBoxLayout()
+        right.setSpacing(14)
+        self.budget_card = Card(padding=(20, 16, 20, 16), spacing=8)
+        budget_head = QHBoxLayout()
+        budget_head.addWidget(make_label("本月预算", "H2"))
+        budget_head.addStretch(1)
+        budget_btn = make_button("设置", "Ghost")
+        budget_btn.clicked.connect(self._edit_budget)
+        budget_head.addWidget(budget_btn)
+        self.budget_card.body.addLayout(budget_head)
+        self.budget_value = make_label("", "StatValueSmall")
+        self.budget_card.body.addWidget(self.budget_value)
+        self.budget_sub = make_label("", "Muted")
+        self.budget_card.body.addWidget(self.budget_sub)
+        self.budget_bar = ProgressLine(height=8)
+        self.budget_card.body.addWidget(self.budget_bar)
+        right.addWidget(self.budget_card)
+
+        about_card = Card(padding=(20, 16, 20, 16), spacing=6)
+        about_card.body.addWidget(make_label("关于 LifeTrack", "H2"))
+        about_card.body.addWidget(
+            make_label(f"版本 {config.APP_VERSION} · Windows 桌面版", "Secondary")
+        )
+        about_card.body.addWidget(
+            make_label("Python 3 + PyQt5 + SQLite，图表为自绘组件，无联网依赖。", "Muted", wrap=True)
+        )
+        about_card.body.addWidget(
+            make_label("所有日记、花销与时间记录只保存在本机，不会上传。", "Muted", wrap=True)
+        )
+        right.addWidget(about_card)
+        right.addStretch(1)
+        top.addLayout(right, 4)
+
+        # 分类管理
+        self.categories_card = Card(padding=(22, 18, 22, 18), spacing=10)
+        cat_head = SectionHeader("分类管理", "分类颜色会同步用于图表与标签")
+        self.categories_card.body.addWidget(cat_head)
+        columns = QHBoxLayout()
+        columns.setSpacing(20)
+        self.time_cat_box = QVBoxLayout()
+        self.time_cat_box.setSpacing(4)
+        self.expense_cat_box = QVBoxLayout()
+        self.expense_cat_box.setSpacing(4)
+        columns.addLayout(self._category_column("时间分类", "time", self.time_cat_box), 1)
+        columns.addLayout(self._category_column("花销分类", "expense", self.expense_cat_box), 1)
+        self.categories_card.body.addLayout(columns)
+        self.content.addWidget(self.categories_card)
+        self.content.addStretch(1)
+
+    def _category_column(self, title: str, kind: str, box: QVBoxLayout) -> QVBoxLayout:
+        column = QVBoxLayout()
+        column.setSpacing(6)
+        head = QHBoxLayout()
+        head.addWidget(make_label(title, "H3"))
+        head.addStretch(1)
+        add_btn = make_button("新增", "Ghost", "plus")
+        add_btn.clicked.connect(lambda: self._add_category(kind))
+        head.addWidget(add_btn)
+        column.addLayout(head)
+        column.addLayout(box)
+        return column
+
+    # ------------------------------------------------------------ 数据操作
+    def _open_data_dir(self) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(config.DATA_DIR)))
+
+    def _backup_now(self) -> None:
+        try:
+            path = self.services.backup.backup_now("manual")
+        except Exception as exc:
+            self.context.toast(f"备份失败：{exc}", "error")
+            return
+        self._refresh_backup_label()
+        self.context.notify(f"备份完成：{path.name}")
+
+    def _restore(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "选择备份文件", str(config.BACKUP_DIR), "SQLite 数据库 (*.db)"
+        )
+        if not path:
+            return
+        if not ConfirmDialog.ask(
+            self,
+            "从备份恢复？",
+            "当前数据会被备份文件覆盖，恢复前会自动保存一份当前数据的备份。",
+            "恢复",
+        ):
+            return
+        try:
+            safety = self.services.backup.restore(path)
+        except Exception as exc:
+            self.context.toast(f"恢复失败：{exc}", "error")
+            return
+        self.context.notify(f"已恢复备份（恢复前的数据保存在 {safety.name}）")
+        self.refresh()
+
+    def _export_time(self) -> None:
+        earliest = self.services.time_repo.earliest_date()
+        if not earliest:
+            self.context.toast("还没有时间记录可以导出", "error")
+            return
+        start = date.fromisoformat(earliest)
+        end = today()
+        default = config.EXPORT_DIR / f"时间记录_{start}_{end}.csv"
+        path, _ = QFileDialog.getSaveFileName(self, "导出时间记录", str(default), "CSV 文件 (*.csv)")
+        if not path:
+            return
+        try:
+            target, count = self.services.backup.export_time_csv(start, end, path)
+        except Exception as exc:
+            self.context.toast(f"导出失败：{exc}", "error")
+            return
+        self.context.notify(f"已导出 {count} 条时间记录")
+
+    def _export_expense(self) -> None:
+        earliest = self.services.expense_repo.earliest_date()
+        if not earliest:
+            self.context.toast("还没有花销记录可以导出", "error")
+            return
+        start = date.fromisoformat(earliest)
+        end = today()
+        default = config.EXPORT_DIR / f"花销记录_{start}_{end}.csv"
+        path, _ = QFileDialog.getSaveFileName(self, "导出花销记录", str(default), "CSV 文件 (*.csv)")
+        if not path:
+            return
+        try:
+            target, count = self.services.backup.export_expense_csv(start, end, path)
+        except Exception as exc:
+            self.context.toast(f"导出失败：{exc}", "error")
+            return
+        self.context.notify(f"已导出 {count} 条花销记录")
+
+    # ------------------------------------------------------------ 预算与分类
+    def _edit_budget(self) -> None:
+        now = today()
+        dialog = BudgetDialog(self.services, now.year, now.month, self)
+        if dialog.exec_():
+            self.context.notify("预算已更新")
+            self.refresh()
+
+    def _add_category(self, kind: str) -> None:
+        dialog = CategoryDialog(self.services, kind, self)
+        if dialog.exec_():
+            self.context.notify("分类已创建")
+            self.refresh()
+
+    def _edit_category(self, category: Category) -> None:
+        dialog = CategoryDialog(self.services, category.kind, self, category)
+        if dialog.exec_():
+            self.context.notify("分类已更新")
+            self.refresh()
+
+    def _delete_category(self, category: Category) -> None:
+        used = self.services.categories.usage_count(category.id)
+        message = f"分类「{category.name}」将被删除。"
+        if used:
+            message += f"\n已有 {used} 条记录使用该分类，删除后会显示为「未分类」，记录本身不会被删除。"
+        if ConfirmDialog.ask(self, "删除分类？", message, "删除"):
+            self.services.categories.delete(category.id)
+            self.context.notify("分类已删除")
+            self.refresh()
+
+    # ------------------------------------------------------------ 刷新
+    def _refresh_backup_label(self) -> None:
+        backups = self.services.backup.list_backups()
+        if backups:
+            newest = backups[0]
+            stamp = datetime.fromtimestamp(newest.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+            size_kb = max(1, newest.stat().st_size // 1024)
+            self.last_backup_label.setText(f"最近备份：{stamp} · {size_kb} KB · 共 {len(backups)} 份")
+        else:
+            self.last_backup_label.setText("还没有备份，建议点击「立即备份」生成第一份。")
+
+    def refresh(self) -> None:
+        self._refresh_backup_label()
+        now = today()
+        status = self.services.expense.budget_status(now.year, now.month)
+        if status.has_budget:
+            self.budget_value.setText(f"{format_money(status.spent_fen)} / {format_money(status.budget_fen)}")
+            if status.remaining_fen >= 0:
+                self.budget_sub.setText(f"剩余 {format_money(status.remaining_fen)} · 已用 {status.percent:.0f}%")
+                self.budget_bar.set_value(status.percent, theme.PRIMARY)
+            else:
+                self.budget_sub.setText(f"已超支 {format_money(-status.remaining_fen)}")
+                self.budget_bar.set_value(100, theme.DANGER)
+        else:
+            self.budget_value.setText("尚未设置")
+            self.budget_sub.setText(f"{now.year} 年 {now.month} 月 · 点击「设置」填写预算")
+            self.budget_bar.set_value(0)
+
+        self._fill_categories("time", self.time_cat_box)
+        self._fill_categories("expense", self.expense_cat_box)
+
+    def _fill_categories(self, kind: str, box: QVBoxLayout) -> None:
+        clear_layout(box)
+        categories = self.services.categories.list(kind, include_inactive=True)
+        for index, category in enumerate(categories):
+            used = self.services.categories.usage_count(category.id)
+            row = QWidget()
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(2, 7, 2, 7)
+            layout.setSpacing(8)
+            layout.addWidget(Dot(category.color, 10))
+            layout.addWidget(make_label(category.name, "Secondary"))
+            if not category.is_active:
+                layout.addWidget(make_label("已停用", "Muted"))
+            layout.addStretch(1)
+            layout.addWidget(make_label(f"{used} 条记录", "Muted"))
+            edit_btn = make_icon_button("edit", "编辑")
+            edit_btn.clicked.connect(lambda _checked=False, c=category: self._edit_category(c))
+            delete_btn = make_icon_button("trash", "删除")
+            delete_btn.clicked.connect(lambda _checked=False, c=category: self._delete_category(c))
+            layout.addWidget(edit_btn)
+            layout.addWidget(delete_btn)
+            box.addWidget(row)
+            if index < len(categories) - 1:
+                box.addWidget(divider())
+        if not categories:
+            box.addWidget(make_label("还没有分类。", "Muted"))

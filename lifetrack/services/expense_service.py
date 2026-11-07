@@ -1,0 +1,141 @@
+"""花销业务逻辑：金额校验、日/月汇总、预算执行情况。"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+
+from ..models import Expense
+from ..repo.categories import CategoryRepo
+from ..repo.expenses import BudgetRepo, ExpenseRepo
+from ..utils import days_between, format_money, parse_amount_to_fen, month_bounds
+
+
+class ExpenseValidationError(ValueError):
+    pass
+
+
+@dataclass
+class ExpenseDaySummary:
+    day: date
+    total_fen: int
+    count: int
+    entries: list[Expense] = field(default_factory=list)
+    by_category: list[tuple[str, int, str]] = field(default_factory=list)
+
+
+@dataclass
+class BudgetStatus:
+    month: str
+    budget_fen: int | None
+    spent_fen: int
+    remaining_fen: int | None
+    percent: float
+
+    @property
+    def has_budget(self) -> bool:
+        return self.budget_fen is not None and self.budget_fen > 0
+
+
+class ExpenseService:
+    def __init__(
+        self, repo: ExpenseRepo, budgets: BudgetRepo, categories: CategoryRepo
+    ) -> None:
+        self.repo = repo
+        self.budgets = budgets
+        self.categories = categories
+
+    def _validate_category(self, category_id: int | None) -> None:
+        if category_id is None:
+            return
+        category = self.categories.get(category_id)
+        if category is None or category.kind != "expense":
+            raise ExpenseValidationError("请选择一个有效的消费分类")
+
+    def add(
+        self, day: date, amount_text: str, category_id: int | None, note: str = ""
+    ) -> int:
+        try:
+            fen = parse_amount_to_fen(amount_text)
+        except ValueError as exc:
+            raise ExpenseValidationError(str(exc)) from exc
+        self._validate_category(category_id)
+        return self.repo.create(day, fen, category_id, note)
+
+    def update(
+        self, expense_id: int, day: date, amount_text: str, category_id: int | None, note: str = ""
+    ) -> None:
+        try:
+            fen = parse_amount_to_fen(amount_text)
+        except ValueError as exc:
+            raise ExpenseValidationError(str(exc)) from exc
+        self._validate_category(category_id)
+        self.repo.update(expense_id, day, fen, category_id, note)
+
+    def delete(self, expense_id: int) -> None:
+        self.repo.delete(expense_id)
+
+    # ------------------------------------------------------------ 汇总
+    def day_summary(self, day: date) -> ExpenseDaySummary:
+        entries = self.repo.list_for_day(day)
+        total = sum(e.amount_fen for e in entries)
+        buckets: dict[tuple[str, str], int] = {}
+        for entry in entries:
+            key = (entry.category_name, entry.category_color)
+            buckets[key] = buckets.get(key, 0) + entry.amount_fen
+        by_category = sorted(
+            ((name, fen, color) for (name, color), fen in buckets.items()),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+        return ExpenseDaySummary(
+            day=day, total_fen=total, count=len(entries), entries=entries, by_category=by_category
+        )
+
+    def month_summary(self, year: int, month: int):
+        start, end = month_bounds(year, month)
+        key = f"{year:04d}-{month:02d}"
+        total = self.repo.total_for_range(start, end)
+        by_category = [
+            (name, amount, color)
+            for _category_id, name, color, amount in self.repo.by_category(start, end)
+        ]
+        daily = self.repo.daily_totals(start, end)
+        return {
+            "month": key,
+            "start": start,
+            "end": end,
+            "total_fen": total,
+            "by_category": by_category,
+            "daily": daily,
+            "days": days_between(start, end),
+        }
+
+    def budget_status(self, year: int, month: int) -> BudgetStatus:
+        key = f"{year:04d}-{month:02d}"
+        start, end = month_bounds(year, month)
+        budget = self.budgets.get(key)
+        spent = self.repo.total_for_range(start, end)
+        remaining = None if budget is None else budget - spent
+        percent = 0.0 if not budget else spent / budget * 100
+        return BudgetStatus(key, budget, spent, remaining, percent)
+
+    def set_budget(self, year: int, month: int, amount_text: str) -> None:
+        key = f"{year:04d}-{month:02d}"
+        text = (amount_text or "").strip()
+        if not text:
+            self.budgets.clear(key)
+            return
+        try:
+            fen = parse_amount_to_fen(text)
+        except ValueError as exc:
+            raise ExpenseValidationError(str(exc)) from exc
+        self.budgets.set(key, fen)
+
+    def month_trend(self, months: int = 6, until: date | None = None) -> list[tuple[str, int]]:
+        return self.repo.monthly_totals(months, until)
+
+    def describe_day(self, day: date) -> str:
+        total = self.repo.total_for_day(day)
+        if total <= 0:
+            return "今天还没有花销记录"
+        return f"今日支出 {format_money(total)}"

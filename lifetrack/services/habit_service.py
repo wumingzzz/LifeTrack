@@ -1,0 +1,86 @@
+"""习惯业务逻辑：打卡、连续天数、完成率、热力图数据。"""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from ..models import Habit
+from ..repo.habits import HabitRepo
+from ..utils import daterange, ds, today
+
+
+class HabitValidationError(ValueError):
+    pass
+
+
+class HabitService:
+    def __init__(self, repo: HabitRepo) -> None:
+        self.repo = repo
+
+    def create(self, name: str, icon: str = "✅", color: str = "#4C7DF0", note: str = "") -> int:
+        try:
+            return self.repo.create(name, icon, color, note)
+        except ValueError as exc:
+            raise HabitValidationError(str(exc)) from exc
+
+    def update(
+        self, habit_id: int, name: str, icon: str, color: str, note: str = ""
+    ) -> None:
+        try:
+            self.repo.update(habit_id, name, icon, color, note)
+        except ValueError as exc:
+            raise HabitValidationError(str(exc)) from exc
+
+    def set_active(self, habit_id: int, active: bool) -> None:
+        self.repo.set_active(habit_id, active)
+
+    def delete(self, habit_id: int) -> None:
+        self.repo.delete(habit_id)
+
+    def toggle(self, habit_id: int, day: date) -> bool:
+        return self.repo.toggle(habit_id, day)
+
+    def summaries(self, day: date, include_inactive: bool = False) -> list[Habit]:
+        habits = self.repo.list(include_inactive=include_inactive)
+        logs = self.repo.logs_in_range(day, day)
+        for habit in habits:
+            habit.done_today = logs.get((habit.id, ds(day)), False)
+            habit.streak = self.repo.streak(habit.id, day)
+            habit.total_done = self.repo.done_count(habit.id)
+        return habits
+
+    def today_progress(self, day: date) -> tuple[int, int]:
+        habits = self.repo.list()
+        if not habits:
+            return 0, 0
+        logs = self.repo.logs_in_range(day, day)
+        done = sum(1 for habit in habits if logs.get((habit.id, ds(day)), False))
+        return done, len(habits)
+
+    def rate(self, habit_id: int, start: date, end: date) -> float:
+        habit = self.repo.get(habit_id)
+        if habit is None:
+            return 0.0
+        return self.repo.rate(habit_id, start, end, habit.created_at)
+
+    def streak(self, habit_id: int, as_of: date | None = None) -> int:
+        return self.repo.streak(habit_id, as_of or today())
+
+    def longest_streak(self, habit_id: int) -> int:
+        return self.repo.longest_streak(habit_id)
+
+    def total_done(self, habit_id: int) -> int:
+        return self.repo.done_count(habit_id)
+
+    def heatmap(self, habit_id: int, weeks: int = 18, end: date | None = None) -> list[tuple[date, bool]]:
+        """返回按周对齐的日期列表（从最早到最晚），每项为 (日期, 是否完成)。
+
+        热力图从周一开始排列，最后一个日期所在周会补齐到周日（未来日期也返回，界面画成浅色）。
+        """
+        end = end or today()
+        end_of_week = end + timedelta(days=(6 - end.weekday()))
+        start = end_of_week - timedelta(days=weeks * 7 - 1)
+        done = self.repo.done_dates(habit_id)
+        return [(day, ds(day) in done) for day in daterange(start, end_of_week)]
+
+    def any_data(self) -> bool:
+        return bool(self.repo.list(include_inactive=True))

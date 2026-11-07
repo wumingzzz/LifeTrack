@@ -1,0 +1,384 @@
+"""自绘图表：环形图、柱状图、横向排行、日程时间轴、习惯热力图。
+
+不引入 Matplotlib，避免额外依赖和打包体积，同时在高 DPI 下保持清晰。
+"""
+from __future__ import annotations
+
+import math
+from datetime import date, datetime
+
+from PyQt5.QtCore import QPointF, QRectF, Qt
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from PyQt5.QtWidgets import QSizePolicy, QToolTip, QWidget
+
+from . import theme
+
+
+def _font(size: int = 11, weight: int = QFont.Normal) -> QFont:
+    font = QFont(theme.FONT_FAMILY.split(",")[0].strip('"'))
+    font.setPixelSize(size)
+    font.setWeight(weight)
+    return font
+
+
+class DonutChart(QWidget):
+    def __init__(self, parent=None, thickness_ratio: float = 0.16):
+        super().__init__(parent)
+        self._items: list[tuple[str, float, str]] = []
+        self._center_title = ""
+        self._center_sub = ""
+        self._thickness_ratio = thickness_ratio
+        self.setMinimumHeight(190)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def set_data(
+        self,
+        items: list[tuple[str, float, str]],
+        center_title: str = "",
+        center_sub: str = "",
+    ) -> None:
+        self._items = [(name, float(value), color) for name, value, color in items if value > 0]
+        self._center_title = center_title
+        self._center_sub = center_sub
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        side = min(self.width(), self.height()) - 8
+        if side <= 0:
+            return
+        rect = QRectF(
+            (self.width() - side) / 2, (self.height() - side) / 2, side, side
+        )
+        thickness = max(10.0, side * self._thickness_ratio)
+        arc_rect = rect.adjusted(thickness / 2, thickness / 2, -thickness / 2, -thickness / 2)
+        total = sum(value for _, value, _ in self._items)
+
+        if total <= 0:
+            painter.setPen(QPen(QColor("#EDF1F8"), thickness, Qt.SolidLine, Qt.FlatCap))
+            painter.drawArc(arc_rect, 0, 360 * 16)
+            painter.setPen(QColor(theme.MUTED))
+            painter.setFont(_font(13))
+            painter.drawText(self.rect(), Qt.AlignCenter, "暂无数据")
+            return
+
+        start_angle = 90.0
+        gap = 2.2 if len(self._items) > 1 else 0.0
+        for _name, value, color in self._items:
+            span = value / total * 360.0
+            pen = QPen(QColor(color), thickness, Qt.SolidLine, Qt.FlatCap)
+            painter.setPen(pen)
+            painter.drawArc(arc_rect, int((start_angle - span + gap / 2) * 16), int((span - gap) * 16))
+            start_angle -= span
+
+        painter.setPen(QColor(theme.TEXT))
+        painter.setFont(_font(20, QFont.Bold))
+        center_rect = rect.adjusted(0, -10, 0, -10)
+        painter.drawText(center_rect, Qt.AlignCenter, self._center_title)
+        if self._center_sub:
+            painter.setPen(QColor(theme.MUTED))
+            painter.setFont(_font(11))
+            painter.drawText(rect.adjusted(0, 26, 0, 26), Qt.AlignCenter, self._center_sub)
+
+
+class BarChart(QWidget):
+    def __init__(self, parent=None, color: str = theme.PRIMARY, value_formatter=None):
+        super().__init__(parent)
+        self._values: list[tuple[str, float]] = []
+        self._labels: list[str] = []
+        self._color = color
+        self._formatter = value_formatter or (lambda value: f"{value:g}")
+        self._hover = -1
+        self._max_override: float | None = None
+        self.setMinimumHeight(170)
+        self.setMouseTracking(True)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def set_data(
+        self,
+        values: list[tuple[str, float]],
+        labels: list[str] | None = None,
+        color: str | None = None,
+        max_value: float | None = None,
+    ) -> None:
+        self._values = [(str(label), float(value)) for label, value in values]
+        self._labels = labels or []
+        if color:
+            self._color = color
+        self._max_override = max_value
+        self.update()
+
+    def _geometry(self):
+        left, right, top, bottom = 6, 6, 22, 24
+        plot = QRectF(left, top, max(1, self.width() - left - right), max(1, self.height() - top - bottom))
+        return plot
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        plot = self._geometry()
+        painter.setFont(_font(10))
+        if not self._values or all(value <= 0 for _, value in self._values):
+            painter.setPen(QColor(theme.MUTED))
+            painter.setFont(_font(12))
+            painter.drawText(self.rect(), Qt.AlignCenter, "暂无数据")
+            return
+
+        max_value = self._max_override or max(value for _, value in self._values)
+        max_value = max(max_value, 1)
+        grid_pen = QPen(QColor("#F0F3F9"), 1, Qt.DashLine)
+        painter.setPen(grid_pen)
+        for index in range(4):
+            y = plot.top() + plot.height() * index / 3
+            painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+
+        count = len(self._values)
+        slot = plot.width() / count
+        bar_width = min(26.0, max(4.0, slot * 0.52))
+        label_step = max(1, math.ceil(count / 10))
+        for index, (label, value) in enumerate(self._values):
+            x = plot.left() + slot * index + (slot - bar_width) / 2
+            height = plot.height() * value / max_value if value > 0 else 0
+            if height > 0:
+                height = max(3.0, height)
+                color = QColor(self._color)
+                if self._hover == index:
+                    color = color.lighter(112)
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(color)
+                painter.drawRoundedRect(QRectF(x, plot.bottom() - height, bar_width, height), 4, 4)
+            if index % label_step == 0:
+                painter.setPen(QColor(theme.MUTED))
+                painter.setFont(_font(10))
+                text_rect = QRectF(x - slot / 2 + bar_width / 2, plot.bottom() + 6, slot, 16)
+                painter.drawText(text_rect, Qt.AlignHCenter | Qt.AlignTop, label)
+
+    def mouseMoveEvent(self, event):
+        plot = self._geometry()
+        if not self._values:
+            return
+        slot = plot.width() / len(self._values)
+        index = int((event.pos().x() - plot.left()) // slot) if slot > 0 else -1
+        if 0 <= index < len(self._values):
+            if index != self._hover:
+                self._hover = index
+                self.update()
+            label, value = self._values[index]
+            QToolTip.showText(event.globalPos(), f"{label}：{self._formatter(value)}", self)
+        else:
+            if self._hover != -1:
+                self._hover = -1
+                self.update()
+
+    def leaveEvent(self, event):
+        self._hover = -1
+        self.update()
+        super().leaveEvent(event)
+
+
+class HBarChart(QWidget):
+    def __init__(self, parent=None, value_formatter=None, label_width: int = 64):
+        super().__init__(parent)
+        self._rows: list[tuple[str, float, str]] = []
+        self._formatter = value_formatter or (lambda value: f"{value:g}")
+        self._label_width = label_width
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+    def set_data(self, rows: list[tuple[str, float, str]]) -> None:
+        self._rows = [(name, float(value), color) for name, value, color in rows]
+        row_height = 34
+        self.setMinimumHeight(max(74, len(self._rows) * row_height + 6))
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        if not self._rows or sum(value for _, value, _ in self._rows) <= 0:
+            painter.setPen(QColor(theme.MUTED))
+            painter.setFont(_font(12))
+            painter.drawText(self.rect(), Qt.AlignCenter, "暂无数据")
+            return
+        max_value = max(value for _, value, _ in self._rows) or 1
+        row_height = 34
+        label_width = self._label_width
+        value_width = 74
+        bar_left = label_width + 8
+        bar_width = max(20.0, self.width() - bar_left - value_width - 6)
+        metrics = QFontMetrics(_font(12))
+
+        for index, (name, value, color) in enumerate(self._rows):
+            y = index * row_height + row_height / 2
+            painter.setFont(_font(12))
+            painter.setPen(QColor(theme.TEXT_SECONDARY))
+            elided = metrics.elidedText(name, Qt.ElideRight, label_width)
+            painter.drawText(QRectF(0, y - 10, label_width, 20), Qt.AlignLeft | Qt.AlignVCenter, elided)
+
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor("#F1F4FA"))
+            painter.drawRoundedRect(QRectF(bar_left, y - 5, bar_width, 10), 5, 5)
+            filled = max(6.0, bar_width * value / max_value)
+            painter.setBrush(QColor(color))
+            painter.drawRoundedRect(QRectF(bar_left, y - 5, filled, 10), 5, 5)
+
+            painter.setFont(_font(12, QFont.DemiBold))
+            painter.setPen(QColor(theme.TEXT))
+            painter.drawText(
+                QRectF(self.width() - value_width - 4, y - 10, value_width, 20),
+                Qt.AlignRight | Qt.AlignVCenter,
+                self._formatter(value),
+            )
+
+
+class TimelineBar(QWidget):
+    """24 小时时间轴，用来直观看到当天时间分布。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._segments: list[tuple[int, int, str, str]] = []
+        self._is_today = False
+        self._now_minute = 0
+        self.setMinimumHeight(74)
+        self.setMouseTracking(True)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+    def set_segments(self, segments: list[tuple[int, int, str, str]], is_today: bool = False) -> None:
+        self._segments = segments
+        self._is_today = is_today
+        now = datetime.now()
+        self._now_minute = now.hour * 60 + now.minute
+        self.update()
+
+    def _bar_rect(self) -> QRectF:
+        return QRectF(8, 22, max(1, self.width() - 16), 24)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        bar = self._bar_rect()
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor("#EEF2F9"))
+        painter.drawRoundedRect(bar, 6, 6)
+
+        for start, end, color, _title in self._segments:
+            x1 = bar.left() + bar.width() * max(0, start) / 1440
+            x2 = bar.left() + bar.width() * min(1440, end) / 1440
+            width = max(2.0, x2 - x1)
+            painter.setBrush(QColor(color))
+            painter.drawRoundedRect(QRectF(x1, bar.top(), width, bar.height()), 3, 3)
+
+        painter.setFont(_font(10))
+        painter.setPen(QColor(theme.MUTED))
+        for hour in range(0, 25, 3):
+            x = bar.left() + bar.width() * hour / 24
+            painter.drawLine(QPointF(x, bar.bottom() + 3), QPointF(x, bar.bottom() + 7))
+            painter.drawText(
+                QRectF(x - 16, bar.bottom() + 8, 32, 14),
+                Qt.AlignHCenter | Qt.AlignTop,
+                f"{hour:02d}:00",
+            )
+
+        if self._is_today:
+            x = bar.left() + bar.width() * min(1440, self._now_minute) / 1440
+            painter.setPen(QPen(QColor(theme.DANGER), 1.6))
+            painter.drawLine(QPointF(x, bar.top() - 5), QPointF(x, bar.bottom() + 4))
+
+    def mouseMoveEvent(self, event):
+        bar = self._bar_rect()
+        if not self._segments or not bar.contains(QPointF(event.pos())):
+            return
+        minute = int((event.pos().x() - bar.left()) / bar.width() * 1440)
+        for start, end, _color, title in self._segments:
+            if start <= minute < end:
+                QToolTip.showText(event.globalPos(), title, self)
+                return
+
+
+class HabitHeatmap(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._days: list[tuple[date, bool]] = []
+        self._color = theme.PRIMARY
+        self._start: date | None = None
+        self._cell = 15
+        self._gap = 4
+        self.setMouseTracking(True)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setMinimumHeight(152)
+
+    def set_data(
+        self, days: list[tuple[date, bool]], color: str = theme.PRIMARY, start_date: date | None = None
+    ) -> None:
+        self._days = days
+        self._color = color
+        self._start = start_date
+        self.update()
+
+    def _grid_left(self, columns: int) -> float:
+        width = columns * (self._cell + self._gap) - self._gap
+        return max(26.0, (self.width() - width) / 2)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        if not self._days:
+            painter.setPen(QColor(theme.MUTED))
+            painter.setFont(_font(12))
+            painter.drawText(self.rect(), Qt.AlignCenter, "暂无打卡记录")
+            return
+        rows = [self._days[index::7] for index in range(7)]
+        columns = len(rows[0])
+        cell, gap = self._cell, self._gap
+        left = self._grid_left(columns)
+        top = 18
+        today = date.today()
+        month_labels: dict[int, str] = {}
+        for col, (day, _done) in enumerate(rows[0]):
+            if day.day <= 7:
+                month_labels[col] = f"{day.month} 月"
+
+        painter.setFont(_font(10))
+        for row, label in ((0, "一"), (2, "三"), (4, "五"), (6, "日")):
+            painter.setPen(QColor(theme.MUTED))
+            painter.drawText(QRectF(left - 22, top + row * (cell + gap), 18, cell), Qt.AlignCenter, label)
+
+        for row, column in enumerate(rows):
+            for col, (day, done) in enumerate(column):
+                x = left + col * (cell + gap)
+                y = top + row * (cell + gap)
+                if self._start and day < self._start:
+                    color = QColor("#FAFBFE")
+                elif day > today:
+                    color = QColor("#F5F7FC")
+                elif done:
+                    color = QColor(self._color)
+                else:
+                    color = QColor("#E7ECF5")
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(color)
+                painter.drawRoundedRect(QRectF(x, y, cell, cell), 3, 3)
+
+        painter.setFont(_font(10))
+        painter.setPen(QColor(theme.MUTED))
+        for col, text in month_labels.items():
+            painter.drawText(QPointF(left + col * (cell + gap), 11), text)
+
+    def mouseMoveEvent(self, event):
+        if not self._days:
+            return
+        rows = [self._days[index::7] for index in range(7)]
+        columns = len(rows[0])
+        cell, gap, top = self._cell, self._gap, 18
+        left = self._grid_left(columns)
+        col = int((event.pos().x() - left) // (cell + gap))
+        row = int((event.pos().y() - top) // (cell + gap))
+        if col < 0 or row < 0:
+            return
+        index = col * 7 + row
+        if 0 <= index < len(self._days):
+            day, done = self._days[index]
+            if self._start and day < self._start:
+                text = f"{day.month} 月 {day.day} 日 · 尚未开始"
+            else:
+                text = f"{day.month} 月 {day.day} 日 · {'已完成' if done else '未完成'}"
+            QToolTip.showText(event.globalPos(), text, self)

@@ -1,0 +1,44 @@
+"""日记业务逻辑：按日期唯一保存、空内容清理、搜索。"""
+from __future__ import annotations
+
+from datetime import date
+
+from ..models import DiaryEntry
+from ..repo.diary import DiaryRepo
+
+
+class DiaryService:
+    def __init__(self, repo: DiaryRepo) -> None:
+        self.repo = repo
+
+    def load(self, day: date) -> DiaryEntry | None:
+        return self.repo.get(day)
+
+    def save(self, day: date, title: str, content: str, mood: str = "") -> bool:
+        """保存日记。全部为空时删除该日期条目，返回是否仍有内容。"""
+        title = title.strip()
+        content = content.rstrip()
+        if not title and not content and not mood:
+            self.repo.delete(day)
+            return False
+        self.repo.save(day, title, content, mood)
+        return True
+
+    def delete(self, day: date) -> None:
+        self.repo.delete(day)
+
+    def search(self, keyword: str) -> list[DiaryEntry]:
+        return self.repo.search(keyword)
+
+    def recent(self, limit: int = 30) -> list[DiaryEntry]:
+        return self.repo.recent(limit)
+
+    def has_entry(self, day: date) -> bool:
+        entry = self.repo.get(day)
+        return bool(entry and (entry.title or entry.content))
+
+    def count(self) -> int:
+        return self.repo.count()
+
+    def streak(self, as_of: date) -> int:
+        return self.repo.streak_days(as_of)

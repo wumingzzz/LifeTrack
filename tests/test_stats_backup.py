@@ -1,0 +1,103 @@
+"""统计与数据可靠性测试：周期统计、备份恢复、CSV 导出。"""
+from datetime import date
+import csv
+import unittest
+
+from lifetrack.utils import format_money
+from tests.base import ServiceTestCase
+
+
+class StatsTest(ServiceTestCase):
+    def test_week_stats_and_insights(self):
+        self.make_time("2026-11-02", "09:00", "12:00", "学习")
+        self.make_time("2026-11-03", "14:00", "16:00", "科研", self.time_category("科研"))
+        self.make_expense("2026-11-02", "25", category=self.expense_category("餐饮"))
+        self.make_expense("2026-11-03", "75", category=self.expense_category("餐饮"))
+        self.make_habit(created_at="2026-11-01")
+        start, end = date(2026, 11, 2), date(2026, 11, 8)
+        stats = self.svc.stats.build(start, end, "本周")
+        self.assertEqual(stats.time_minutes, 300)
+        self.assertEqual(stats.expense_fen, 10000)
+        self.assertEqual(stats.expense_by_category[0][0], "餐饮")
+        lines = self.svc.stats.insights(start, end, "本周", "上周")
+        joined = "\n".join(lines)
+        self.assertIn("5 小时", joined)
+        self.assertIn("¥100.00", joined)
+        self.assertIn("餐饮", joined)
+
+    def test_empty_insights(self):
+        lines = self.svc.stats.insights(date(2026, 1, 1), date(2026, 1, 7), "本周", "上周")
+        self.assertEqual(len(lines), 1)
+        self.assertIn("还没有足够的数据", lines[0])
+
+    def test_expense_share_is_real(self):
+        self.make_expense("2026-11-02", "42", category=self.expense_category("餐饮"))
+        self.make_expense("2026-11-03", "58", category=self.expense_category("交通"))
+        stats = self.svc.stats.build(date(2026, 11, 1), date(2026, 11, 30), "本月")
+        food = [item for item in stats.expense_by_category if item[0] == "餐饮"][0]
+        self.assertAlmostEqual(food[1] / stats.expense_fen * 100, 42.0)
+        self.assertEqual(format_money(food[1]), "¥42.00")
+
+
+class BackupTest(ServiceTestCase):
+    def test_backup_and_restore(self):
+        self.make_time("2026-11-05", "09:00", "11:00", "备份前")
+        backup_path = self.svc.backup.backup_now("manual_test")
+        self.assertTrue(backup_path.exists())
+        self.assertGreater(backup_path.stat().st_size, 0)
+
+        self.make_time("2026-11-05", "14:00", "15:00", "备份后")
+        self.assertEqual(self.svc.time.day_summary(date(2026, 11, 5)).total_minutes, 180)
+
+        safety = self.svc.backup.restore(backup_path)
+        self.assertTrue(safety.exists())
+        self.assertEqual(self.svc.time.day_summary(date(2026, 11, 5)).total_minutes, 120)
+        titles = [entry.title for entry in self.svc.time_repo.list_for_day(date(2026, 11, 5))]
+        self.assertEqual(titles, ["备份前"])
+
+    def test_restore_rejects_invalid_file(self):
+        bad = self.db_path.parent / "not_a_backup.db"
+        bad.write_text("hello", encoding="utf-8")
+        with self.assertRaises(Exception):
+            self.svc.backup.restore(bad)
+        # 原数据库仍然可用
+        self.assertIsNotNone(self.svc.time.day_summary(date(2026, 11, 5)))
+
+    def test_csv_export(self):
+        self.make_time("2026-11-05", "09:00", "11:00", "学习")
+        self.make_expense("2026-11-05", "15.50")
+        time_path, count = self.svc.backup.export_time_csv(date(2026, 11, 1), date(2026, 11, 30))
+        self.assertEqual(count, 1)
+        with time_path.open(encoding="utf-8-sig") as fh:
+            rows = list(csv.reader(fh))
+        self.assertEqual(rows[0][0], "日期")
+        self.assertEqual(rows[1][3], "学习")
+        self.assertEqual(rows[1][5], "120")
+
+        expense_path, count = self.svc.backup.export_expense_csv(date(2026, 11, 1), date(2026, 11, 30))
+        self.assertEqual(count, 1)
+        with expense_path.open(encoding="utf-8-sig") as fh:
+            rows = list(csv.reader(fh))
+        self.assertEqual(rows[1][1], "15.50")
+
+    def test_restart_keeps_all_modules(self):
+        self.make_time("2026-11-05", "09:00", "11:00")
+        self.make_expense("2026-11-05", "20")
+        self.svc.diary.save(date(2026, 11, 5), "标题", "内容")
+        self.svc.habit.toggle(self.make_habit("阅读"), date(2026, 11, 5))
+        self.svc.schedule.save(date(2026, 11, 10), "组会", "14:00", "16:00", None)
+
+        path = self.db_path
+        self.svc.close()
+        from lifetrack.services import Services
+
+        self.svc = Services.create(path)
+        self.assertEqual(self.svc.time.day_summary(date(2026, 11, 5)).total_minutes, 120)
+        self.assertEqual(self.svc.expense.day_summary(date(2026, 11, 5)).total_fen, 2000)
+        self.assertEqual(self.svc.diary.load(date(2026, 11, 5)).content, "内容")
+        self.assertEqual(self.svc.habit.today_progress(date(2026, 11, 5)), (1, 1))
+        self.assertEqual(len(self.svc.schedule.day_occurrences(date(2026, 11, 10))), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

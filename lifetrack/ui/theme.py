@@ -1,0 +1,394 @@
+"""统一的浅色主题：颜色常量与全局 QSS。"""
+from __future__ import annotations
+
+from string import Template
+
+# 颜色
+BG = "#F4F6FB"
+SURFACE = "#FFFFFF"
+SURFACE_ALT = "#FAFBFE"
+BORDER = "#E7EBF3"
+BORDER_SOFT = "#F0F3F9"
+TEXT = "#18212F"
+TEXT_SECONDARY = "#4E5B6D"
+MUTED = "#7D899B"
+PRIMARY = "#4B7BF0"
+PRIMARY_DARK = "#3963D8"
+PRIMARY_SOFT = "#EDF2FE"
+SUCCESS = "#3FB984"
+SUCCESS_SOFT = "#E9F7F0"
+WARNING = "#EFA43C"
+WARNING_SOFT = "#FEF4E6"
+DANGER = "#E86A6A"
+DANGER_SOFT = "#FDECEC"
+PURPLE = "#7C5CFC"
+SIDEBAR_BG = "#141E33"
+SIDEBAR_TEXT = "#93A0B8"
+SIDEBAR_MUTED = "#6C7A93"
+
+CHART_COLORS = [
+    "#4B7BF0",
+    "#7C5CFC",
+    "#2FA8A0",
+    "#56C596",
+    "#F5A623",
+    "#F2716B",
+    "#8B94A7",
+    "#5AA9E6",
+]
+
+FONT_FAMILY = '"Microsoft YaHei UI", "Segoe UI", "PingFang SC", sans-serif'
+
+_QSS = Template(
+    """
+* {
+    font-family: $FONT_FAMILY;
+    outline: none;
+}
+QWidget {
+    color: $TEXT;
+    font-size: 13px;
+}
+QMainWindow, QWidget#Root, QWidget#PageBody {
+    background: $BG;
+}
+QScrollArea, QScrollArea > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+QLabel { background: transparent; }
+QLabel#H1 { font-size: 24px; font-weight: 700; color: $TEXT; }
+QLabel#H2 { font-size: 16px; font-weight: 600; color: $TEXT; }
+QLabel#H3 { font-size: 14px; font-weight: 600; color: $TEXT; }
+QLabel#Muted { color: $MUTED; font-size: 12px; }
+QLabel#Secondary { color: $TEXT_SECONDARY; font-size: 13px; }
+QLabel#StatValue { font-size: 26px; font-weight: 700; color: $TEXT; }
+QLabel#StatValueSmall { font-size: 19px; font-weight: 700; color: $TEXT; }
+QLabel#ErrorText { color: $DANGER; font-size: 12px; }
+QLabel#SidebarBrand { color: #FFFFFF; font-size: 17px; font-weight: 700; }
+QLabel#SidebarTagline { color: $SIDEBAR_MUTED; font-size: 11px; }
+QLabel#SidebarSection { color: $SIDEBAR_MUTED; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+
+QFrame#Card {
+    background: $SURFACE;
+    border: 1px solid $BORDER;
+    border-radius: 16px;
+}
+QFrame#SoftCard {
+    background: $SURFACE_ALT;
+    border: 1px solid $BORDER_SOFT;
+    border-radius: 12px;
+}
+QFrame#Sidebar { background: $SIDEBAR_BG; border: none; }
+QFrame#Divider { background: $BORDER_SOFT; border: none; max-height: 1px; min-height: 1px; }
+QFrame#VerticalDivider { background: $BORDER_SOFT; border: none; max-width: 1px; min-width: 1px; }
+QFrame#AccentBar { border: none; border-radius: 2px; }
+
+/* ---------------- 侧边栏 ---------------- */
+QPushButton#NavButton {
+    background: transparent;
+    border: none;
+    color: $SIDEBAR_TEXT;
+    text-align: left;
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+}
+QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }
+QPushButton#NavButton:checked {
+    background: #22314F;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+/* ---------------- 按钮 ---------------- */
+QPushButton {
+    background: transparent;
+    border: none;
+    color: $TEXT;
+}
+QPushButton#Primary {
+    background: $PRIMARY;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 18px;
+    font-weight: 600;
+}
+QPushButton#Primary:hover { background: #4272E4; }
+QPushButton#Primary:pressed { background: $PRIMARY_DARK; }
+QPushButton#Primary:disabled { background: #C7D4F3; color: #F4F7FF; }
+QPushButton#Secondary {
+    background: $SURFACE;
+    border: 1px solid #DFE5F1;
+    border-radius: 10px;
+    padding: 8px 16px;
+    color: #2C3748;
+    font-weight: 500;
+}
+QPushButton#Secondary:hover { border-color: $PRIMARY; color: $PRIMARY; }
+QPushButton#Secondary:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY; font-weight: 600; }
+QPushButton#Ghost {
+    background: transparent;
+    border: none;
+    color: $TEXT_SECONDARY;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-weight: 500;
+}
+QPushButton#Ghost:hover { background: #EFF3FB; color: $PRIMARY; }
+QPushButton#Danger {
+    background: $DANGER_SOFT;
+    color: #D34F4F;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 18px;
+    font-weight: 600;
+}
+QPushButton#Danger:hover { background: #FBDDDD; }
+QPushButton#IconButton {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 5px;
+}
+QPushButton#IconButton:hover { background: #EFF3FB; }
+QPushButton#IconButton:pressed { background: #E3EAF9; }
+QPushButton#Segment {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: $TEXT_SECONDARY;
+    font-weight: 500;
+}
+QPushButton#Segment:hover { color: $TEXT; }
+QPushButton#Segment:checked { background: $SURFACE; color: $PRIMARY; font-weight: 600; }
+QPushButton#MoodButton {
+    background: $SURFACE_ALT;
+    border: 1px solid $BORDER;
+    border-radius: 10px;
+    padding: 6px 10px;
+    color: $TEXT_SECONDARY;
+    font-size: 14px;
+}
+QPushButton#MoodButton:hover { border-color: #C9D6F5; }
+QPushButton#MoodButton:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY; font-weight: 600; }
+
+/* ---------------- 输入控件 ---------------- */
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox {
+    background: $SURFACE;
+    border: 1px solid #DEE4F0;
+    border-radius: 10px;
+    padding: 8px 12px;
+    color: $TEXT;
+    selection-background-color: $PRIMARY;
+    selection-color: #FFFFFF;
+}
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus,
+QDateEdit:focus, QTimeEdit:focus, QSpinBox:focus {
+    border: 1px solid $PRIMARY;
+}
+QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled, QTimeEdit:disabled {
+    background: #F6F8FC;
+    color: $MUTED;
+}
+QLineEdit#SearchBox {
+    background: $SURFACE;
+    padding-left: 34px;
+    border-radius: 10px;
+}
+QLineEdit#TitleInput {
+    font-size: 19px;
+    font-weight: 600;
+    border: none;
+    border-bottom: 1px solid $BORDER_SOFT;
+    border-radius: 0px;
+    padding: 8px 2px;
+}
+QLineEdit#TitleInput:focus { border-bottom: 1px solid $PRIMARY; }
+QTextEdit#DiaryEditor {
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    line-height: 180%;
+    padding: 4px 2px;
+}
+QComboBox::drop-down { border: none; width: 24px; }
+QComboBox QAbstractItemView {
+    background: $SURFACE;
+    border: 1px solid $BORDER;
+    border-radius: 10px;
+    padding: 6px;
+    selection-background-color: $PRIMARY_SOFT;
+    selection-color: $PRIMARY;
+    outline: none;
+}
+QDateEdit::up-button, QDateEdit::down-button,
+QTimeEdit::up-button, QTimeEdit::down-button,
+QSpinBox::up-button, QSpinBox::down-button {
+    width: 0px;
+    border: none;
+}
+QCheckBox { color: $TEXT_SECONDARY; spacing: 8px; }
+QCheckBox::indicator {
+    width: 16px; height: 16px;
+    border: 1px solid #D5DDEB;
+    border-radius: 5px;
+    background: $SURFACE;
+}
+QCheckBox::indicator:checked {
+    background: $PRIMARY;
+    border: 1px solid $PRIMARY;
+}
+
+/* ---------------- 表格 ---------------- */
+QTableWidget {
+    background: $SURFACE;
+    border: none;
+    gridline-color: transparent;
+    selection-background-color: $PRIMARY_SOFT;
+    selection-color: $TEXT;
+    alternate-background-color: #FCFDFF;
+}
+QTableWidget::item {
+    border-bottom: 1px solid #F2F5FA;
+    padding: 4px 6px;
+}
+QTableWidget::item:selected { background: $PRIMARY_SOFT; color: $TEXT; }
+QHeaderView::section {
+    background: $SURFACE;
+    border: none;
+    border-bottom: 1px solid $BORDER_SOFT;
+    padding: 8px 6px;
+    color: $MUTED;
+    font-weight: 600;
+    font-size: 12px;
+}
+QTableCornerButton::section { background: $SURFACE; border: none; }
+
+/* ---------------- 列表 ---------------- */
+QListWidget {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+QListWidget::item {
+    border-radius: 10px;
+    padding: 8px;
+    margin: 2px 0;
+    color: $TEXT_SECONDARY;
+}
+QListWidget::item:hover { background: #F4F7FD; }
+QListWidget::item:selected { background: $PRIMARY_SOFT; color: $TEXT; }
+
+/* ---------------- 滚动条 ---------------- */
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px 0;
+}
+QScrollBar::handle:vertical {
+    background: #D6DDEA;
+    border-radius: 5px;
+    min-height: 28px;
+}
+QScrollBar::handle:vertical:hover { background: #C1CCDE; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0 2px;
+}
+QScrollBar::handle:horizontal {
+    background: #D6DDEA;
+    border-radius: 5px;
+    min-width: 28px;
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+
+/* ---------------- 菜单 / 提示 ---------------- */
+QMenu {
+    background: $SURFACE;
+    border: 1px solid $BORDER;
+    border-radius: 12px;
+    padding: 6px;
+}
+QMenu::item {
+    padding: 8px 20px 8px 14px;
+    border-radius: 8px;
+    color: $TEXT;
+}
+QMenu::item:selected { background: $PRIMARY_SOFT; color: $PRIMARY; }
+QMenu::separator { height: 1px; background: $BORDER_SOFT; margin: 6px 10px; }
+QToolTip {
+    background: #1E293B;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 12px;
+}
+
+/* ---------------- 进度条 ---------------- */
+QProgressBar {
+    background: #EEF2F9;
+    border: none;
+    border-radius: 5px;
+    height: 10px;
+    text-align: center;
+    color: transparent;
+}
+QProgressBar::chunk { background: $PRIMARY; border-radius: 5px; }
+
+/* ---------------- 弹窗 ---------------- */
+QDialog { background: $BG; }
+QWidget#DialogBody { background: $BG; }
+QFrame#DialogCard { background: $SURFACE; border: 1px solid $BORDER; border-radius: 16px; }
+
+QCalendarWidget QWidget { background: $SURFACE; }
+QCalendarWidget QToolButton {
+    color: $TEXT;
+    background: transparent;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+QCalendarWidget QToolButton:hover { background: $PRIMARY_SOFT; }
+QCalendarWidget QAbstractItemView:enabled {
+    background: $SURFACE;
+    color: $TEXT;
+    selection-background-color: $PRIMARY;
+    selection-color: #FFFFFF;
+    outline: none;
+}
+QCalendarWidget QMenu { background: $SURFACE; }
+QCalendarWidget QSpinBox { background: $SURFACE; }
+
+QSplitter::handle { background: transparent; width: 1px; }
+"""
+)
+
+
+def qss() -> str:
+    return _QSS.substitute(
+        FONT_FAMILY=FONT_FAMILY,
+        BG=BG,
+        SURFACE=SURFACE,
+        SURFACE_ALT=SURFACE_ALT,
+        BORDER=BORDER,
+        BORDER_SOFT=BORDER_SOFT,
+        TEXT=TEXT,
+        TEXT_SECONDARY=TEXT_SECONDARY,
+        MUTED=MUTED,
+        PRIMARY=PRIMARY,
+        PRIMARY_DARK=PRIMARY_DARK,
+        PRIMARY_SOFT=PRIMARY_SOFT,
+        SUCCESS=SUCCESS,
+        DANGER=DANGER,
+        DANGER_SOFT=DANGER_SOFT,
+        SIDEBAR_BG=SIDEBAR_BG,
+        SIDEBAR_TEXT=SIDEBAR_TEXT,
+        SIDEBAR_MUTED=SIDEBAR_MUTED,
+    )

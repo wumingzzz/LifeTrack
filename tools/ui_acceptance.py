@@ -1,0 +1,460 @@
+"""界面级验收：在真实 Qt 窗口中操作各模块，输出可核对的测试结果。
+
+运行：
+    python tools/ui_acceptance.py
+窗口使用 WA_DontShowOnScreen，不会打断桌面操作。
+"""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+TEMP_DIR = Path(tempfile.mkdtemp(prefix="lifetrack_accept_"))
+os.environ["LIFETRACK_DATA_DIR"] = str(TEMP_DIR)
+
+from PyQt5.QtCore import QDate, QTime, Qt  # noqa: E402
+from PyQt5.QtWidgets import QApplication  # noqa: E402
+
+from lifetrack.services import Services  # noqa: E402
+from lifetrack.ui import components, theme  # noqa: E402
+from lifetrack.ui.dialogs.expense_dialog import ExpenseDialog  # noqa: E402
+from lifetrack.ui.dialogs.habit_dialog import HabitDialog  # noqa: E402
+from lifetrack.ui.dialogs.schedule_dialog import ScheduleDialog  # noqa: E402
+from lifetrack.ui.dialogs.settings_dialogs import BudgetDialog  # noqa: E402
+from lifetrack.ui.dialogs.time_dialog import TimeEntryDialog  # noqa: E402
+from lifetrack.utils import format_hours, format_money  # noqa: E402
+
+RESULTS: list[tuple[str, str, str, bool]] = []
+
+
+def check(name: str, expected: str, actual: str, ok: bool) -> None:
+    RESULTS.append((name, expected, actual, ok))
+    print(("PASS " if ok else "FAIL ") + name + " | " + actual)
+
+
+def category_id(services: Services, name: str, kind: str) -> int:
+    for category in services.categories.list(kind):
+        if category.name == name:
+            return category.id
+    raise AssertionError(f"缺少分类 {name}")
+
+
+def set_date_edit(widget, value: date) -> None:
+    widget.setDate(QDate(value.year, value.month, value.day))
+
+
+def ensure_confirm_true() -> None:
+    components.ConfirmDialog.ask = staticmethod(lambda *args, **kwargs: True)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    app.setStyleSheet(theme.qss())
+    services = Services.create()
+
+    from lifetrack.ui.main_window import MainWindow
+
+    window = MainWindow(services)
+    window.setAttribute(Qt.WA_DontShowOnScreen, True)
+    window.resize(1360, 880)
+    window.show()
+    app.processEvents()
+
+    # ---------------- 启动与导航
+    check(
+        "软件启动",
+        "主窗口打开并进入今日概览",
+        f"页面数={len(window.pages)}，当前={window.current_key}",
+        len(window.pages) == 8 and window.current_key == "dashboard",
+    )
+    nav_ok = True
+    for key in ("time", "expense", "calendar", "diary", "habit", "stats", "settings", "dashboard"):
+        window.navigate(key)
+        app.processEvents()
+        if window.stack.currentWidget() is not window.pages[key]:
+            nav_ok = False
+    check("模块切换", "8 个页面均可切换", "全部切换成功" if nav_ok else "存在切换失败", nav_ok)
+
+    # ---------------- 时间记录
+    day = date(2026, 11, 10)
+    dialog = TimeEntryDialog(services, window, initial_date=day)
+    set_date_edit(dialog.date_edit, day)
+    dialog.start_edit.setTime(QTime(9, 0))
+    dialog.end_edit.setTime(QTime(11, 0))
+    dialog.title_edit.setText("验收学习")
+    dialog.category_combo.setCurrentIndex(dialog.category_combo.findData(category_id(services, "学习", "time")))
+    dialog.perform_save()
+    dialog2 = TimeEntryDialog(services, window, initial_date=day)
+    set_date_edit(dialog2.date_edit, day)
+    dialog2.start_edit.setTime(QTime(14, 0))
+    dialog2.end_edit.setTime(QTime(15, 30))
+    dialog2.title_edit.setText("验收科研")
+    dialog2.category_combo.setCurrentIndex(dialog2.category_combo.findData(category_id(services, "科研", "time")))
+    dialog2.perform_save()
+    total = services.time.day_summary(day).total_minutes
+    check("时间统计", "09:00-11:00 + 14:00-15:30 = 210 分钟", f"{total} 分钟", total == 210)
+
+    # 跨午夜
+    night = date(2026, 11, 7)
+    night_dialog = TimeEntryDialog(services, window, initial_date=night)
+    set_date_edit(night_dialog.date_edit, night)
+    night_dialog.start_edit.setTime(QTime(23, 30))
+    night_dialog.end_edit.setTime(QTime(0, 30))
+    night_dialog.title_edit.setText("夜间验收")
+    night_dialog.perform_save()
+    first_day = services.time.day_summary(night).total_minutes
+    second_day = services.time.day_summary(night + timedelta(days=1)).total_minutes
+    check(
+        "跨午夜记录",
+        "23:30-00:30 拆分为两天各 30 分钟",
+        f"{night} {first_day} 分钟 / 次日 {second_day} 分钟",
+        first_day == 30 and second_day == 30,
+    )
+
+    # 重叠拦截
+    overlap = TimeEntryDialog(services, window, initial_date=day)
+    set_date_edit(overlap.date_edit, day)
+    overlap.start_edit.setTime(QTime(10, 0))
+    overlap.end_edit.setTime(QTime(12, 0))
+    overlap.title_edit.setText("重叠活动")
+    overlap_ok = False
+    try:
+        overlap.perform_save()
+    except ValueError as exc:
+        overlap_ok = "重叠" in str(exc)
+    check("时间重叠校验", "拒绝与已有记录重叠的时间段", "已拦截" if overlap_ok else "未拦截", overlap_ok)
+
+    # 编辑与删除
+    entries = services.time_repo.list_for_day(day)
+    target = next(entry for entry in entries if entry.title == "验收学习")
+    edit_dialog = TimeEntryDialog(services, window, entry=target)
+    edit_dialog.end_edit.setTime(QTime(12, 0))
+    edit_dialog.perform_save()
+    edited = next(entry for entry in services.time_repo.list_for_day(day) if entry.id == target.id)
+    check("编辑时间记录", "结束时间改为 12:00，时长 180 分钟", f"{edited.minutes} 分钟", edited.minutes == 180)
+
+    ensure_confirm_true()
+    time_page = window.pages["time"]
+    time_page.current_date = day
+    time_page.refresh()
+    time_page._delete_entry(edited)
+    remaining = len(services.time_repo.list_for_day(day))
+    check("删除时间记录", "删除后该日剩余 1 条", f"{remaining} 条", remaining == 1)
+
+    # 计时器
+    time_page.current_date = date.today()
+    time_page.timer_title.setText("验收计时")
+    time_page._start_timer()
+    running = services.time.timer_state().running
+    time_page._pause_timer()
+    paused = not services.time.timer_state().running
+    time_page._resume_timer()
+    time_page._stop_timer()
+    timer_entries = [e for e in services.time_repo.list_for_day(date.today()) if e.title == "验收计时"]
+    check(
+        "计时器开始/暂停/继续/结束",
+        "状态流转正确并落库一条记录",
+        f"运行={running} 暂停={paused} 落库={len(timer_entries)}",
+        running and paused and len(timer_entries) == 1,
+    )
+
+    # ---------------- 花销
+    expense_day = date(2026, 11, 5)
+    for amount, category, note in (("20", "餐饮", "验收午餐"), ("15.50", "交通", "验收地铁")):
+        dlg = ExpenseDialog(services, window, initial_date=expense_day)
+        set_date_edit(dlg.date_edit, expense_day)
+        dlg.amount_edit.setText(amount)
+        dlg.category_combo.setCurrentIndex(dlg.category_combo.findData(category_id(services, category, "expense")))
+        dlg.note_edit.setText(note)
+        dlg.perform_save()
+    expense_total = services.expense.day_summary(expense_day).total_fen
+    check("花销统计", "20 + 15.50 = ¥35.50", format_money(expense_total), expense_total == 3550)
+
+    bad = ExpenseDialog(services, window, initial_date=expense_day)
+    bad.amount_edit.setText("abc")
+    bad_ok = False
+    try:
+        bad.perform_save()
+    except ValueError:
+        bad_ok = True
+    check("金额校验", "非法金额被拒绝且不崩溃", "已拦截" if bad_ok else "未拦截", bad_ok)
+
+    expense_page = window.pages["expense"]
+    expense_page.month_nav.set_month(2026, 11, emit=True)
+    app.processEvents()
+    check("花销页面统计", "页面合计与服务层一致", expense_page.month_card.value_label.text(), "¥35.50" in expense_page.month_card.value_label.text())
+
+    budget_dialog = BudgetDialog(services, 2026, 11, window)
+    budget_dialog.amount_edit.setText("1000")
+    budget_dialog.perform_save()
+    status = services.expense.budget_status(2026, 11)
+    check(
+        "预算计算",
+        "预算 1000，已花 35.50，剩余 964.50",
+        f"剩余 {format_money(status.remaining_fen)}",
+        status.remaining_fen == 96450,
+    )
+
+    # 分类筛选
+    expense_page.filter_category.setCurrentIndex(expense_page.filter_category.findData(category_id(services, "餐饮", "expense")))
+    expense_page._apply_filter()
+    app.processEvents()
+    rows = expense_page.table.rowCount()
+    check("按类别查询", "餐饮筛选后 1 条记录", f"{rows} 条", rows == 1)
+
+    # 删除一笔
+    ensure_confirm_true()
+    expense_page.filter_category.setCurrentIndex(0)
+    expense_page._apply_filter()
+    expense_page.table.selectRow(0)
+    expense_page._delete_selected()
+    left = len(services.expense_repo.list_range(date(2026, 11, 1), date(2026, 11, 30)))
+    check("删除花销", "删除后剩余 1 笔", f"{left} 笔", left == 1)
+
+    # ---------------- 日程
+    schedule_day = date(2026, 11, 10)
+    sched = ScheduleDialog(services, window, initial_date=schedule_day)
+    set_date_edit(sched.date_edit, schedule_day)
+    sched.title_edit.setText("验收组会")
+    sched.start_edit.setTime(QTime(14, 0))
+    sched.end_edit.setTime(QTime(16, 0))
+    sched.perform_save()
+    occurrences = services.schedule.day_occurrences(schedule_day)
+    check(
+        "创建日程",
+        "11 月 10 日 14:00-16:00 出现 1 次",
+        f"{len(occurrences)} 次 · {occurrences[0].schedule.time_text if occurrences else '无'}",
+        len(occurrences) == 1 and occurrences[0].schedule.time_text == "14:00 – 16:00",
+    )
+
+    occ = occurrences[0]
+    edit_sched = ScheduleDialog(services, window, schedule=occ.schedule)
+    edit_sched.start_edit.setTime(QTime(15, 0))
+    edit_sched.end_edit.setTime(QTime(17, 0))
+    edit_sched.perform_save()
+    updated = services.schedule.day_occurrences(schedule_day)[0]
+    check("修改日程", "时间改为 15:00-17:00", updated.schedule.time_text, updated.schedule.time_text == "15:00 – 17:00")
+
+    calendar_page = window.pages["calendar"]
+    calendar_page.selected = schedule_day
+    calendar_page.year, calendar_page.month = schedule_day.year, schedule_day.month
+    calendar_page.refresh()
+    calendar_page._toggle_occurrence(updated)
+    done_occ = services.schedule.day_occurrences(schedule_day)[0]
+    check(
+        "标记完成",
+        "状态为 done 且日程仍存在",
+        f"状态={done_occ.status}，数量={len(services.schedule.day_occurrences(schedule_day))}",
+        done_occ.status == "done" and len(services.schedule.day_occurrences(schedule_day)) == 1,
+    )
+
+    # 重复日程
+    repeat_day = date(2026, 12, 30)
+    repeat = ScheduleDialog(services, window, initial_date=repeat_day)
+    set_date_edit(repeat.date_edit, repeat_day)
+    repeat.title_edit.setText("跨年重复")
+    repeat.start_edit.setTime(QTime(9, 0))
+    repeat.end_edit.setTime(QTime(10, 0))
+    repeat.recurrence_combo.setCurrentIndex(repeat.recurrence_combo.findData("daily"))
+    repeat.recurrence_end.setDate(QDate(2027, 1, 2))
+    repeat.perform_save()
+    occurrences = services.schedule.range_occurrences(date(2026, 12, 30), date(2027, 1, 2))
+    check(
+        "重复日程跨年",
+        "12/30-1/2 共 4 次",
+        f"{len(occurrences)} 次",
+        len(occurrences) == 4,
+    )
+
+    # 日历跨年切换
+    cross_ok = True
+    for year, month in ((2026, 12), (2027, 1), (2026, 11)):
+        calendar_page.year, calendar_page.month = year, month
+        calendar_page.selected = date(year, month, 1)
+        try:
+            calendar_page.refresh()
+            app.processEvents()
+        except Exception:
+            cross_ok = False
+    check("日历跨年切换", "2026/12 → 2027/1 → 2026/11 无异常", "切换正常" if cross_ok else "出现异常", cross_ok)
+
+    # 删除日程
+    ensure_confirm_true()
+    occ = services.schedule.day_occurrences(schedule_day)[0]
+    calendar_page._delete_occurrence(occ)
+    check(
+        "删除日程",
+        "删除后当天无日程",
+        f"{len(services.schedule.day_occurrences(schedule_day))} 条",
+        len(services.schedule.day_occurrences(schedule_day)) == 0,
+    )
+
+    # ---------------- 日记
+    diary_day = date(2026, 11, 6)
+    diary_page = window.pages["diary"]
+    diary_page.load_date(diary_day)
+    diary_page.title_edit.setText("验收日记")
+    diary_page.content_edit.setPlainText("这是一篇用于验收的日记，包含关键词：生活轨迹。")
+    diary_page._on_mood("happy")
+    diary_page.save_now()
+    saved = services.diary.load(diary_day)
+    check(
+        "日记保存",
+        "标题、正文、心情完整保存",
+        f"{saved.title if saved else '无'} / {len(saved.content) if saved else 0} 字 / {saved.mood if saved else ''}",
+        bool(saved and saved.title == "验收日记" and saved.mood == "happy"),
+    )
+
+    diary_page.load_date(date(2026, 11, 7))
+    diary_page.load_date(diary_day)
+    restored = diary_page.content_edit.toPlainText()
+    check("切换日期恢复", "返回后内容完整", restored[:12], "生活轨迹" in restored)
+
+    diary_page.content_edit.setPlainText("内容已修改，仍然只有一个条目。")
+    diary_page.save_now()
+    count = services.db.scalar("SELECT COUNT(*) FROM diaries WHERE date = ?", (diary_day.isoformat(),))
+    check("修改不重复", "同一日期只有 1 条记录", f"{count} 条", count == 1)
+
+    diary_page.search_edit.setText("内容已修改")
+    diary_page._run_search()
+    app.processEvents()
+    found = diary_page.list_widget.count()
+    check("日记搜索", "搜索关键词找到 1 条", f"{found} 条", found == 1)
+
+    ensure_confirm_true()
+    diary_page.load_date(diary_day)
+    diary_page._delete_entry()
+    check("删除日记", "日记被删除", str(services.diary.load(diary_day)), services.diary.load(diary_day) is None)
+
+    # ---------------- 习惯
+    habit_dialog = HabitDialog(services, window)
+    habit_dialog.name_edit.setText("验收阅读")
+    habit_dialog.icon_edit.setText("📚")
+    habit_dialog.perform_save()
+    habit = next(h for h in services.habit_repo.list() if h.name == "验收阅读")
+    for offset in (2, 1, 0):
+        services.habit.toggle(habit.id, date.today() - timedelta(days=offset))
+    streak = services.habit.streak(habit.id, date.today())
+    check("连续打卡", "连续 3 天显示 3", f"{streak} 天", streak == 3)
+
+    # 完成率 5/7
+    created = date.today() - timedelta(days=30)
+    services.db.execute("UPDATE habits SET created_at = ? WHERE id = ?", (created.isoformat(), habit.id))
+    services.db.execute("DELETE FROM habit_logs WHERE habit_id = ?", (habit.id,))
+    for offset in (6, 5, 4, 2, 0):
+        services.habit_repo.set_done(habit.id, date.today() - timedelta(days=offset), True)
+    rate = services.habit.rate(habit.id, date.today() - timedelta(days=6), date.today())
+    check("习惯完成率", "7 天完成 5 次 = 71.4%", f"{rate:.1f}%", abs(rate - 71.428) < 0.1)
+
+    habit_page = window.pages["habit"]
+    habit_page.current_date = date.today()
+    habit_page.refresh()
+    before = services.habit.total_done(habit.id)
+    services.habit.set_active(habit.id, False)
+    habit_page.refresh()
+    after = services.habit.total_done(habit.id)
+    check("停用习惯", "停用后历史记录保留", f"停用前 {before} 天 / 停用后 {after} 天", before == after and before == 5)
+    services.habit.set_active(habit.id, True)
+
+    # ---------------- 仪表盘
+    dashboard = window.pages["dashboard"]
+    dashboard.set_date(schedule_day)
+    app.processEvents()
+    expected_time = format_hours(services.time.day_summary(schedule_day).total_minutes)
+    check(
+        "仪表盘时间联动",
+        f"切换到 11/10 后显示 {expected_time}",
+        dashboard.time_card.value_label.text(),
+        dashboard.time_card.value_label.text() == expected_time,
+    )
+    expected_money = format_money(services.expense.day_summary(schedule_day).total_fen)
+    check(
+        "仪表盘花销联动",
+        f"显示 {expected_money}",
+        dashboard.money_card.value_label.text(),
+        dashboard.money_card.value_label.text() == expected_money,
+    )
+
+    # ---------------- 统计
+    stats_page = window.pages["stats"]
+    stats_page.mode = "month"
+    stats_page.offset = 0
+    stats_page.refresh()
+    app.processEvents()
+    total_text = stats_page.time_stat.value_label.text()
+    check(
+        "统计与回顾",
+        "月统计生成真实结论",
+        f"结论条数={stats_page.insight_box.count()}，时间={total_text}",
+        stats_page.insight_box.count() >= 1 and ("小时" in total_text or total_text == "0 小时"),
+    )
+
+    # ---------------- 备份 / 恢复
+    backup_path = services.backup.backup_now("acceptance")
+    before_restore = services.expense_repo.total_for_month("2026-11")
+    services.expense.add(date(2026, 11, 20), "88", category_id(services, "购物", "expense"), "恢复前新增")
+    after_add = services.expense_repo.total_for_month("2026-11")
+    services.backup.restore(backup_path)
+    app.processEvents()
+    after_restore = services.expense_repo.total_for_month("2026-11")
+    check(
+        "备份与恢复",
+        "恢复后回到备份时的金额",
+        f"备份前 {format_money(before_restore)} / 新增后 {format_money(after_add)} / 恢复后 {format_money(after_restore)}",
+        before_restore == after_restore and after_add > before_restore,
+    )
+
+    # ---------------- CSV
+    time_csv, time_count = services.backup.export_time_csv(date(2026, 1, 1), date(2026, 12, 31))
+    expense_csv, expense_count = services.backup.export_expense_csv(date(2026, 1, 1), date(2026, 12, 31))
+    check(
+        "CSV 导出",
+        "时间与花销均导出成功",
+        f"{time_csv.name}({time_count} 行) / {expense_csv.name}({expense_count} 行)",
+        time_csv.exists() and expense_csv.exists() and time_count > 0 and expense_count > 0,
+    )
+
+    # ---------------- 重启持久化
+    window.close()
+    app.processEvents()
+    services2 = Services.create(TEMP_DIR / "lifetrack.db")
+    persisted_time = services2.time.day_summary(date(2026, 11, 10)).total_minutes
+    persisted_expense = services2.expense.day_summary(date(2026, 11, 5)).total_fen
+    persisted_habit = services2.habit.total_done(
+        next(h.id for h in services2.habit_repo.list(include_inactive=True) if h.name == "验收阅读")
+    )
+    check(
+        "重启后数据保留",
+        "时间 90 分钟 / 花销 1 笔 / 习惯 5 天",
+        f"时间 {persisted_time} 分钟 / 花销 {persisted_expense} 分 / 习惯 {persisted_habit} 天",
+        persisted_time == 90 and persisted_expense > 0 and persisted_habit == 5,
+    )
+    services2.close()
+
+    # ---------------- 输出
+    passed = sum(1 for *_, ok in RESULTS if ok)
+    print("\n" + "=" * 78)
+    print(f"界面级验收：{passed}/{len(RESULTS)} 通过")
+    print("=" * 78)
+    print(f"临时数据目录：{TEMP_DIR}")
+
+    report = TEMP_DIR / "ui_acceptance.md"
+    with report.open("w", encoding="utf-8") as fh:
+        fh.write("# LifeTrack 界面级验收记录\n\n")
+        fh.write(f"时间：{datetime.now():%Y-%m-%d %H:%M}\n\n")
+        fh.write("| 项目 | 预期 | 实际 | 状态 |\n|---|---|---|---|\n")
+        for name, expected, actual, ok in RESULTS:
+            fh.write(f"| {name} | {expected} | {actual} | {'通过' if ok else '失败'} |\n")
+    print(f"报告：{report}")
+    return 0 if passed == len(RESULTS) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

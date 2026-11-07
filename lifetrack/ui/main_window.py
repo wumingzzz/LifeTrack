@@ -1,0 +1,246 @@
+"""主窗口：侧边导航 + 页面栈 + 全局轻提示。"""
+from __future__ import annotations
+
+from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtGui import QIcon, QCursor
+from PyQt5.QtWidgets import (
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .. import config
+from ..services import Services
+from ..utils import human_date, today
+from . import icons, theme
+from .components import Dot, Toast, make_label
+from .context import AppContext
+from .pages.calendar_page import CalendarPage
+from .pages.dashboard import DashboardPage
+from .pages.diary_page import DiaryPage
+from .pages.expense_page import ExpensePage
+from .pages.habit_page import HabitPage
+from .pages.settings_page import SettingsPage
+from .pages.stats_page import StatsPage
+from .pages.time_page import TimePage
+
+NAV_ITEMS = [
+    ("dashboard", "今日概览", "home", "日常"),
+    ("time", "时间记录", "clock", "日常"),
+    ("expense", "花销管理", "wallet", "日常"),
+    ("calendar", "日程日历", "calendar", "日常"),
+    ("diary", "日记", "book", "日常"),
+    ("habit", "习惯打卡", "check", "日常"),
+    ("stats", "数据统计", "chart", "回顾"),
+    ("settings", "设置", "settings", "系统"),
+]
+
+
+class NavButton(QPushButton):
+    def __init__(self, text: str, icon_name: str, parent=None):
+        super().__init__(text, parent)
+        self._icon_name = icon_name
+        self.setObjectName("NavButton")
+        self.setCheckable(True)
+        self.setCursor(QCursor(Qt.PointingHandCursor))
+        self.setFixedHeight(38)
+        self.setIconSize(QSize(18, 18))
+        self.toggled.connect(self._sync_icon)
+        self._sync_icon(False)
+
+    def _sync_icon(self, checked: bool) -> None:
+        color = "#FFFFFF" if checked else theme.SIDEBAR_TEXT
+        self.setIcon(icons.make_icon(self._icon_name, color, 18))
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, services: Services, parent=None):
+        super().__init__(parent)
+        self.services = services
+        self.context = AppContext(services, self)
+        self.context.main = self
+        self.pages: dict[str, QWidget] = {}
+        self.nav_buttons: dict[str, NavButton] = {}
+        self.current_key = ""
+
+        self.setWindowTitle(f"{config.APP_NAME} · {config.APP_NAME_CN}")
+        self.setWindowIcon(QIcon(icons.make_logo(64)))
+        self.resize(1360, 880)
+        self.setMinimumSize(1080, 700)
+        self._build()
+        self._connect()
+        self._install_shortcuts()
+        self.navigate("dashboard")
+
+    # ------------------------------------------------------------ 布局
+    def _build(self) -> None:
+        root = QWidget()
+        root.setObjectName("Root")
+        self.setCentralWidget(root)
+        layout = QHBoxLayout(root)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        layout.addWidget(self._build_sidebar())
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+        self.stack = QStackedWidget()
+        self.stack.setObjectName("PageBody")
+        content_layout.addWidget(self.stack)
+        layout.addWidget(content, 1)
+
+        self.pages = {
+            "dashboard": DashboardPage(self.services, self.context),
+            "time": TimePage(self.services, self.context),
+            "expense": ExpensePage(self.services, self.context),
+            "calendar": CalendarPage(self.services, self.context),
+            "diary": DiaryPage(self.services, self.context),
+            "habit": HabitPage(self.services, self.context),
+            "stats": StatsPage(self.services, self.context),
+            "settings": SettingsPage(self.services, self.context),
+        }
+        for page in self.pages.values():
+            self.stack.addWidget(page)
+
+        self.toast = Toast(self)
+
+    def _build_sidebar(self) -> QFrame:
+        sidebar = QFrame()
+        sidebar.setObjectName("Sidebar")
+        sidebar.setFixedWidth(220)
+        layout = QVBoxLayout(sidebar)
+        layout.setContentsMargins(14, 22, 14, 18)
+        layout.setSpacing(3)
+
+        brand = QHBoxLayout()
+        brand.setSpacing(10)
+        logo = QLabel()
+        logo.setPixmap(icons.make_logo(40))
+        logo.setFixedSize(40, 40)
+        brand.addWidget(logo)
+        text_box = QVBoxLayout()
+        text_box.setSpacing(1)
+        text_box.addWidget(make_label(config.APP_NAME, "SidebarBrand"))
+        text_box.addWidget(make_label("生活轨迹 · 个人管理", "SidebarTagline"))
+        brand.addLayout(text_box, 1)
+        layout.addLayout(brand)
+        layout.addSpacing(20)
+
+        self.nav_group = QButtonGroup(self)
+        self.nav_group.setExclusive(True)
+        section = "日常"
+        for key, text, icon_name, group in NAV_ITEMS:
+            if group != section:
+                layout.addSpacing(14)
+                layout.addWidget(make_label(group.upper(), "SidebarSection"))
+                layout.addSpacing(2)
+                section = group
+            elif key == "dashboard":
+                layout.addWidget(make_label("日常", "SidebarSection"))
+                layout.addSpacing(2)
+            button = NavButton(text, icon_name)
+            button.clicked.connect(lambda _checked=False, k=key: self.navigate(k))
+            self.nav_group.addButton(button)
+            self.nav_buttons[key] = button
+            layout.addWidget(button)
+
+        layout.addStretch(1)
+
+        footer = QFrame()
+        footer.setStyleSheet("QFrame { background: #1B2740; border-radius: 12px; }")
+        footer_layout = QVBoxLayout(footer)
+        footer_layout.setContentsMargins(12, 10, 12, 10)
+        footer_layout.setSpacing(5)
+        status_row = QHBoxLayout()
+        status_row.setSpacing(6)
+        status_row.addWidget(Dot("#3FB984", 7))
+        status_row.addWidget(make_label("本地存储 · 离线可用", "SidebarTagline"))
+        status_row.addStretch(1)
+        footer_layout.addLayout(status_row)
+        footer_layout.addWidget(make_label(human_date(today()), "SidebarTagline"))
+        layout.addWidget(footer)
+        return sidebar
+
+    # ------------------------------------------------------------ 信号
+    def _connect(self) -> None:
+        self.context.dataChanged.connect(self._on_data_changed)
+        self.context.toastRequested.connect(self.show_toast)
+
+    def _install_shortcuts(self) -> None:
+        from PyQt5.QtWidgets import QShortcut
+        from PyQt5.QtGui import QKeySequence
+
+        for index, (key, *_rest) in enumerate(NAV_ITEMS, start=1):
+            shortcut = QShortcut(QKeySequence(f"Ctrl+{index}"), self)
+            shortcut.activated.connect(lambda k=key: self.navigate(k))
+
+    def _on_data_changed(self) -> None:
+        current = self.stack.currentWidget()
+        dashboard = self.pages.get("dashboard")
+        if current is not None and hasattr(current, "refresh"):
+            current.refresh()
+        if dashboard is not None and dashboard is not current:
+            dashboard.refresh()
+        for page in self.pages.values():
+            if page is not current and page is not dashboard:
+                if hasattr(page, "mark_dirty"):
+                    page.mark_dirty()
+
+    def show_toast(self, message: str, kind: str = "success") -> None:
+        self.toast.show_message(message, kind)
+
+    # ------------------------------------------------------------ 导航
+    def navigate(self, key: str) -> None:
+        page = self.pages.get(key)
+        if page is None:
+            return
+        if key == "diary" and self.current_key != "diary":
+            pass
+        self.stack.setCurrentWidget(page)
+        button = self.nav_buttons.get(key)
+        if button and not button.isChecked():
+            button.setChecked(True)
+        self.current_key = key
+        if hasattr(page, "on_show"):
+            page.on_show()
+        elif hasattr(page, "refresh"):
+            page.refresh()
+
+    def open_dashboard(self, day) -> None:
+        page = self.pages["dashboard"]
+        page.set_date(day)
+        self.navigate("dashboard")
+
+    def open_diary(self, day) -> None:
+        page = self.pages["diary"]
+        page.flush()
+        page.set_date(day)
+        self.navigate("diary")
+
+    # ------------------------------------------------------------ 生命周期
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "toast") and self.toast.isVisible():
+            self.toast._reposition()
+
+    def closeEvent(self, event):
+        try:
+            diary = self.pages.get("diary")
+            if diary is not None:
+                diary.flush()
+        except Exception:
+            pass
+        try:
+            self.services.close()
+        except Exception:
+            pass
+        super().closeEvent(event)
