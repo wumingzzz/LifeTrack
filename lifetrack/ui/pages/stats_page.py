@@ -81,7 +81,7 @@ class StatsPage(ScrollPage):
         self.content.addWidget(self.insight_card)
 
         stats = QHBoxLayout()
-        stats.setSpacing(14)
+        stats.setSpacing(10)
         self.time_stat = StatCard("记录时间", "clock", theme.PRIMARY)
         self.money_stat = StatCard("总支出", "wallet", "#F5A623")
         self.schedule_stat = StatCard("日程完成率", "calendar", theme.PURPLE)
@@ -117,7 +117,7 @@ class StatsPage(ScrollPage):
         self.content.addWidget(self.plan_card)
 
         row1 = QHBoxLayout()
-        row1.setSpacing(14)
+        row1.setSpacing(10)
         time_cat_card = Card()
         time_cat_card.body.addWidget(SectionHeader("时间投向", "按活动类别汇总"))
         self.time_hbar = HBarChart(value_formatter=lambda value: format_minutes(int(value), compact=True))
@@ -142,7 +142,7 @@ class StatsPage(ScrollPage):
         self.content.addLayout(row1)
 
         row2 = QHBoxLayout()
-        row2.setSpacing(14)
+        row2.setSpacing(10)
         daily_time_card = Card()
         daily_time_card.body.addWidget(SectionHeader("每日时间", "单位：小时"))
         self.daily_time_chart = BarChart(
@@ -165,12 +165,12 @@ class StatsPage(ScrollPage):
         self.monthly_chart = BarChart(
             color="#F5A623", value_formatter=lambda value: format_money(int(value))
         )
-        self.monthly_chart.setMinimumHeight(170)
+        self.monthly_chart.setMinimumHeight(150)
         monthly_card.body.addWidget(self.monthly_chart)
         self.content.addWidget(monthly_card)
 
         row3 = QHBoxLayout()
-        row3.setSpacing(14)
+        row3.setSpacing(10)
         habit_card = Card()
         habit_card.body.addWidget(SectionHeader("习惯完成情况", "本周期内各习惯完成率"))
         self.habit_rates_box = QVBoxLayout()

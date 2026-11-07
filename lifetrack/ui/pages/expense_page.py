@@ -120,7 +120,7 @@ class ExpensePage(ScrollPage):
         self.content.addWidget(self.header)
 
         stats = QHBoxLayout()
-        stats.setSpacing(14)
+        stats.setSpacing(10)
         self.month_card = StatCard("本月支出", "wallet", "#F5A623")
         self.budget_card = StatCard("预算剩余", "target", theme.PRIMARY)
         self.today_card = StatCard("今日支出", "sun", "#2FA8A0")
@@ -164,7 +164,7 @@ class ExpensePage(ScrollPage):
         self.content.addWidget(self.quick_card)
 
         charts = QHBoxLayout()
-        charts.setSpacing(14)
+        charts.setSpacing(10)
         self.trend_card = Card()
         self.trend_card.body.addWidget(SectionHeader("每日支出趋势", "本月每天的支出金额"))
         self.trend_chart = BarChart(color="#F5A623", value_formatter=lambda value: format_money_short(int(value)))

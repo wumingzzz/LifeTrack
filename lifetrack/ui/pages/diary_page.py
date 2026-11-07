@@ -84,8 +84,8 @@ class DiaryPage(BasePage):
     # ------------------------------------------------------------ 布局
     def _build(self) -> None:
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(28, 24, 28, 24)
-        outer.setSpacing(16)
+        outer.setContentsMargins(20, 16, 20, 18)
+        outer.setSpacing(12)
 
         self.header = PageHeader("日记", "每天写一点，自动保存，随时可以回来修改。")
         self.date_nav = DateNav(date.today())
@@ -94,7 +94,7 @@ class DiaryPage(BasePage):
         outer.addWidget(self.header)
 
         body = QHBoxLayout()
-        body.setSpacing(14)
+        body.setSpacing(10)
 
         self.list_card = Card(padding=(14, 14, 14, 14), spacing=10)
         self.search_edit = CompositionLineEdit(lambda: self._search_timer.start())

@@ -7,20 +7,31 @@ from pathlib import Path
 
 APP_NAME = "LifeTrack"
 APP_NAME_CN = "生活轨迹"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 APP_TAGLINE = "个人生活管理与分析系统"
 
 
-def _default_data_dir() -> Path:
-    override = os.environ.get("LIFETRACK_DATA_DIR")
-    if override:
-        return Path(override).expanduser().resolve()
+def _legacy_data_dir() -> Path:
+    """旧版默认目录，仅用于一次性数据迁移。"""
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
         return Path(base) / APP_NAME
     return Path.home() / f".{APP_NAME.lower()}"
 
 
+def _default_data_dir() -> Path:
+    override = os.environ.get("LIFETRACK_DATA_DIR")
+    if override:
+        return Path(override).expanduser().resolve()
+    # 便携模式：数据放在程序目录，避开安全软件对用户配置目录的写入拦截。
+    if getattr(sys, "frozen", False):
+        base = Path(sys.executable).resolve().parent
+    else:
+        base = Path(__file__).resolve().parent.parent
+    return base / "data"
+
+
+LEGACY_DATA_DIR = _legacy_data_dir()
 DATA_DIR = _default_data_dir()
 DB_PATH = DATA_DIR / "lifetrack.db"
 BACKUP_DIR = DATA_DIR / "backups"

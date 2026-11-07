@@ -32,7 +32,7 @@ class BasePage(QWidget):
 
 
 class ScrollPage(BasePage):
-    def __init__(self, services, context, parent=None, margins=(28, 24, 28, 26), spacing: int = 16):
+    def __init__(self, services, context, parent=None, margins=(20, 16, 20, 18), spacing: int = 12):
         self._margins = margins
         self._spacing = spacing
         super().__init__(services, context, parent)

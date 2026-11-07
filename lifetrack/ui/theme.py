@@ -4,10 +4,10 @@ from __future__ import annotations
 from string import Template
 
 # 颜色
-BG = "#F4F6FB"
+BG = "#F5F7FC"
 SURFACE = "#FFFFFF"
 SURFACE_ALT = "#FAFBFE"
-BORDER = "#E7EBF3"
+BORDER = "#E4E9F2"
 BORDER_SOFT = "#F0F3F9"
 TEXT = "#18212F"
 TEXT_SECONDARY = "#4E5B6D"
@@ -57,27 +57,28 @@ QScrollArea, QScrollArea > QWidget > QWidget {
     border: none;
 }
 QLabel { background: transparent; }
-QLabel#H1 { font-size: 24px; font-weight: 700; color: $TEXT; }
-QLabel#H2 { font-size: 16px; font-weight: 600; color: $TEXT; }
-QLabel#H3 { font-size: 14px; font-weight: 600; color: $TEXT; }
-QLabel#Muted { color: $MUTED; font-size: 12px; }
-QLabel#Secondary { color: $TEXT_SECONDARY; font-size: 13px; }
-QLabel#StatValue { font-size: 26px; font-weight: 700; color: $TEXT; }
-QLabel#StatValueSmall { font-size: 19px; font-weight: 700; color: $TEXT; }
+QLabel#H1 { font-size: 22px; font-weight: 700; color: $TEXT; }
+QLabel#H2 { font-size: 15px; font-weight: 600; color: $TEXT; }
+QLabel#H3 { font-size: 13px; font-weight: 600; color: $TEXT; }
+QLabel#Muted { color: $MUTED; font-size: 11px; }
+QLabel#Secondary { color: $TEXT_SECONDARY; font-size: 12px; }
+QLabel#StatValue { font-size: 23px; font-weight: 700; color: $TEXT; }
+QLabel#StatValueSmall { font-size: 17px; font-weight: 700; color: $TEXT; }
 QLabel#ErrorText { color: $DANGER; font-size: 12px; }
-QLabel#SidebarBrand { color: #FFFFFF; font-size: 17px; font-weight: 700; }
+QLabel#SidebarBrand { color: #FFFFFF; font-size: 16px; font-weight: 700; }
 QLabel#SidebarTagline { color: $SIDEBAR_MUTED; font-size: 11px; }
 QLabel#SidebarSection { color: $SIDEBAR_MUTED; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
 
 QFrame#Card {
     background: $SURFACE;
     border: 1px solid $BORDER;
-    border-radius: 16px;
+    border-radius: 13px;
 }
+QFrame#Card:hover { border-color: #D7E1F6; }
 QFrame#SoftCard {
     background: $SURFACE_ALT;
     border: 1px solid $BORDER_SOFT;
-    border-radius: 12px;
+    border-radius: 10px;
 }
 QFrame#Sidebar { background: $SIDEBAR_BG; border: none; }
 QFrame#Divider { background: $BORDER_SOFT; border: none; max-height: 1px; min-height: 1px; }
@@ -90,15 +91,17 @@ QPushButton#NavButton {
     border: none;
     color: $SIDEBAR_TEXT;
     text-align: left;
-    padding: 9px 14px;
-    border-radius: 10px;
-    font-size: 13px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12px;
 }
 QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }
 QPushButton#NavButton:checked {
     background: #22314F;
     color: #FFFFFF;
     font-weight: 600;
+    border-left: 3px solid $PRIMARY;
+    padding-left: 9px;
 }
 
 /* ---------------- 按钮 ---------------- */
@@ -112,7 +115,7 @@ QPushButton#Primary {
     color: #FFFFFF;
     border: none;
     border-radius: 10px;
-    padding: 9px 18px;
+    padding: 7px 14px;
     font-weight: 600;
 }
 QPushButton#Primary:hover { background: #4272E4; }
@@ -122,7 +125,7 @@ QPushButton#Secondary {
     background: $SURFACE;
     border: 1px solid #DFE5F1;
     border-radius: 10px;
-    padding: 8px 16px;
+    padding: 6px 13px;
     color: #2C3748;
     font-weight: 500;
 }
@@ -132,7 +135,7 @@ QPushButton#Ghost {
     background: transparent;
     border: none;
     color: $TEXT_SECONDARY;
-    padding: 6px 10px;
+    padding: 5px 9px;
     border-radius: 8px;
     font-weight: 500;
 }
@@ -142,7 +145,7 @@ QPushButton#Danger {
     color: #D34F4F;
     border: none;
     border-radius: 10px;
-    padding: 9px 18px;
+    padding: 7px 14px;
     font-weight: 600;
 }
 QPushButton#Danger:hover { background: #FBDDDD; }
@@ -158,7 +161,7 @@ QPushButton#Segment {
     background: transparent;
     border: none;
     border-radius: 8px;
-    padding: 6px 14px;
+    padding: 5px 12px;
     color: $TEXT_SECONDARY;
     font-weight: 500;
 }
@@ -211,7 +214,7 @@ QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox 
     background: $SURFACE;
     border: 1px solid #DEE4F0;
     border-radius: 10px;
-    padding: 8px 12px;
+    padding: 6px 10px;
     color: $TEXT;
     selection-background-color: $PRIMARY;
     selection-color: #FFFFFF;
@@ -230,7 +233,7 @@ QLineEdit#SearchBox {
     border-radius: 10px;
 }
 QLineEdit#TitleInput {
-    font-size: 19px;
+    font-size: 17px;
     font-weight: 600;
     border: none;
     border-bottom: 1px solid $BORDER_SOFT;
@@ -241,8 +244,8 @@ QLineEdit#TitleInput:focus { border-bottom: 1px solid $PRIMARY; }
 QTextEdit#DiaryEditor {
     border: none;
     background: transparent;
-    font-size: 14px;
-    line-height: 180%;
+    font-size: 13px;
+    line-height: 165%;
     padding: 4px 2px;
 }
 QComboBox::drop-down { border: none; width: 24px; }

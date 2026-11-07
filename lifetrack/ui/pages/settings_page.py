@@ -42,7 +42,7 @@ class SettingsPage(ScrollPage):
         self.content.addWidget(self.header)
 
         top = QHBoxLayout()
-        top.setSpacing(14)
+        top.setSpacing(10)
         self.content.addLayout(top)
 
         # 数据与备份
@@ -90,7 +90,7 @@ class SettingsPage(ScrollPage):
         top.addWidget(data_card, 5)
 
         right = QVBoxLayout()
-        right.setSpacing(14)
+        right.setSpacing(10)
         self.budget_card = Card(padding=(20, 16, 20, 16), spacing=8)
         budget_head = QHBoxLayout()
         budget_head.addWidget(make_label("本月预算", "H2"))

@@ -120,7 +120,7 @@ def select_combo_data(combo, value) -> None:
 
 # ------------------------------------------------------------------ 卡片
 class Card(QFrame):
-    def __init__(self, parent=None, padding: tuple[int, int, int, int] = (20, 18, 20, 18), spacing: int = 10):
+    def __init__(self, parent=None, padding: tuple[int, int, int, int] = (16, 13, 16, 13), spacing: int = 8):
         super().__init__(parent)
         self.setObjectName("Card")
         self.body = QVBoxLayout(self)
@@ -129,7 +129,7 @@ class Card(QFrame):
 
 
 class SoftCard(QFrame):
-    def __init__(self, parent=None, padding: tuple[int, int, int, int] = (14, 12, 14, 12), spacing: int = 6):
+    def __init__(self, parent=None, padding: tuple[int, int, int, int] = (12, 10, 12, 10), spacing: int = 5):
         super().__init__(parent)
         self.setObjectName("SoftCard")
         self.body = QVBoxLayout(self)
@@ -158,8 +158,10 @@ class StatCard(Card):
         accent: str = theme.PRIMARY,
         parent=None,
     ):
-        super().__init__(parent, padding=(18, 16, 18, 16), spacing=6)
+        super().__init__(parent, padding=(14, 11, 14, 11), spacing=4)
         self.accent = accent
+        # 顶部品牌色细条：让同类统计卡在视觉上有色彩层次
+        self.setStyleSheet(f"QFrame#Card {{ border-top: 2px solid {accent}; }}")
         top = QHBoxLayout()
         top.setSpacing(8)
         self.title_label = make_label(title, "Muted")
@@ -167,10 +169,10 @@ class StatCard(Card):
         top.addStretch(1)
 
         self.badge = QLabel()
-        self.badge.setFixedSize(34, 34)
+        self.badge.setFixedSize(28, 28)
         self.badge.setAlignment(Qt.AlignCenter)
-        self.badge.setPixmap(icons.icon_pixmap(icon_name, accent, 19))
-        self.badge.setStyleSheet(f"background: {rgba(accent, 0.11)}; border-radius: 10px;")
+        self.badge.setPixmap(icons.icon_pixmap(icon_name, accent, 16))
+        self.badge.setStyleSheet(f"background: {rgba(accent, 0.11)}; border-radius: 14px;")
         top.addWidget(self.badge)
         self.body.addLayout(top)
 
@@ -205,7 +207,7 @@ class StatCard(Card):
     def set_icon(self, icon_name: str, accent: str | None = None) -> None:
         if accent:
             self.accent = accent
-            self.badge.setStyleSheet(f"background: {rgba(accent, 0.11)}; border-radius: 10px;")
+            self.badge.setStyleSheet(f"background: {rgba(accent, 0.11)}; border-radius: 14px;")
         self.badge.setPixmap(icons.icon_pixmap(icon_name, self.accent, 19))
 
 
@@ -232,9 +234,9 @@ class PageHeader(QWidget):
         super().__init__(parent)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(16)
+        outer.setSpacing(12)
         text_box = QVBoxLayout()
-        text_box.setSpacing(4)
+        text_box.setSpacing(2)
         self.title_label = make_label(title, "H1")
         self.subtitle_label = make_label(subtitle, "Muted")
         text_box.addWidget(self.title_label)
@@ -556,7 +558,7 @@ class ConfirmDialog(QDialog):
         badge.setStyleSheet(f"background: {rgba(accent, 0.12)}; border-radius: 12px;")
         head.addWidget(badge, 0, Qt.AlignTop)
         text_box = QVBoxLayout()
-        text_box.setSpacing(4)
+        text_box.setSpacing(2)
         text_box.addWidget(make_label(title, "H2"))
         text_box.addWidget(make_label(message, "Secondary", wrap=True))
         head.addLayout(text_box, 1)

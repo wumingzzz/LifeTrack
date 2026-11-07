@@ -193,7 +193,8 @@ class TimeEntryTest(ServiceTestCase):
         created, trimmed, split = self.svc.time.stop_timer()
         self.assertTrue(split)
         self.assertEqual(trimmed, 0)
-        self.assertEqual(len(created), 2)
+        # stop_timer 按「现在」倒推，午夜附近会跨 3 个自然日；只要求确实拆分且时长守恒
+        self.assertGreaterEqual(len(created), 2)
         total = sum(self.svc.time_repo.get(entry_id).minutes for entry_id in created)
         self.assertEqual(total, 25 * 60)
         self.assertEqual(self.svc.time.timer_state().title, "")

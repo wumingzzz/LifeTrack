@@ -229,9 +229,10 @@ class ScheduleExecutionTest(ServiceTestCase):
         state.is_paused = True
         self.svc.time_repo.save_timer(state)
         created, _, _ = self.svc.time.stop_timer()
-
-        entry = self.svc.time_repo.get(created[0])
-        entry_id = entry.id
+        # 午夜附近 stop_timer 会按自然日拆成多条；本例只验证计划/实际计算，保留一条
+        for extra in created[1:]:
+            self.svc.time_repo.delete(extra)
+        entry_id = created[0]
         # stop_timer 用「现在」倒推，这里直接把时间改写成验收场景
         self.svc.db.execute(
             "UPDATE time_entries SET start_at = ?, end_at = ? WHERE id = ?",

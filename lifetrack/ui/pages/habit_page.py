@@ -69,7 +69,7 @@ class HabitPage(ScrollPage):
         self.grid_host = QWidget()
         self.grid = QGridLayout(self.grid_host)
         self.grid.setContentsMargins(0, 0, 0, 0)
-        self.grid.setSpacing(14)
+        self.grid.setSpacing(10)
         self.content.addWidget(self.grid_host)
         self.empty = EmptyState("还没有打卡项目", "从阅读、运动或早睡开始建立第一个习惯", "check")
         self.content.addWidget(self.empty)
@@ -263,7 +263,7 @@ class HabitPage(ScrollPage):
             habit.color,
             created,
         )
-        heatmap.setMinimumHeight(152)
+        heatmap.setMinimumHeight(132)
         card.body.addWidget(heatmap)
         footer = QHBoxLayout()
         footer.addWidget(make_label("近 14 周打卡热力图", "Muted"))

@@ -275,8 +275,8 @@ class CalendarPage(BasePage):
 
     def _build(self) -> None:
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(28, 24, 28, 24)
-        outer.setSpacing(16)
+        outer.setContentsMargins(20, 16, 20, 18)
+        outer.setSpacing(12)
         self.header = PageHeader("日程日历", "日历是中心：一天里的日程、日记和打卡都能在这里看到。")
         segment_frame = QFrame()
         segment_frame.setStyleSheet("QFrame { background: #EDF1F8; border-radius: 10px; }")
@@ -305,7 +305,7 @@ class CalendarPage(BasePage):
         outer.addWidget(self.header)
 
         body = QHBoxLayout()
-        body.setSpacing(14)
+        body.setSpacing(10)
         self.calendar_card = Card(padding=(16, 14, 16, 16), spacing=8)
         toolbar = QHBoxLayout()
         toolbar.setSpacing(4)

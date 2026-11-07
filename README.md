@@ -4,7 +4,7 @@
 >
 > Windows 10/11 · Python 3.11 · PyQt5 · SQLite · 完全本地离线
 >
-> 当前版本 **1.1.1**（更新记录见 [CHANGELOG.md](CHANGELOG.md)）
+> 当前版本 **1.1.2**（更新记录见 [CHANGELOG.md](CHANGELOG.md)）
 
 ![今日概览](docs/screenshots/dashboard.png)
 
@@ -39,7 +39,7 @@
 dist\LifeTrack\LifeTrack.exe
 ```
 
-双击即可，无需安装 Python。首次启动会在 `%APPDATA%\LifeTrack` 创建数据库。
+双击即可，无需安装 Python。数据保存在程序目录下的 `data\`，首次启动会自动导入旧版数据。
 
 ### 2.2 从源码运行
 
@@ -54,17 +54,18 @@ python run.py
 
 ### 2.3 数据位置
 
+便携模式：数据放在**程序目录下的 `data\`**（打包版即 `dist\LifeTrack\data\`，源码运行即项目根 `data\`）。
+
 | 内容 | 路径 |
 |---|---|
-| 数据库 | `%APPDATA%\LifeTrack\lifetrack.db` |
-| 备份 | `%APPDATA%\LifeTrack\backups\`（含升级前的 `pre_migrate_*`） |
-| CSV 导出 | `%APPDATA%\LifeTrack\exports\` |
+| 数据库 | `data\lifetrack.db` |
+| 备份 | `data\backups\` |
+| CSV 导出 | `data\exports\` |
 
-- 软件更新、重新打包都不会改动该目录。
-- 可用环境变量 `LIFETRACK_DATA_DIR` 指定其他数据目录（主要用于测试与隔离开发环境）。
-- 数据库使用 SQLite **WAL 模式**，运行时会同时存在 `lifetrack.db-wal` / `lifetrack.db-shm`。**软件运行中直接复制 `lifetrack.db` 可能漏掉尚未合并的写入**：请用设置页的「立即备份」（走 SQLite 在线备份 API），或完全退出软件后复制**整个数据目录**（含 `-wal` / `-shm`）。软件内也提供「从备份恢复」。
-- 启动时若距上次备份超过 72 小时，会自动生成一份备份（最多保留 20 份）。
-- **不要把数据目录放进 OneDrive/坚果云的实时同步盘**：WAL 文件无法可靠同步，会产生冲突副本。需要跨设备请等待后续的记录级同步方案（见 [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)）。
+- 首次启动会把旧版 `%APPDATA%\LifeTrack` 的数据复制到新目录，**旧文件保留不删**。
+- 可用环境变量 `LIFETRACK_DATA_DIR` 指定其他目录。
+- 数据库为 SQLite WAL 模式，运行中直接复制 `lifetrack.db` 可能漏数据：请用设置页「立即备份」，或退出软件后复制整个 `data` 目录。
+- 启动时距上次备份超过 72 小时自动生成备份（最多保留 20 份）；不要把 `data` 放进实时同步盘。
 
 ---
 
