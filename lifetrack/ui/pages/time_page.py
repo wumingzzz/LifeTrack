@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from ... import config
 from ...models import TimeEntry
 from ...utils import ds, format_minutes, parse_hhmm, today
 from .. import icons, theme
@@ -101,7 +102,8 @@ class TimePage(ScrollPage):
         week_panel = QVBoxLayout()
         week_panel.setContentsMargins(4, 4, 4, 4)
         week_panel.setSpacing(2)
-        week_panel.addWidget(make_label("近 7 天记录", "Muted"))
+        self.week_title = make_label("近 7 天记录", "Muted")
+        week_panel.addWidget(self.week_title)
         self.week_chart = BarChart(
             color=theme.PRIMARY, value_formatter=lambda value: format_minutes(int(value), compact=True)
         )
@@ -442,7 +444,7 @@ class TimePage(ScrollPage):
             self.top_card.set_delta("", "muted")
 
         self.count_card.set_value(str(len(summary.entries)))
-        self.count_card.set_sub("点击右侧按钮可编辑")
+        self.count_card.set_sub("在下方「时间明细」中编辑")
         multi = sum(1 for entry in summary.entries if entry.start_at[:10] != entry.end_at[:10])
         self.count_card.set_delta(f"{multi} 条跨天" if multi else "", "muted")
 
@@ -511,13 +513,22 @@ class TimePage(ScrollPage):
             )
         self.timeline.set_planned(planned)
 
+        # 近 7 天是「选中日期往前 6 天」的滚动窗口，标签必须按每天的真实星期生成，
+        # 不能写死周一~周日，否则日期与星期会整体错位。
         week_start = self.current_date - timedelta(days=6)
         _, _, daily = self.services.time.range_summary(week_start, self.current_date)
-        labels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+        days = [week_start + timedelta(days=index) for index in range(7)]
+        self.week_title.setText(
+            f"近 7 天记录 · {week_start.month}/{week_start.day} – "
+            f"{self.current_date.month}/{self.current_date.day}"
+        )
         self.week_chart.set_data(
             [
-                (labels[index], daily.get(ds(week_start + timedelta(days=index)), 0))
-                for index in range(7)
+                (config.WEEKDAY_NAMES[day.weekday()], daily.get(ds(day), 0))
+                for day in days
+            ],
+            labels=[
+                f"{ds(day)} {config.WEEKDAY_NAMES[day.weekday()]}" for day in days
             ],
             color=theme.PRIMARY,
         )

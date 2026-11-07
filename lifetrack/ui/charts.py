@@ -104,7 +104,8 @@ class BarChart(QWidget):
         max_value: float | None = None,
     ) -> None:
         self._values = [(str(label), float(value)) for label, value in values]
-        self._labels = labels or []
+        # labels 是可选的悬停说明（如完整日期），不提供时回退到柱子的 x 轴标签
+        self._labels = list(labels) if labels else []
         if color:
             self._color = color
         self._max_override = max_value
@@ -166,8 +167,9 @@ class BarChart(QWidget):
                 self._hover = index
                 self.update()
             label, value = self._values[index]
+            tip = self._labels[index] if index < len(self._labels) and self._labels[index] else label
             QToolTip.showText(
-                event.globalPos(), html.escape(f"{label}：{self._formatter(value)}"), self
+                event.globalPos(), html.escape(f"{tip}：{self._formatter(value)}"), self
             )
         else:
             if self._hover != -1:

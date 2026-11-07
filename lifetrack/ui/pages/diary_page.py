@@ -1,7 +1,7 @@
 """日记页：按日期书写、心情、自动保存、搜索与历史列表。"""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from PyQt5.QtCore import QSize, Qt, QTimer
 from PyQt5.QtGui import QIcon, QKeySequence
@@ -15,7 +15,6 @@ from PyQt5.QtWidgets import (
     QPushButton,
     QShortcut,
     QSizePolicy,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -24,6 +23,7 @@ from ... import config
 from ...models import DiaryEntry
 from ...utils import human_date
 from .. import icons, theme
+from ..ime_widgets import CompositionLineEdit, CompositionTextEdit
 from ..components import (
     Card,
     ConfirmDialog,
@@ -97,7 +97,7 @@ class DiaryPage(BasePage):
         body.setSpacing(14)
 
         self.list_card = Card(padding=(14, 14, 14, 14), spacing=10)
-        self.search_edit = QLineEdit()
+        self.search_edit = CompositionLineEdit(lambda: self._search_timer.start())
         self.search_edit.setObjectName("SearchBox")
         self.search_edit.setPlaceholderText("搜索日记内容…")
         self.search_edit.setClearButtonEnabled(True)
@@ -148,13 +148,13 @@ class DiaryPage(BasePage):
         mood_row.addStretch(1)
         self.editor_card.body.addLayout(mood_row)
 
-        self.title_edit = QLineEdit()
+        self.title_edit = CompositionLineEdit(self._on_composition_finished)
         self.title_edit.setObjectName("TitleInput")
         self.title_edit.setPlaceholderText("给今天起个标题…")
         self.title_edit.textChanged.connect(self._on_edit)
         self.editor_card.body.addWidget(self.title_edit)
 
-        self.content_edit = QTextEdit()
+        self.content_edit = CompositionTextEdit(self._on_composition_finished)
         self.content_edit.setObjectName("DiaryEditor")
         self.content_edit.setPlaceholderText("今天发生了什么？记录一点也好……")
         self.content_edit.textChanged.connect(self._on_edit)
@@ -183,7 +183,7 @@ class DiaryPage(BasePage):
     def load_date(self, day: date, force: bool = False) -> None:
         if not force and self._dirty:
             if not self.save_now():
-                self.context.toast("当前日记保存失败，已保留在本页，请重试", "error")
+                self.context.toast("当前日记还未保存完成，已保留在本页，请稍后重试", "error")
                 self.date_nav.blockSignals(True)
                 self.date_nav.set_date(self.current_date)
                 self.date_nav.blockSignals(False)
@@ -223,8 +223,15 @@ class DiaryPage(BasePage):
         self.load_date(day)
 
     # ------------------------------------------------------------ 保存
+    def _on_composition_finished(self) -> None:
+        """一次中文组合结束（上屏或取消）后，补启动自动保存。"""
+        self._on_edit()
+
     def _on_edit(self) -> None:
         if self._loading:
+            return
+        if self.title_edit.is_composing() or self.content_edit.is_composing():
+            # 拼音串还在预编辑，此刻 textChanged 的内容不是最终正文
             return
         self._dirty = True
         self.status_label.setText("未保存")
@@ -257,6 +264,10 @@ class DiaryPage(BasePage):
     def save_now(self) -> bool:
         if self._loading:
             return True
+        if self.title_edit.is_composing() or self.content_edit.is_composing():
+            # 双保险：即便计时器恰好在组合中到期，也不能把预编辑文本写进数据库
+            self._autosave.start()
+            return False
         if not self._dirty:
             return True
         self.status_label.setText("保存中…")
@@ -273,7 +284,7 @@ class DiaryPage(BasePage):
             self._dirty = True
             return False
         self._dirty = False
-        self.status_label.setText(f"已保存 {date.today().strftime('%H:%M')}" if kept else "已清空")
+        self.status_label.setText(f"已保存 {datetime.now().strftime('%H:%M')}" if kept else "已清空")
         self.status_label.setStyleSheet(f"color: {theme.SUCCESS}; font-size: 12px;")
         self.delete_btn.setEnabled(bool(kept))
         self._refresh_list()
@@ -336,6 +347,9 @@ class DiaryPage(BasePage):
             self.load_date(day)
 
     def _run_search(self) -> None:
+        if self.search_edit.is_composing():
+            self._search_timer.start()
+            return
         self._refresh_list()
 
     # ------------------------------------------------------------ 刷新（外部数据变化）

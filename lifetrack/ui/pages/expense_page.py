@@ -19,6 +19,7 @@ from ...models import Expense
 from ...utils import format_money, format_money_short, month_bounds
 from .. import theme
 from ..charts import BarChart, DonutChart
+from ..ime_widgets import CompositionLineEdit
 from ..components import (
     Card,
     ComboBox,
@@ -200,7 +201,7 @@ class ExpensePage(ScrollPage):
             self.filter_category.addItem(category_icon(category.color), category.name, category.id)
         self.filter_category.currentIndexChanged.connect(self._apply_filter)
         filters.addWidget(self.filter_category)
-        self.search_edit = QLineEdit()
+        self.search_edit = CompositionLineEdit(self._apply_filter)
         self.search_edit.setPlaceholderText("搜索备注或分类…")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.textChanged.connect(self._apply_filter)
@@ -488,4 +489,7 @@ class ExpensePage(ScrollPage):
         self._sync_actions()
 
     def _apply_filter(self) -> None:
+        # 输入法组合期间 text() 里是拼音串，跳过筛选；组合结束回调会再触发一次
+        if self.search_edit.is_composing():
+            return
         self._populate_table()

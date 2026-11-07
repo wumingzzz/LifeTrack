@@ -47,7 +47,7 @@ class SettingsPage(ScrollPage):
 
         # 数据与备份
         data_card = Card(padding=(22, 18, 22, 18), spacing=10)
-        data_card.body.addWidget(SectionHeader("数据与备份", "SQLite 单文件数据库，可直接复制保存"))
+        data_card.body.addWidget(SectionHeader("数据与备份", "运行中勿直接复制 .db，请用内置备份"))
         path_label = make_label(str(config.DATA_DIR), "Secondary", wrap=True)
         path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         path_label.setStyleSheet(
