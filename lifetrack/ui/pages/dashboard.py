@@ -460,6 +460,7 @@ class DashboardPage(ScrollPage):
             layout.setContentsMargins(4, 5, 4, 5)
             layout.setSpacing(10)
             badge = QLabel(habit.icon)
+            badge.setTextFormat(Qt.PlainText)
             badge.setFixedSize(32, 32)
             badge.setAlignment(Qt.AlignCenter)
             badge.setStyleSheet(
@@ -493,7 +494,7 @@ class DashboardPage(ScrollPage):
 
     def _refresh_diary(self, day: date) -> None:
         entry = self.services.diary.load(day)
-        if entry and (entry.title or entry.content):
+        if entry and (entry.title or entry.content or entry.mood):
             mood = config.MOOD_MAP.get(entry.mood) if entry.mood else None
             mood_label = mood[1] if mood else ""
             self.diary_mood.setText(mood_label)

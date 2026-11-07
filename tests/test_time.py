@@ -52,6 +52,18 @@ class TimeEntryTest(ServiceTestCase):
                 datetime(2026, 11, 5, 12, 0), datetime(2026, 11, 5, 11, 0), "倒序", None
             )
 
+    def test_rejects_expense_category_as_time(self):
+        expense_category = self.expense_category("餐饮")
+        with self.assertRaises(ValidationError):
+            self.svc.time.save_entry(
+                datetime(2026, 11, 5, 9, 0),
+                datetime(2026, 11, 5, 10, 0),
+                "分类错误",
+                expense_category,
+            )
+        with self.assertRaises(ValidationError):
+            self.svc.time.start_timer("分类错误", expense_category)
+
     def test_update_entry(self):
         entry_id = self.make_time("2026-11-05", "09:00", "11:00")
         self.svc.time.save_entry(
@@ -104,9 +116,10 @@ class TimeEntryTest(ServiceTestCase):
         self.assertFalse(state.running)
         self.svc.time.resume_timer()
         self.assertTrue(self.svc.time.timer_state().running)
-        created, trimmed = self.svc.time.stop_timer()
+        created, trimmed, capped = self.svc.time.stop_timer()
         self.assertEqual(len(created), 1)
         self.assertEqual(trimmed, 0)
+        self.assertFalse(capped)
         self.assertFalse(self.svc.time.timer_state().running)
         self.assertEqual(len(self.svc.time_repo.list_for_day(date.today())), 1)
 
@@ -136,13 +149,52 @@ class TimeEntryTest(ServiceTestCase):
         state.is_paused = True
         self.svc.time_repo.save_timer(state)
 
-        created, trimmed = self.svc.time.stop_timer()
+        created, trimmed, capped = self.svc.time.stop_timer()
         self.assertEqual(trimmed, 10)
+        self.assertFalse(capped)
         self.assertEqual(len(created), 2)
         total = sum(self.svc.time_repo.get(entry_id).minutes for entry_id in created)
         self.assertEqual(total, 10)
         titles = {self.svc.time_repo.get(entry_id).title for entry_id in created}
         self.assertEqual(titles, {"冲突计时"})
+
+    def test_timer_trimmed_minutes_only_counts_real_overlap(self):
+        category = self.time_category("学习")
+        now = datetime.now().replace(second=0, microsecond=0)
+        # 已有一条 60 分钟记录，只与 30 分钟计时重叠 20 分钟
+        self.svc.time.save_entry(
+            now - timedelta(minutes=20), now + timedelta(minutes=40), "长记录", category
+        )
+        state = self.svc.time_repo.get_timer()
+        state.title = "短计时"
+        state.category_id = category
+        state.accumulated_seconds = 30 * 60
+        state.started_at = None
+        state.is_paused = True
+        self.svc.time_repo.save_timer(state)
+
+        created, trimmed, capped = self.svc.time.stop_timer()
+        self.assertEqual(trimmed, 20)
+        self.assertFalse(capped)
+        self.assertEqual(len(created), 1)
+        self.assertEqual(self.svc.time_repo.get(created[0]).minutes, 10)
+
+    def test_timer_stop_caps_at_24_hours(self):
+        category = self.time_category("学习")
+        state = self.svc.time_repo.get_timer()
+        state.title = "忘记关闭的计时"
+        state.category_id = category
+        state.accumulated_seconds = 25 * 3600
+        state.started_at = None
+        state.is_paused = True
+        self.svc.time_repo.save_timer(state)
+
+        created, trimmed, capped = self.svc.time.stop_timer()
+        self.assertTrue(capped)
+        self.assertEqual(trimmed, 0)
+        self.assertEqual(len(created), 1)
+        self.assertEqual(self.svc.time_repo.get(created[0]).minutes, 24 * 60)
+        self.assertEqual(self.svc.time.timer_state().title, "")
 
 
 if __name__ == "__main__":

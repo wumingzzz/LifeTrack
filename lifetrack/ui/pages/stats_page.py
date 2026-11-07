@@ -222,12 +222,17 @@ class StatsPage(ScrollPage):
             f"{start.year} 年 {start.month} 月 {start.day} 日 – {end.month} 月 {end.day} 日"
         )
         current = self.services.stats.build(start, end, label)
-        prev_start, prev_end = self.services.stats.previous_period(start, end)
+        if self.mode == "month":
+            # 月度对比使用完整的上一个自然月，而不是固定 30 天窗口
+            prev_end = start - timedelta(days=1)
+            prev_start = prev_end.replace(day=1)
+        else:
+            prev_start, prev_end = self.services.stats.previous_period(start, end)
         previous = self.services.stats.build(prev_start, prev_end, prev_label)
 
         # 结论
         clear_layout(self.insight_box)
-        for line in self.services.stats.insights(start, end, label, prev_label):
+        for line in self.services.stats.insights_from(current, previous, label, prev_label):
             row = QWidget()
             layout = QHBoxLayout(row)
             layout.setContentsMargins(0, 0, 0, 0)
@@ -239,8 +244,10 @@ class StatsPage(ScrollPage):
             self.insight_box.addWidget(row)
 
         # 指标
+        time_series = self.services.stats.daily_time_series(start, end)
+        money_series = self.services.stats.daily_expense_series(start, end)
         self.time_stat.set_value(format_hours(current.time_minutes) if current.time_minutes else "0 小时")
-        days_with_time = sum(1 for minutes in self.services.time.range_summary(start, end)[2].values() if minutes)
+        days_with_time = sum(1 for _, minutes in time_series if minutes)
         self.time_stat.set_sub(f"{days_with_time} 天有记录")
         if previous.time_minutes:
             diff = current.time_minutes - previous.time_minutes
@@ -304,8 +311,6 @@ class StatsPage(ScrollPage):
                 self.expense_legend.addLayout(row)
             self.expense_legend.addStretch(1)
 
-        time_series = self.services.stats.daily_time_series(start, end)
-        money_series = self.services.stats.daily_expense_series(start, end)
         self.daily_time_chart.set_data(
             [(f"{day.month}/{day.day}", minutes) for day, minutes in time_series],
             color=theme.PRIMARY,
@@ -347,7 +352,7 @@ class StatsPage(ScrollPage):
             f"完成 {current.schedule_done} 项 · 共 {current.schedule_total} 项" if current.schedule_total else "本周期没有日程"
         )
         self.schedule_bar.set_value(current.schedule_rate, theme.PURPLE)
-        stats = self.services.schedule.stats(start, end)
         self.schedule_breakdown.setText(
-            f"已完成 {stats['done']} · 待完成 {stats['pending']} · 已取消 {stats['cancelled']}"
+            f"已完成 {current.schedule_done} · 待完成 {current.schedule_pending} · "
+            f"已取消 {current.schedule_cancelled}"
         )

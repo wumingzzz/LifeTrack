@@ -35,9 +35,6 @@ from .base import ScrollPage
 
 
 class SettingsPage(ScrollPage):
-    def _build_refs(self) -> None:
-        self._budget_status = None
-
     def build_content(self) -> None:
         self.header = PageHeader("设置", "数据保存在本机，离线可用；建议定期备份。")
         self.content.addWidget(self.header)
@@ -254,7 +251,7 @@ class SettingsPage(ScrollPage):
 
     # ------------------------------------------------------------ 刷新
     def _refresh_backup_label(self) -> None:
-        backups = self.services.backup.list_backups()
+        backups = self.services.backup.managed_backups()
         if backups:
             newest = backups[0]
             stamp = datetime.fromtimestamp(newest.stat().st_mtime).strftime("%Y-%m-%d %H:%M")

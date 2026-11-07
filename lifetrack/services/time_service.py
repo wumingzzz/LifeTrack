@@ -41,6 +41,8 @@ class TimeDaySummary:
 
 
 class TimeService:
+    MAX_TIMER_SECONDS = 24 * 3600
+
     def __init__(self, repo: TimeEntryRepo, categories: CategoryRepo) -> None:
         self.repo = repo
         self.categories = categories
@@ -55,6 +57,13 @@ class TimeService:
             raise ValidationError("单条时间记录不能超过 24 小时")
         if end.date() > start.date() + timedelta(days=1):
             raise ValidationError("记录跨天过多，请拆分为多条记录")
+
+    def _validate_category(self, category_id: int | None) -> None:
+        if category_id is None:
+            return
+        category = self.categories.get(category_id)
+        if category is None or category.kind != "time":
+            raise ValidationError("请选择一个有效的时间分类")
 
     def check_conflicts(
         self, start: datetime, end: datetime, exclude_id: int | None = None
@@ -72,6 +81,7 @@ class TimeService:
         allow_conflict: bool = False,
     ) -> int:
         self._validate(start, end, title)
+        self._validate_category(category_id)
         conflicts = self.check_conflicts(start, end, entry_id)
         if conflicts and not allow_conflict:
             first = conflicts[0]
@@ -185,6 +195,7 @@ class TimeService:
     def start_timer(self, title: str, category_id: int | None, note: str = "") -> TimerState:
         if not title.strip():
             raise ValidationError("请先填写正在进行的活动名称")
+        self._validate_category(category_id)
         state = self.repo.get_timer()
         if state.running:
             raise ValidationError("已有正在进行的计时，请先暂停或结束")
@@ -238,15 +249,17 @@ class TimeService:
             free = nxt
         return free
 
-    def stop_timer(self) -> tuple[list[int], int]:
+    def stop_timer(self) -> tuple[list[int], int, bool]:
         """结束计时并落库。若与已有记录重叠，会自动裁剪，避免重复计时。
 
-        返回 (新建记录 id 列表, 被裁剪掉的分钟数)。
+        返回 (新建记录 id 列表, 被裁剪掉的分钟数, 是否因超过 24 小时被截断)。
         """
         state = self.repo.get_timer()
-        elapsed = state.elapsed_seconds()
-        if elapsed <= 0 and not state.title:
+        raw_elapsed = state.elapsed_seconds()
+        if raw_elapsed <= 0 and not state.title:
             raise ValidationError("当前没有计时中的活动")
+        capped = raw_elapsed > self.MAX_TIMER_SECONDS
+        elapsed = min(raw_elapsed, self.MAX_TIMER_SECONDS)
         end = datetime.now().replace(second=0, microsecond=0)
         start = end - timedelta(seconds=max(elapsed, 60))
         start = start.replace(second=0, microsecond=0)
@@ -254,16 +267,31 @@ class TimeService:
         conflicts = self.repo.find_overlaps(start, end)
         blocks = [(c.start_dt, c.end_dt) for c in conflicts]
         segments = self._subtract(start, end, blocks) if conflicts else [(start, end)]
-        trimmed = int(round(sum((b1 - a1).total_seconds() for a1, b1 in blocks) / 60)) if blocks else 0
+        overlap_seconds = 0.0
+        for block_start, block_end in blocks:
+            overlap_start = max(block_start, start)
+            overlap_end = min(block_end, end)
+            if overlap_end > overlap_start:
+                overlap_seconds += (overlap_end - overlap_start).total_seconds()
+        trimmed = int(round(overlap_seconds / 60))
+        category_id = state.category_id
+        if category_id is not None:
+            category = self.categories.get(category_id)
+            if category is None or category.kind != "time":
+                category_id = None
         created: list[int] = []
-        for seg_start, seg_end in segments:
-            if (seg_end - seg_start).total_seconds() < 60:
-                continue
-            created.append(
-                self.repo.create(seg_start, seg_end, state.title or "未命名活动", state.category_id, state.note)
+        valid_segments = [
+            (seg_start, seg_end)
+            for seg_start, seg_end in segments
+            if (seg_end - seg_start).total_seconds() >= 60
+        ]
+        if valid_segments:
+            created = self.repo.create_timer_entries(
+                valid_segments, state.title or "未命名活动", category_id, state.note
             )
-        self.reset_timer()
-        return created, trimmed
+        else:
+            self.reset_timer()
+        return created, trimmed, capped
 
     def cancel_timer(self) -> None:
         self.reset_timer()

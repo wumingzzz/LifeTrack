@@ -136,6 +136,22 @@ def format_money_short(fen: int) -> str:
     return f"¥{yuan:,.2f}".rstrip("0").rstrip(".")
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def is_hex_color(value) -> bool:
+    return bool(_COLOR_RE.match(str(value or "")))
+
+
+def csv_safe(value) -> str:
+    """防止 Excel/WPS 把单元格内容当作公式执行（CSV Injection）。"""
+    text = "" if value is None else str(value)
+    if text.lstrip().startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + text
+    return text
+
+
 # ---------------------------------------------------------------- 时长
 def format_minutes(minutes: int | float, compact: bool = False) -> str:
     minutes = int(round(minutes))

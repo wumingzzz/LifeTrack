@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..db import Database
 from ..models import Category
+from ..utils import is_hex_color
 
 
 class CategoryRepo:
@@ -36,6 +37,8 @@ class CategoryRepo:
             raise ValueError("分类名称不能为空")
         if kind not in ("time", "expense"):
             raise ValueError("分类类型不合法")
+        if not is_hex_color(color):
+            raise ValueError("颜色格式不正确")
         if self.find_by_name(name, kind):
             raise ValueError(f"已存在同名分类：{name}")
         order = int(self.db.scalar("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM categories", default=1))
@@ -48,6 +51,8 @@ class CategoryRepo:
         name = name.strip()
         if not name:
             raise ValueError("分类名称不能为空")
+        if not is_hex_color(color):
+            raise ValueError("颜色格式不正确")
         current = self.get(category_id)
         if not current:
             raise ValueError("分类不存在")

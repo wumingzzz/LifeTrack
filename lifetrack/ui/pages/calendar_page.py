@@ -452,8 +452,7 @@ class CalendarPage(BasePage):
         self.stack.setCurrentIndex({"month": 0, "week": 1, "day": 2}[self.view_mode])
         self._refresh_period_label()
 
-        markers = self._markers_for_range(*self._visible_range())
-        colors = self._marker_colors(*self._visible_range())
+        markers, colors = self._marker_data(*self._visible_range())
         if self.view_mode == "month":
             self.month_view.set_month(self.year, self.month, self.selected, markers, colors)
         elif self.view_mode == "week":
@@ -463,8 +462,9 @@ class CalendarPage(BasePage):
         else:
             self._refresh_day_view()
 
-        self._refresh_side()
         self.side_card.setVisible(self.view_mode == "month")
+        if self.view_mode == "month":
+            self._refresh_side()
 
     def _refresh_period_label(self) -> None:
         if self.view_mode == "month":
@@ -487,30 +487,26 @@ class CalendarPage(BasePage):
             return week_bounds(self.selected)
         return self.selected, self.selected
 
-    def _markers_for_range(self, start: date, end: date) -> dict:
+    def _marker_data(self, start: date, end: date):
+        """一次查询同时生成日历标记与类别颜色，避免重复展开重复日程。"""
         from ...services.schedule_service import DayMarkers
 
         markers: dict[str, DayMarkers] = {}
+        colors: dict[str, list[str]] = {}
         for occurrence in self.services.schedule.range_occurrences(start, end):
             if occurrence.status == "cancelled":
                 continue
             markers.setdefault(occurrence.date, DayMarkers()).schedules += 1
+            bucket = colors.setdefault(occurrence.date, [])
+            color = occurrence.schedule.category_color
+            if color not in bucket:
+                bucket.append(color)
         for day_text in self.services.diary_repo.dates_with_content(start, end):
             markers.setdefault(day_text, DayMarkers()).diary = True
         for (_, day_text), done in self.services.habit_repo.logs_in_range(start, end).items():
             if done:
                 markers.setdefault(day_text, DayMarkers()).habits_done += 1
-        return markers
-
-    def _marker_colors(self, start: date, end: date) -> dict[str, list[str]]:
-        colors: dict[str, list[str]] = {}
-        for occurrence in self.services.schedule.range_occurrences(start, end):
-            if occurrence.status == "cancelled":
-                continue
-            bucket = colors.setdefault(occurrence.date, [])
-            if occurrence.schedule.category_color not in bucket:
-                bucket.append(occurrence.schedule.category_color)
-        return colors
+        return markers, colors
 
     def _group_occurrences(self, start: date, end: date) -> dict[str, list[Occurrence]]:
         grouped: dict[str, list[Occurrence]] = {}
@@ -537,7 +533,7 @@ class CalendarPage(BasePage):
         summary = SoftCard(padding=(14, 12, 14, 12), spacing=6)
         summary.body.addWidget(make_label("当天记录", "H3"))
         entry = self.services.diary.load(self.selected)
-        if entry and (entry.title or entry.content):
+        if entry and (entry.title or entry.content or entry.mood):
             mood = config.MOOD_MAP.get(entry.mood, ("", "", "", ""))[1] if entry.mood else ""
             snippet = entry.content.strip().replace("\n", " ")
             summary.body.addWidget(
@@ -637,7 +633,7 @@ class CalendarPage(BasePage):
                 self.side_schedules.addWidget(self._occurrence_row(occurrence))
 
         entry = self.services.diary.load(day)
-        if entry and (entry.title or entry.content):
+        if entry and (entry.title or entry.content or entry.mood):
             mood = config.MOOD_MAP.get(entry.mood, ("", "", "", ""))[1] if entry.mood else ""
             title = entry.title or "无标题"
             snippet = entry.content.strip().replace("\n", " ")

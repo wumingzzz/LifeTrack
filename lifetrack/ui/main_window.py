@@ -19,7 +19,7 @@ from .. import config
 from ..services import Services
 from ..utils import human_date, today
 from . import icons, theme
-from .components import Dot, Toast, make_label
+from .components import ConfirmDialog, Dot, Toast, make_label
 from .context import AppContext
 from .pages.calendar_page import CalendarPage
 from .pages.dashboard import DashboardPage
@@ -187,13 +187,19 @@ class MainWindow(QMainWindow):
         current = self.stack.currentWidget()
         dashboard = self.pages.get("dashboard")
         if current is not None and hasattr(current, "refresh"):
-            current.refresh()
+            self._safe_refresh(current)
         if dashboard is not None and dashboard is not current:
-            dashboard.refresh()
+            self._safe_refresh(dashboard)
         for page in self.pages.values():
             if page is not current and page is not dashboard:
                 if hasattr(page, "mark_dirty"):
                     page.mark_dirty()
+
+    def _safe_refresh(self, page) -> None:
+        try:
+            page.refresh()
+        except Exception as exc:  # 数据库损坏/磁盘异常时保持窗口存活，提示用户去恢复备份
+            self.context.toast(f"刷新页面失败：{exc}", "error")
 
     def show_toast(self, message: str, kind: str = "success") -> None:
         self.toast.show_message(message, kind)
@@ -203,17 +209,18 @@ class MainWindow(QMainWindow):
         page = self.pages.get(key)
         if page is None:
             return
-        if key == "diary" and self.current_key != "diary":
-            pass
         self.stack.setCurrentWidget(page)
         button = self.nav_buttons.get(key)
         if button and not button.isChecked():
             button.setChecked(True)
         self.current_key = key
-        if hasattr(page, "on_show"):
-            page.on_show()
-        elif hasattr(page, "refresh"):
-            page.refresh()
+        try:
+            if hasattr(page, "on_show"):
+                page.on_show()
+            elif hasattr(page, "refresh"):
+                page.refresh()
+        except Exception as exc:
+            self.context.toast(f"打开页面失败：{exc}", "error")
 
     def open_dashboard(self, day) -> None:
         page = self.pages["dashboard"]
@@ -233,10 +240,23 @@ class MainWindow(QMainWindow):
             self.toast._reposition()
 
     def closeEvent(self, event):
+        diary = self.pages.get("diary")
         try:
-            diary = self.pages.get("diary")
-            if diary is not None:
-                diary.flush()
+            saved = diary.flush() if diary is not None else True
+        except Exception:
+            saved = False
+        if not saved:
+            if not ConfirmDialog.ask(
+                self,
+                "日记尚未保存",
+                "当前日记保存失败，直接退出会丢失未保存的内容。仍要退出吗？",
+                "仍然退出",
+            ):
+                event.ignore()
+                return
+        try:
+            # 正常关闭时暂停计时，避免把关机期间的时间计入活动时长
+            self.services.time.pause_timer()
         except Exception:
             pass
         try:

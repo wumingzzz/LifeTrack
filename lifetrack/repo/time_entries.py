@@ -69,6 +69,41 @@ class TimeEntryRepo:
             ),
         )
 
+    def create_timer_entries(
+        self,
+        segments: list[tuple[datetime, datetime]],
+        title: str,
+        category_id: int | None,
+        note: str = "",
+    ) -> list[int]:
+        """一次性写入计时拆分段并清空计时器，保证原子性。"""
+        ids: list[int] = []
+        with self.db.transaction() as conn:
+            for start, end in segments:
+                cursor = conn.execute(
+                    """INSERT INTO time_entries(date, start_at, end_at, title, category_id, note, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        start.strftime(DATE_FMT),
+                        start.strftime(DATETIME_FMT),
+                        end.strftime(DATETIME_FMT),
+                        title.strip(),
+                        category_id,
+                        note.strip(),
+                        now_iso(),
+                        now_iso(),
+                    ),
+                )
+                ids.append(int(cursor.lastrowid or 0))
+            conn.execute(
+                """UPDATE timer_state
+                   SET title = '', category_id = NULL, note = '', started_at = NULL,
+                       accumulated_seconds = 0, is_paused = 1, updated_at = ?
+                   WHERE id = 1""",
+                (now_iso(),),
+            )
+        return ids
+
     def update(
         self,
         entry_id: int,

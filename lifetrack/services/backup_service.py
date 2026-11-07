@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import re
 from datetime import date, datetime
 from pathlib import Path
 
@@ -9,7 +10,12 @@ from .. import config
 from ..db import Database
 from ..repo.expenses import ExpenseRepo
 from ..repo.time_entries import TimeEntryRepo
-from ..utils import ds
+from ..utils import csv_safe, ds
+
+# 只清理本软件生成的备份，避免误删用户手工放进目录的文件
+_MANAGED_BACKUP = re.compile(
+    r"^(auto|manual|before_restore|lifetrack|demo|acceptance)_\d{8}_\d{6}(_\d+)?\.db$"
+)
 
 
 class BackupService:
@@ -23,15 +29,20 @@ class BackupService:
         config.EXPORT_DIR.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------ 备份
-    def backup_now(self, prefix: str = "lifetrack") -> Path:
+    def backup_now(self, prefix: str = "lifetrack", prune: bool = True) -> Path:
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         target = config.BACKUP_DIR / f"{prefix}_{stamp}.db"
+        counter = 1
+        while target.exists():
+            target = config.BACKUP_DIR / f"{prefix}_{stamp}_{counter}.db"
+            counter += 1
         self.db.backup_to(target)
-        self._prune(keep=20)
+        if prune:
+            self._prune(keep=20)
         return target
 
     def maybe_auto_backup(self, interval_hours: int = 72) -> Path | None:
-        backups = self.list_backups()
+        backups = self.managed_backups()
         if backups:
             newest = backups[0]
             age = datetime.now().timestamp() - newest.stat().st_mtime
@@ -43,15 +54,30 @@ class BackupService:
         files = sorted(config.BACKUP_DIR.glob("*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
         return files
 
+    def managed_backups(self) -> list[Path]:
+        return [path for path in self.list_backups() if _MANAGED_BACKUP.match(path.name)]
+
     def restore(self, source: str | Path) -> Path:
         """恢复前先把当前数据库再备份一次，避免误操作不可挽回。"""
-        safety = self.backup_now(prefix="before_restore")
+        source = Path(source)
+        if not source.exists() or not source.is_file():
+            raise FileNotFoundError(f"备份文件不存在：{source}")
+        # 安全备份不立即清理，避免用户选择的是较旧的备份、在恢复前被 prune 删除
+        safety = self.backup_now(prefix="before_restore", prune=False)
         self.db.restore_from(source)
+        self._prune(keep=20, protect=source)
         return safety
 
-    def _prune(self, keep: int) -> None:
+    def _prune(self, keep: int, protect: Path | None = None) -> None:
         files = sorted(config.BACKUP_DIR.glob("*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for old in files[keep:]:
+        protected = protect.resolve() if protect is not None else None
+        managed = [
+            path
+            for path in files
+            if _MANAGED_BACKUP.match(path.name)
+            and (protected is None or path.resolve() != protected)
+        ]
+        for old in managed[keep:]:
             try:
                 old.unlink()
             except OSError:
@@ -70,13 +96,13 @@ class BackupService:
             for entry in rows:
                 writer.writerow(
                     [
-                        entry.date,
-                        entry.start_at,
-                        entry.end_at,
-                        entry.title,
-                        entry.category_name,
+                        csv_safe(entry.date),
+                        csv_safe(entry.start_at),
+                        csv_safe(entry.end_at),
+                        csv_safe(entry.title),
+                        csv_safe(entry.category_name),
                         entry.minutes,
-                        entry.note,
+                        csv_safe(entry.note),
                     ]
                 )
         return target, len(rows)
@@ -92,6 +118,11 @@ class BackupService:
             writer.writerow(["日期", "金额(元)", "分类", "备注"])
             for expense in rows:
                 writer.writerow(
-                    [expense.date, f"{expense.amount_fen / 100:.2f}", expense.category_name, expense.note]
+                    [
+                        csv_safe(expense.date),
+                        f"{expense.amount_fen / 100:.2f}",
+                        csv_safe(expense.category_name),
+                        csv_safe(expense.note),
+                    ]
                 )
         return target, len(rows)

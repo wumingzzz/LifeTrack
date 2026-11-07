@@ -208,7 +208,7 @@ class DiaryPage(BasePage):
         self._dirty = False
         self._loading = False
         self._update_word_count()
-        self.delete_btn.setEnabled(bool(entry and (entry.title or entry.content)))
+        self.delete_btn.setEnabled(bool(entry and (entry.title or entry.content or entry.mood)))
         self._refresh_list()
         self._select_current_in_list()
 
@@ -277,9 +277,10 @@ class DiaryPage(BasePage):
         self._select_current_in_list()
         return True
 
-    def flush(self) -> None:
+    def flush(self) -> bool:
         if self._dirty:
-            self.save_now()
+            return self.save_now()
+        return True
 
     def _delete_entry(self) -> None:
         if not ConfirmDialog.ask(
@@ -338,6 +339,15 @@ class DiaryPage(BasePage):
         self._refresh_list()
         if not self._dirty:
             entry = self.services.diary.load(self.current_date)
-            current_text = self.content_edit.toPlainText()
-            if (entry.content if entry else "") != current_text:
+            stored = (
+                (entry.title, entry.content, entry.mood)
+                if entry is not None
+                else ("", "", "")
+            )
+            editor = (
+                self.title_edit.text(),
+                self.content_edit.toPlainText(),
+                self._mood,
+            )
+            if stored != editor:
                 self.load_date(self.current_date, force=True)

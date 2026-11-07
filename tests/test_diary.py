@@ -29,6 +29,16 @@ class DiaryTest(ServiceTestCase):
         self.assertFalse(self.svc.diary.save(day, "", "", ""))
         self.assertIsNone(self.svc.diary.load(day))
 
+    def test_mood_only_entry_is_kept(self):
+        day = date(2026, 11, 5)
+        self.assertTrue(self.svc.diary.save(day, "", "", "happy"))
+        entry = self.svc.diary.load(day)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.mood, "happy")
+        self.assertTrue(self.svc.diary.has_entry(day))
+        self.assertEqual([item.date for item in self.svc.diary.recent()], ["2026-11-05"])
+        self.assertEqual(self.svc.diary.count(), 1)
+
     def test_search(self):
         self.svc.diary.save(date(2026, 11, 1), "读书笔记", "读完了《深度工作》，收获很大。")
         self.svc.diary.save(date(2026, 11, 2), "运动", "跑步 5 公里。")

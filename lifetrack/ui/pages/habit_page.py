@@ -150,6 +150,7 @@ class HabitPage(ScrollPage):
         layout.setContentsMargins(6, 7, 6, 7)
         layout.setSpacing(10)
         badge = QLabel(habit.icon)
+        badge.setTextFormat(Qt.PlainText)
         badge.setFixedSize(36, 36)
         badge.setAlignment(Qt.AlignCenter)
         badge.setStyleSheet(
@@ -190,6 +191,7 @@ class HabitPage(ScrollPage):
         header = QHBoxLayout()
         header.setSpacing(10)
         badge = QLabel(habit.icon)
+        badge.setTextFormat(Qt.PlainText)
         badge.setFixedSize(42, 42)
         badge.setAlignment(Qt.AlignCenter)
         badge.setStyleSheet(

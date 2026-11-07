@@ -1,7 +1,7 @@
 """通用界面组件：卡片、页头、日期选择、空状态、表单弹窗、提示条。"""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from PyQt5.QtCore import QDate, QEasingCurve, QPropertyAnimation, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QPainter
@@ -37,6 +37,7 @@ def make_label(
     wrap: bool = False,
 ) -> QLabel:
     label = QLabel(text)
+    label.setTextFormat(Qt.PlainText)
     if obj:
         label.setObjectName(obj)
     if wrap:
@@ -269,6 +270,7 @@ class EmptyState(QWidget):
 class Pill(QLabel):
     def __init__(self, text: str, color: str = theme.PRIMARY, bg: str | None = None, parent=None):
         super().__init__(text, parent)
+        self.setTextFormat(Qt.PlainText)
         self.setAlignment(Qt.AlignCenter)
         self.setStyleSheet(
             f"background: {bg or rgba(color, 0.12)}; color: {color}; border-radius: 8px;"
@@ -363,7 +365,7 @@ class DateNav(QWidget):
         self.changed.emit(qdate.toPyDate())
 
     def _shift(self, days: int) -> None:
-        self.set_date(self.date().fromordinal(self.date().toordinal() + days), emit=True)
+        self.set_date(self.date() + timedelta(days=days), emit=True)
 
     def _update_weekday(self, value: date) -> None:
         names = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -564,6 +566,7 @@ class Toast(QFrame):
         self.icon_label = QLabel()
         self.icon_label.setFixedSize(18, 18)
         self.text_label = QLabel("")
+        self.text_label.setTextFormat(Qt.PlainText)
         layout.addWidget(self.icon_label)
         layout.addWidget(self.text_label)
         self.setVisible(False)

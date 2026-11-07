@@ -17,6 +17,13 @@ class CategoryTest(ServiceTestCase):
         with self.assertRaises(ValueError):
             self.svc.categories.create("学习", "#000000", "time")
 
+    def test_invalid_color_rejected(self):
+        with self.assertRaises(ValueError):
+            self.svc.categories.create("坏颜色", "red; } QWidget { }", "time")
+        category_id = self.svc.categories.create("好颜色", "#4B7BF0", "time")
+        with self.assertRaises(ValueError):
+            self.svc.categories.update(category_id, "好颜色", "not-a-color")
+
     def test_same_name_across_kinds_allowed(self):
         first = self.svc.categories.create("旅行", "#4B7BF0", "time")
         second = self.svc.categories.create("旅行", "#F5A623", "expense")

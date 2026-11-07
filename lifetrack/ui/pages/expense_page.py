@@ -275,6 +275,9 @@ class ExpensePage(ScrollPage):
             self.quick_amount.setFocus()
             self.quick_amount.selectAll()
             return
+        except Exception as exc:
+            self.context.toast(f"添加花销失败：{exc}", "error")
+            return
         self.quick_amount.clear()
         self.quick_note.clear()
         self.quick_amount.setFocus()
@@ -300,7 +303,7 @@ class ExpensePage(ScrollPage):
         expense_id = item.data(Qt.UserRole)
         return next((expense for expense in self._cache if expense.id == expense_id), None)
 
-    def _edit_selected(self) -> None:
+    def _edit_selected(self, *args) -> None:
         expense = self._selected_expense()
         if expense:
             self._edit_expense(expense)
@@ -456,6 +459,7 @@ class ExpensePage(ScrollPage):
             self.table.setItem(index, 0, date_item)
 
             pill = QLabel(expense.category_name)
+            pill.setTextFormat(Qt.PlainText)
             pill.setStyleSheet(
                 f"background: {rgba(expense.category_color, 0.12)}; color: {expense.category_color};"
                 "border-radius: 8px; padding: 2px 9px; font-size: 11px; font-weight: 600;"

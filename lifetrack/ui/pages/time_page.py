@@ -135,7 +135,7 @@ class TimePage(ScrollPage):
         self.timer_status = make_label("", "Muted")
         head.addWidget(self.timer_status)
         head.addStretch(1)
-        head.addWidget(make_label("支持暂停、继续，关闭软件后计时状态也会保留", "Muted"))
+        head.addWidget(make_label("支持暂停、继续；关闭软件时会自动暂停并保留计时状态", "Muted"))
         self.timer_card.body.addLayout(head)
 
         row = QHBoxLayout()
@@ -145,10 +145,10 @@ class TimePage(ScrollPage):
         self.timer_title.setMinimumHeight(38)
         row.addWidget(self.timer_title, 3)
         self.timer_category = QComboBox()
-        fill_category_combo(self.timer_category, self.services.categories.list("time"), "未分类")
         self.timer_category.setMinimumHeight(38)
         self.timer_category.setFixedWidth(130)
         row.addWidget(self.timer_category)
+        self._reload_categories()
 
         self.timer_display = QLabel("00:00:00")
         self.timer_display.setStyleSheet(
@@ -177,7 +177,18 @@ class TimePage(ScrollPage):
         self._tick_timer = QTimer(self)
         self._tick_timer.setInterval(1000)
         self._tick_timer.timeout.connect(self._update_clock)
-        self._tick_timer.start()
+        self._timer_running = False
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if hasattr(self, "_tick_timer"):
+            self._tick_timer.start()
+            self._update_clock()
+
+    def hideEvent(self, event) -> None:
+        if hasattr(self, "_tick_timer"):
+            self._tick_timer.stop()
+        super().hideEvent(event)
 
     # ------------------------------------------------------------ 计时器
     def _start_timer(self) -> None:
@@ -188,45 +199,71 @@ class TimePage(ScrollPage):
         except ValueError as exc:
             self.context.toast(str(exc), "error")
             return
+        except Exception as exc:
+            self.context.toast(f"计时开始失败：{exc}", "error")
+            return
         self.context.notify("计时开始")
         self.refresh()
 
     def _pause_timer(self) -> None:
-        self.services.time.pause_timer()
+        try:
+            self.services.time.pause_timer()
+        except Exception as exc:
+            self.context.toast(f"暂停失败：{exc}", "error")
+            return
         self.context.notify("计时已暂停")
         self.refresh()
 
     def _resume_timer(self) -> None:
-        self.services.time.resume_timer()
+        try:
+            self.services.time.resume_timer()
+        except Exception as exc:
+            self.context.toast(f"继续计时失败：{exc}", "error")
+            return
         self.context.notify("继续计时")
         self.refresh()
 
     def _stop_timer(self) -> None:
         try:
-            created, trimmed = self.services.time.stop_timer()
+            created, trimmed, capped = self.services.time.stop_timer()
         except ValueError as exc:
             self.context.toast(str(exc), "error")
             return
+        except Exception as exc:
+            self.context.toast(f"结束计时失败：{exc}", "error")
+            return
         if not created:
             self.context.notify("没有可保存的时间段（可能与已有记录完全重叠）", "error")
-        elif trimmed:
-            self.context.notify(f"已保存 {len(created)} 段记录，自动避开了 {trimmed} 分钟的已有记录")
         else:
-            self.context.notify("已结束计时并保存")
+            message = "已结束计时并保存"
+            if trimmed:
+                message = f"已保存 {len(created)} 段记录，自动避开了 {trimmed} 分钟的已有记录"
+            if capped:
+                message += "（超过 24 小时，已按 24 小时保存）"
+            self.context.notify(message)
         self.refresh()
 
     def _cancel_timer(self) -> None:
         if ConfirmDialog.ask(self, "放弃本次计时", "计时时长将不会保存，此操作不可撤销。", "放弃计时"):
-            self.services.time.cancel_timer()
+            try:
+                self.services.time.cancel_timer()
+            except Exception as exc:
+                self.context.toast(f"放弃计时失败：{exc}", "error")
+                return
             self.context.notify("已放弃本次计时")
             self.refresh()
 
     def _update_clock(self) -> None:
-        state = self.services.time.timer_state()
+        if not getattr(self, "_timer_running", False):
+            return
+        try:
+            state = self.services.time.timer_state()
+        except Exception:
+            self._tick_timer.stop()
+            return
+        limit = self.services.time.MAX_TIMER_SECONDS
         if state.running:
-            self.timer_display.setText(_clock(state.elapsed_seconds()))
-        elif state.title:
-            self.timer_display.setText(_clock(state.accumulated_seconds))
+            self.timer_display.setText(_clock(min(state.elapsed_seconds(), limit)))
 
     def _refresh_timer(self) -> None:
         state = self.services.time.timer_state()
@@ -237,7 +274,10 @@ class TimePage(ScrollPage):
             select_combo_data(self.timer_category, state.category_id)
         self.timer_title.setReadOnly(active)
         self.timer_category.setEnabled(not active)
-        self.timer_display.setText(_clock(state.elapsed_seconds()))
+        limit = self.services.time.MAX_TIMER_SECONDS
+        elapsed = state.elapsed_seconds()
+        self._timer_running = bool(active and state.running)
+        self.timer_display.setText(_clock(min(elapsed, limit)))
 
         self.start_btn.setVisible(not active)
         self.pause_btn.setVisible(active and state.running)
@@ -246,6 +286,9 @@ class TimePage(ScrollPage):
         self.cancel_btn.setVisible(active)
         if not active:
             self.timer_status.setText("")
+        elif elapsed > limit:
+            self.timer_status.setText("已超过 24 小时，结束时按 24 小时保存")
+            self.timer_status.setStyleSheet(f"color: {theme.DANGER}; font-size: 12px;")
         elif state.running:
             self.timer_status.setText("● 计时中")
             self.timer_status.setStyleSheet(f"color: {theme.SUCCESS}; font-size: 12px; font-weight: 600;")
@@ -282,8 +325,18 @@ class TimePage(ScrollPage):
             self.refresh()
 
     # ------------------------------------------------------------ 刷新
+    def _reload_categories(self) -> None:
+        """设置页增删分类后，计时器的下拉框要同步刷新。"""
+        current = self.timer_category.currentData()
+        fill_category_combo(
+            self.timer_category, self.services.categories.list("time"), "未分类"
+        )
+        index = self.timer_category.findData(current)
+        self.timer_category.setCurrentIndex(index if index >= 0 else 0)
+
     def refresh(self) -> None:
         day = self.current_date
+        self._reload_categories()
         summary = self.services.time.day_summary(day)
         self._refresh_timer()
         self.header.subtitle_label.setText(
@@ -427,6 +480,7 @@ class TimePage(ScrollPage):
         layout.addLayout(text_box, 1)
 
         pill = QLabel(entry.category_name)
+        pill.setTextFormat(Qt.PlainText)
         pill.setStyleSheet(
             f"background: {rgba(entry.category_color, 0.12)}; color: {entry.category_color};"
             "border-radius: 8px; padding: 3px 9px; font-size: 11px; font-weight: 600;"

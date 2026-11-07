@@ -202,6 +202,16 @@ def main() -> int:
         status.remaining_fen == 96450,
     )
 
+    clear_dialog = BudgetDialog(services, 2026, 11, window)
+    clear_dialog._clear()
+    cleared = services.expense.budget_status(2026, 11)
+    check(
+        "清除预算",
+        "点击清除后预算为空",
+        f"budget={cleared.budget_fen}",
+        cleared.budget_fen is None,
+    )
+
     # 分类筛选
     expense_page.filter_category.setCurrentIndex(expense_page.filter_category.findData(category_id(services, "餐饮", "expense")))
     expense_page._apply_filter()
@@ -381,6 +391,12 @@ def main() -> int:
         dashboard.money_card.value_label.text(),
         dashboard.money_card.value_label.text() == expected_money,
     )
+    check(
+        "纯文本渲染",
+        "日记标题等用户内容不会被当作 HTML 解析",
+        f"textFormat={dashboard.diary_title.textFormat()}",
+        dashboard.diary_title.textFormat() == Qt.PlainText,
+    )
 
     # ---------------- 统计
     stats_page = window.pages["stats"]
@@ -421,10 +437,20 @@ def main() -> int:
         time_csv.exists() and expense_csv.exists() and time_count > 0 and expense_count > 0,
     )
 
-    # ---------------- 重启持久化
+    # ---------------- 重启持久化（关闭时应暂停计时）
+    time_page.current_date = date.today()
+    time_page.timer_title.setText("关闭暂停测试")
+    time_page._start_timer()
     window.close()
     app.processEvents()
     services2 = Services.create(TEMP_DIR / "lifetrack.db")
+    timer_state = services2.time.timer_state()
+    check(
+        "关闭时暂停计时",
+        "计时保留为暂停状态，不把关闭期间计入",
+        f"标题={timer_state.title}，running={timer_state.running}，paused={timer_state.is_paused}",
+        timer_state.title == "关闭暂停测试" and timer_state.is_paused and not timer_state.running,
+    )
     persisted_time = services2.time.day_summary(date(2026, 11, 10)).total_minutes
     persisted_expense = services2.expense.day_summary(date(2026, 11, 5)).total_fen
     persisted_habit = services2.habit.total_done(

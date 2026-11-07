@@ -250,6 +250,8 @@ class PeriodStats:
     expense_by_category: list[tuple[str, int, str]] = field(default_factory=list)
     schedule_total: int = 0
     schedule_done: int = 0
+    schedule_pending: int = 0
+    schedule_cancelled: int = 0
     habit_rates: list[tuple[str, float, int]] = field(default_factory=list)
 
     @property

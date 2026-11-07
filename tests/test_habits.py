@@ -76,6 +76,10 @@ class HabitTest(ServiceTestCase):
             self.svc.db.scalar("SELECT COUNT(*) FROM habit_logs WHERE habit_id = ?", (habit_id,), 0), 0
         )
 
+    def test_invalid_habit_color_rejected(self):
+        with self.assertRaises(ValueError):
+            self.svc.habit.create("坏颜色", "✅", "red")
+
 
 if __name__ == "__main__":
     unittest.main()

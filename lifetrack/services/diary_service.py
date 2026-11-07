@@ -35,7 +35,7 @@ class DiaryService:
 
     def has_entry(self, day: date) -> bool:
         entry = self.repo.get(day)
-        return bool(entry and (entry.title or entry.content))
+        return bool(entry and (entry.title or entry.content or entry.mood))
 
     def count(self) -> int:
         return self.repo.count()

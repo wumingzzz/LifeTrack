@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from ..db import Database
 from ..models import Habit
-from ..utils import ds
+from ..utils import ds, is_hex_color
 
 
 class HabitRepo:
@@ -27,6 +27,8 @@ class HabitRepo:
         name = name.strip()
         if not name:
             raise ValueError("习惯名称不能为空")
+        if not is_hex_color(color):
+            raise ValueError("颜色格式不正确")
         order = int(self.db.scalar("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM habits", default=1))
         return self.db.execute(
             "INSERT INTO habits(name, icon, color, note, sort_order, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
@@ -37,6 +39,8 @@ class HabitRepo:
         name = name.strip()
         if not name:
             raise ValueError("习惯名称不能为空")
+        if not is_hex_color(color):
+            raise ValueError("颜色格式不正确")
         self.db.execute(
             "UPDATE habits SET name = ?, icon = ?, color = ?, note = ? WHERE id = ?",
             (name, icon, color, note.strip(), habit_id),

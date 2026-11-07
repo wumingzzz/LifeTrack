@@ -83,7 +83,7 @@ class BudgetDialog(FormDialog):
     def _clear(self) -> None:
         self.clear_requested = True
         self.amount_edit.setText("")
-        self.accept()
+        self._on_save()
 
     def perform_save(self) -> None:
         self.services.expense.set_budget(

@@ -6,6 +6,7 @@ import unittest
 from datetime import date, datetime
 from pathlib import Path
 
+from lifetrack import config
 from lifetrack.services import Services
 
 
@@ -13,9 +14,22 @@ class ServiceTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.db_path = Path(self.tmp.name) / "test.db"
+        root = Path(self.tmp.name)
+        self.db_path = root / "test.db"
+
+        # 测试一律使用临时备份/导出目录，避免写入真实的 %APPDATA%\LifeTrack
+        self._backup_dir = config.BACKUP_DIR
+        self._export_dir = config.EXPORT_DIR
+        config.BACKUP_DIR = root / "backups"
+        config.EXPORT_DIR = root / "exports"
+        self.addCleanup(self._restore_config_dirs)
+
         self.svc = Services.create(self.db_path)
         self.addCleanup(lambda: self.svc.close())
+
+    def _restore_config_dirs(self) -> None:
+        config.BACKUP_DIR = self._backup_dir
+        config.EXPORT_DIR = self._export_dir
 
     # 便捷构造
     def make_time(self, day: str, start: str, end: str, title="学习", category=None):

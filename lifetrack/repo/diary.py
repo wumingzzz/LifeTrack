@@ -36,7 +36,7 @@ class DiaryRepo:
 
     def dates_with_content(self, start: date, end: date) -> set[str]:
         rows = self.db.query(
-            "SELECT date FROM diaries WHERE date BETWEEN ? AND ? AND (content <> '' OR title <> '')",
+            "SELECT date FROM diaries WHERE date BETWEEN ? AND ? AND (content <> '' OR title <> '' OR mood <> '')",
             (ds(start), ds(end)),
         )
         return {r["date"] for r in rows}
@@ -57,7 +57,7 @@ class DiaryRepo:
 
     def recent(self, limit: int = 20) -> list[DiaryEntry]:
         rows = self.db.query(
-            "SELECT * FROM diaries WHERE content <> '' OR title <> '' ORDER BY date DESC LIMIT ?",
+            "SELECT * FROM diaries WHERE content <> '' OR title <> '' OR mood <> '' ORDER BY date DESC LIMIT ?",
             (limit,),
         )
         return [DiaryEntry.from_row(r) for r in rows]
@@ -65,7 +65,7 @@ class DiaryRepo:
     def count(self) -> int:
         return int(
             self.db.scalar(
-                "SELECT COUNT(*) FROM diaries WHERE content <> '' OR title <> ''", default=0
+                "SELECT COUNT(*) FROM diaries WHERE content <> '' OR title <> '' OR mood <> ''", default=0
             )
         )
 
@@ -74,7 +74,7 @@ class DiaryRepo:
         dates = {
             r["date"]
             for r in self.db.query(
-                "SELECT date FROM diaries WHERE content <> '' OR title <> '' ORDER BY date DESC LIMIT 400"
+                "SELECT date FROM diaries WHERE content <> '' OR title <> '' OR mood <> '' ORDER BY date DESC LIMIT 400"
             )
         }
         cur = as_of

@@ -60,7 +60,7 @@ class StatsService:
         ]
         schedule_stats = self.schedules.stats(start, end)
         habit_rates = []
-        for habit in self.habits_repo.list():
+        for habit in self.habits_repo.list(include_inactive=True):
             rate = self.habits_repo.rate(habit.id, start, end, habit.created_at)
             done_days = self.habits_repo.done_count(habit.id, start, end)
             if done_days or habit.is_active:
@@ -76,6 +76,8 @@ class StatsService:
             expense_by_category=expense_categories,
             schedule_total=schedule_stats["total"],
             schedule_done=schedule_stats["done"],
+            schedule_pending=schedule_stats["pending"],
+            schedule_cancelled=schedule_stats["cancelled"],
             habit_rates=habit_rates,
         )
 
@@ -89,6 +91,15 @@ class StatsService:
         current = self.build(start, end, label)
         prev_start, prev_end = self.previous_period(start, end)
         previous = self.build(prev_start, prev_end, prev_label)
+        return self.insights_from(current, previous, label, prev_label)
+
+    def insights_from(
+        self,
+        current: PeriodStats,
+        previous: PeriodStats,
+        label: str = "本期",
+        prev_label: str = "上期",
+    ) -> list[str]:
         lines: list[str] = []
 
         if (
@@ -152,7 +163,7 @@ class StatsService:
             lines.append(f"习惯「{name}」{label}完成率 {rate:.0f}%，共打卡 {done_days} 天。")
 
         # 日记
-        diary_days = len(self.diary.dates_with_content(start, end))
+        diary_days = len(self.diary.dates_with_content(current.start, current.end))
         if diary_days:
             lines.append(f"{label}共写了 {diary_days} 篇日记。")
 

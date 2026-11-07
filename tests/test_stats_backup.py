@@ -1,7 +1,10 @@
 """统计与数据可靠性测试：周期统计、备份恢复、CSV 导出。"""
 from datetime import date
 import csv
+import shutil
+import sqlite3
 import unittest
+from pathlib import Path
 
 from lifetrack.utils import format_money
 from tests.base import ServiceTestCase
@@ -37,6 +40,15 @@ class StatsTest(ServiceTestCase):
         food = [item for item in stats.expense_by_category if item[0] == "餐饮"][0]
         self.assertAlmostEqual(food[1] / stats.expense_fen * 100, 42.0)
         self.assertEqual(format_money(food[1]), "¥42.00")
+
+    def test_stats_include_disabled_habit_history(self):
+        habit_id = self.make_habit("已停用习惯", created_at="2026-10-01")
+        self.svc.habit_repo.set_done(habit_id, date(2026, 11, 2), True)
+        self.svc.habit_repo.set_done(habit_id, date(2026, 11, 3), True)
+        self.svc.habit.set_active(habit_id, False)
+        stats = self.svc.stats.build(date(2026, 11, 1), date(2026, 11, 7), "本周")
+        done_by_name = {name: done for name, _rate, done in stats.habit_rates}
+        self.assertEqual(done_by_name.get("已停用习惯"), 2)
 
 
 class BackupTest(ServiceTestCase):
@@ -79,6 +91,135 @@ class BackupTest(ServiceTestCase):
         with expense_path.open(encoding="utf-8-sig") as fh:
             rows = list(csv.reader(fh))
         self.assertEqual(rows[1][1], "15.50")
+
+    def test_csv_export_escapes_formula_injection(self):
+        hostile = self.svc.categories.create("=SUM(A1:A2)", "#4B7BF0", "expense")
+        self.make_expense(
+            "2026-11-05",
+            "20",
+            note='=HYPERLINK("http://example.com")',
+            category=hostile,
+        )
+        path, _count = self.svc.backup.export_expense_csv(
+            date(2026, 11, 1), date(2026, 11, 30)
+        )
+        with path.open(encoding="utf-8-sig") as fh:
+            rows = list(csv.reader(fh))
+        self.assertTrue(rows[1][2].startswith("'="))
+        self.assertTrue(rows[1][3].startswith("'="))
+
+        self.make_time("2026-11-05", "09:00", "10:00", "+1+1", self.time_category("学习"))
+        time_path, _count = self.svc.backup.export_time_csv(
+            date(2026, 11, 1), date(2026, 11, 30)
+        )
+        with time_path.open(encoding="utf-8-sig") as fh:
+            rows = list(csv.reader(fh))
+        self.assertTrue(rows[1][3].startswith("'+"))
+
+    def _copy_backup(self) -> Path:
+        backup = self.svc.backup.backup_now("test_copy")
+        target = self.db_path.parent / "copy_for_restore.db"
+        shutil.copy2(backup, target)
+        return target
+
+    def test_restore_rejects_current_database(self):
+        with self.assertRaises(ValueError):
+            self.svc.backup.restore(self.db_path)
+
+    def test_restore_rejects_newer_schema(self):
+        target = self._copy_backup()
+        conn = sqlite3.connect(str(target))
+        conn.execute("PRAGMA user_version = 99")
+        conn.commit()
+        conn.close()
+        with self.assertRaises(ValueError):
+            self.svc.backup.restore(target)
+        self.assertEqual(self.svc.time.day_summary(date(2026, 11, 5)).total_minutes, 0)
+
+    def test_restore_rejects_missing_column(self):
+        self.make_time("2026-11-05", "09:00", "10:00")
+        target = self._copy_backup()
+        conn = sqlite3.connect(str(target))
+        conn.execute("ALTER TABLE time_entries DROP COLUMN title")
+        conn.commit()
+        conn.close()
+        with self.assertRaises(ValueError):
+            self.svc.backup.restore(target)
+        self.assertEqual(self.svc.time.day_summary(date(2026, 11, 5)).total_minutes, 60)
+
+    def test_restore_rejects_trigger(self):
+        target = self._copy_backup()
+        conn = sqlite3.connect(str(target))
+        conn.execute(
+            "CREATE TRIGGER evil AFTER INSERT ON expenses BEGIN DELETE FROM categories; END"
+        )
+        conn.commit()
+        conn.close()
+        with self.assertRaises(ValueError):
+            self.svc.backup.restore(target)
+
+    def test_restore_rejects_invalid_datetime(self):
+        target = self._copy_backup()
+        conn = sqlite3.connect(str(target))
+        conn.execute(
+            """INSERT INTO time_entries(date, start_at, end_at, title)
+               VALUES ('2026-11-07', '2026-11-07 25:00', '2026-11-07 26:00', 'bad')"""
+        )
+        conn.commit()
+        conn.close()
+        with self.assertRaises(ValueError):
+            self.svc.backup.restore(target)
+
+    def test_restore_rejects_invalid_date(self):
+        target = self._copy_backup()
+        conn = sqlite3.connect(str(target))
+        conn.execute(
+            "INSERT INTO diaries(date, title, content) VALUES ('not-a-date', 'x', 'y')"
+        )
+        conn.commit()
+        conn.close()
+        with self.assertRaises(ValueError):
+            self.svc.backup.restore(target)
+
+    def test_restore_rejects_invalid_color(self):
+        target = self._copy_backup()
+        conn = sqlite3.connect(str(target))
+        conn.execute(
+            "INSERT INTO categories(name, color, kind) VALUES ('bad', 'red; } QWidget { }', 'time')"
+        )
+        conn.commit()
+        conn.close()
+        with self.assertRaises(ValueError):
+            self.svc.backup.restore(target)
+
+    def test_restore_keeps_old_selected_backup(self):
+        from lifetrack import config
+
+        source = self.svc.backup.backup_now("manual", prune=False)
+        old = config.BACKUP_DIR / "manual_20200101_000000.db"
+        source.rename(old)
+        old_time = 1_600_000_000
+        import os
+
+        os.utime(old, (old_time, old_time))
+        for index in range(21):
+            dummy = config.BACKUP_DIR / f"manual_20260101_0000{index:02d}.db"
+            dummy.write_bytes(b"not a real db")
+        self.svc.backup.restore(old)
+        self.assertTrue(old.exists())
+        self.assertEqual(self.svc.time.day_summary(date(2026, 11, 5)).total_minutes, 0)
+
+    def test_prune_preserves_unmanaged_files(self):
+        from lifetrack import config
+
+        custom = config.BACKUP_DIR / "my_manual_copy.db"
+        custom.write_bytes(b"keep me")
+        for index in range(3):
+            (config.BACKUP_DIR / f"manual_20260101_00000{index}.db").write_bytes(b"x")
+        self.svc.backup._prune(keep=1)
+        self.assertTrue(custom.exists())
+        managed = list(config.BACKUP_DIR.glob("manual_20260101_*.db"))
+        self.assertEqual(len(managed), 1)
 
     def test_restart_keeps_all_modules(self):
         self.make_time("2026-11-05", "09:00", "11:00")

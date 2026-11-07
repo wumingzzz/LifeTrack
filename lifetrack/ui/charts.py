@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import html
 import math
 from datetime import date, datetime
 
@@ -165,7 +166,9 @@ class BarChart(QWidget):
                 self._hover = index
                 self.update()
             label, value = self._values[index]
-            QToolTip.showText(event.globalPos(), f"{label}：{self._formatter(value)}", self)
+            QToolTip.showText(
+                event.globalPos(), html.escape(f"{label}：{self._formatter(value)}"), self
+            )
         else:
             if self._hover != -1:
                 self._hover = -1
@@ -272,11 +275,16 @@ class TimelineBar(QWidget):
         for hour in range(0, 25, 3):
             x = bar.left() + bar.width() * hour / 24
             painter.drawLine(QPointF(x, bar.bottom() + 3), QPointF(x, bar.bottom() + 7))
-            painter.drawText(
-                QRectF(x - 16, bar.bottom() + 8, 32, 14),
-                Qt.AlignHCenter | Qt.AlignTop,
-                f"{hour:02d}:00",
-            )
+            if hour == 0:
+                text_rect = QRectF(bar.left(), bar.bottom() + 8, 44, 14)
+                align = Qt.AlignLeft | Qt.AlignTop
+            elif hour == 24:
+                text_rect = QRectF(bar.right() - 44, bar.bottom() + 8, 44, 14)
+                align = Qt.AlignRight | Qt.AlignTop
+            else:
+                text_rect = QRectF(x - 24, bar.bottom() + 8, 48, 14)
+                align = Qt.AlignHCenter | Qt.AlignTop
+            painter.drawText(text_rect, align, f"{hour:02d}:00")
 
         if self._is_today:
             x = bar.left() + bar.width() * min(1440, self._now_minute) / 1440
@@ -290,7 +298,7 @@ class TimelineBar(QWidget):
         minute = int((event.pos().x() - bar.left()) / bar.width() * 1440)
         for start, end, _color, title in self._segments:
             if start <= minute < end:
-                QToolTip.showText(event.globalPos(), title, self)
+                QToolTip.showText(event.globalPos(), html.escape(title), self)
                 return
 
 
