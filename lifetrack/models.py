@@ -46,6 +46,8 @@ class TimeEntry:
     note: str = ""
     category_name: str = ""
     category_color: str = "#4C7DF0"
+    schedule_id: int | None = None
+    occurrence_date: str | None = None
 
     @property
     def start_dt(self) -> datetime:
@@ -59,6 +61,10 @@ class TimeEntry:
     def minutes(self) -> int:
         return max(0, int(round((self.end_dt - self.start_dt).total_seconds() / 60)))
 
+    @property
+    def is_linked(self) -> bool:
+        return self.schedule_id is not None
+
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "TimeEntry":
         return cls(
@@ -71,6 +77,8 @@ class TimeEntry:
             note=_get(row, "note", ""),
             category_name=_get(row, "category_name", "") or "未分类",
             category_color=_get(row, "category_color", "#8B94A7"),
+            schedule_id=_get(row, "schedule_id"),
+            occurrence_date=_get(row, "occurrence_date"),
         )
 
 
@@ -154,6 +162,112 @@ class Occurrence:
     def is_recurring(self) -> bool:
         return self.schedule.recurrence != "none"
 
+    @property
+    def date_obj(self) -> Date:
+        return Date.fromisoformat(self.date)
+
+
+@dataclass
+class PlanActual:
+    """一条日程的计划与实际执行对比（只统计真正关联到该次日程的时间记录）。"""
+
+    occurrence: Occurrence
+    planned_minutes: int = 0
+    actual_minutes: int = 0
+    entry_count: int = 0
+    first_start: datetime | None = None
+    last_end: datetime | None = None
+
+    @property
+    def ratio(self) -> float:
+        if self.planned_minutes <= 0:
+            return 0.0
+        return self.actual_minutes / self.planned_minutes * 100
+
+    @property
+    def planned_start(self) -> datetime | None:
+        schedule = self.occurrence.schedule
+        if schedule.is_all_day or not schedule.start_time:
+            return None
+        return datetime.strptime(f"{self.occurrence.date} {schedule.start_time}", "%Y-%m-%d %H:%M")
+
+    @property
+    def planned_end(self) -> datetime | None:
+        schedule = self.occurrence.schedule
+        if schedule.is_all_day or not schedule.end_time:
+            return None
+        return datetime.strptime(f"{self.occurrence.date} {schedule.end_time}", "%Y-%m-%d %H:%M")
+
+    @property
+    def start_delay(self) -> int | None:
+        """正数表示比计划晚开始，负数表示提前开始。"""
+        planned, actual = self.planned_start, self.first_start
+        if planned is None or actual is None:
+            return None
+        return int(round((actual - planned).total_seconds() / 60))
+
+    @property
+    def end_delta(self) -> int | None:
+        """正数表示比计划晚结束，负数表示提前结束。"""
+        planned, actual = self.planned_end, self.last_end
+        if planned is None or actual is None:
+            return None
+        return int(round((actual - planned).total_seconds() / 60))
+
+    @property
+    def has_actual(self) -> bool:
+        return self.actual_minutes > 0
+
+
+@dataclass
+class ActivityTemplate:
+    id: int
+    name: str
+    title: str
+    category_id: int | None
+    note: str = ""
+    sort_order: int = 0
+    usage_count: int = 0
+    last_used_at: str | None = None
+    category_name: str = ""
+    category_color: str = "#4C7DF0"
+
+
+@dataclass
+class TrashItem:
+    id: int
+    entity: str
+    entity_id: int
+    label: str
+    summary: str
+    deleted_at: str
+    restored_at: str | None = None
+
+    ENTITY_NAMES = {
+        "time_entry": "时间记录",
+        "expense": "花销",
+        "schedule": "日程",
+        "diary": "日记",
+        "habit": "习惯",
+        "activity_template": "活动模板",
+    }
+
+    @property
+    def entity_name(self) -> str:
+        return self.ENTITY_NAMES.get(self.entity, self.entity)
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "TrashItem":
+        return cls(
+            id=int(row["id"]),
+            entity=row["entity"],
+            entity_id=int(row["entity_id"]),
+            label=_get(row, "label", ""),
+            summary=_get(row, "summary", ""),
+            deleted_at=_get(row, "deleted_at", ""),
+            restored_at=_get(row, "restored_at"),
+        )
+
 
 @dataclass
 class DiaryEntry:
@@ -214,6 +328,8 @@ class TimerState:
     started_at: str | None = None
     accumulated_seconds: int = 0
     is_paused: bool = True
+    schedule_id: int | None = None
+    occurrence_date: str | None = None
 
     @property
     def running(self) -> bool:
@@ -236,6 +352,8 @@ class TimerState:
             started_at=_get(row, "started_at"),
             accumulated_seconds=int(_get(row, "accumulated_seconds", 0)),
             is_paused=bool(_get(row, "is_paused", 1)),
+            schedule_id=_get(row, "schedule_id"),
+            occurrence_date=_get(row, "occurrence_date"),
         )
 
 

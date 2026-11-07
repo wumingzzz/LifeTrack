@@ -4,10 +4,10 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 from PyQt5.QtCore import QDate, QTime
-from PyQt5.QtWidgets import QComboBox, QDateEdit, QHBoxLayout, QLineEdit, QTextEdit, QTimeEdit, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QHBoxLayout, QLineEdit, QTextEdit, QTimeEdit, QVBoxLayout, QWidget
 
 from ...models import TimeEntry
-from ..components import FormDialog, fill_category_combo, make_label, select_combo_data
+from ..components import ComboBox, DateEdit, FormDialog, fill_category_combo, make_label, select_combo_data
 
 
 class TimeEntryDialog(FormDialog):
@@ -21,7 +21,7 @@ class TimeEntryDialog(FormDialog):
         self.services = services
         self.entry = entry
 
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
         self.start_edit = QTimeEdit()
@@ -53,7 +53,7 @@ class TimeEntryDialog(FormDialog):
         self.title_edit.setPlaceholderText("例如：写论文、英语阅读、跑步")
         self.add_field("活动名称", self.title_edit)
 
-        self.category_combo = QComboBox()
+        self.category_combo = ComboBox()
         fill_category_combo(self.category_combo, services.categories.list("time"), "未分类")
         self.add_field("分类", self.category_combo)
 

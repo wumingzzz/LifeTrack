@@ -4,11 +4,11 @@ from __future__ import annotations
 from datetime import date
 
 from PyQt5.QtCore import QDate
-from PyQt5.QtWidgets import QComboBox, QDateEdit, QLineEdit
+from PyQt5.QtWidgets import QLineEdit
 
 from ...models import Expense
 from ...utils import fen_to_input
-from ..components import FormDialog, fill_category_combo, select_combo_data
+from ..components import ComboBox, DateEdit, FormDialog, fill_category_combo, select_combo_data
 
 
 class ExpenseDialog(FormDialog):
@@ -22,7 +22,7 @@ class ExpenseDialog(FormDialog):
         self.services = services
         self.expense = expense
 
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
         self.add_field("日期", self.date_edit)
@@ -31,7 +31,7 @@ class ExpenseDialog(FormDialog):
         self.amount_edit.setPlaceholderText("例如 15.50")
         self.add_field("金额（元）", self.amount_edit, "使用人民币 ¥，支持两位小数。")
 
-        self.category_combo = QComboBox()
+        self.category_combo = ComboBox()
         fill_category_combo(self.category_combo, services.categories.list("expense"))
         self.add_field("消费类别", self.category_combo)
 

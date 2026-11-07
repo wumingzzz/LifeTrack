@@ -15,6 +15,7 @@ class HabitValidationError(ValueError):
 class HabitService:
     def __init__(self, repo: HabitRepo) -> None:
         self.repo = repo
+        self.trash = None  # 由 Services 注入
 
     def create(self, name: str, icon: str = "✅", color: str = "#4C7DF0", note: str = "") -> int:
         try:
@@ -33,8 +34,12 @@ class HabitService:
     def set_active(self, habit_id: int, active: bool) -> None:
         self.repo.set_active(habit_id, active)
 
-    def delete(self, habit_id: int) -> None:
+    def delete(self, habit_id: int) -> int | None:
+        """删除习惯会把打卡历史一起放进回收站，可连同历史一起恢复。"""
+        if self.trash is not None:
+            return self.trash.delete("habit", habit_id)
         self.repo.delete(habit_id)
+        return None
 
     def toggle(self, habit_id: int, day: date) -> bool:
         return self.repo.toggle(habit_id, day)

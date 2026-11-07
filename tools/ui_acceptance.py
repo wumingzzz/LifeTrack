@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 TEMP_DIR = Path(tempfile.mkdtemp(prefix="lifetrack_accept_"))
 os.environ["LIFETRACK_DATA_DIR"] = str(TEMP_DIR)
+os.environ["LIFETRACK_NO_TRAY"] = "1"
 
 from PyQt5.QtCore import QDate, QTime, Qt  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
@@ -25,6 +26,7 @@ from lifetrack.services import Services  # noqa: E402
 from lifetrack.ui import components, theme  # noqa: E402
 from lifetrack.ui.dialogs.expense_dialog import ExpenseDialog  # noqa: E402
 from lifetrack.ui.dialogs.habit_dialog import HabitDialog  # noqa: E402
+from lifetrack.ui.dialogs.quick_add import QuickAddDialog  # noqa: E402
 from lifetrack.ui.dialogs.schedule_dialog import ScheduleDialog  # noqa: E402
 from lifetrack.ui.dialogs.settings_dialogs import BudgetDialog  # noqa: E402
 from lifetrack.ui.dialogs.time_dialog import TimeEntryDialog  # noqa: E402
@@ -437,12 +439,197 @@ def main() -> int:
         time_csv.exists() and expense_csv.exists() and time_count > 0 and expense_count > 0,
     )
 
+    # ---------------- 1.1.0 快速记录
+    before_total = services.expense_repo.total_for_month("2026-11")
+    quick = QuickAddDialog(services, window, mode="expense")
+    quick.amount_edit.setText("18.50")
+    quick.expense_note.setText("快速记录测试")
+    quick.expense_date.setDate(QDate(2026, 11, 6))
+    quick.expense_chips.set_value(category_id(services, "餐饮", "expense"))
+    quick._save()
+    after_total = services.expense_repo.total_for_month("2026-11")
+    check(
+        "快速记录花销",
+        "新增 ¥18.50 并记住分类",
+        f"总额 {format_money(before_total)} → {format_money(after_total)}，上次分类={services.preferences.last_category('expense')}",
+        after_total - before_total == 1850
+        and services.preferences.last_category("expense") == category_id(services, "餐饮", "expense"),
+    )
+
+    failed = QuickAddDialog(services, window, mode="expense")
+    failed.setAttribute(Qt.WA_DontShowOnScreen, True)
+    failed.show()
+    failed.amount_edit.setText("abc")
+    failed._save()
+    app.processEvents()
+    check(
+        "快速记录非法输入",
+        "弹窗内提示原因，不写入数据",
+        f"错误提示：{failed.error_label.text()}；总额 {format_money(services.expense_repo.total_for_month('2026-11'))}",
+        failed.error_label.isVisible() and bool(failed.error_label.text())
+        and services.expense_repo.total_for_month("2026-11") == after_total,
+    )
+    failed.close()
+
+    # ---------------- 模板一键计时
+    template_id = services.templates.create("验收模板", "写论文", category_id(services, "学习", "time"), "专注")
+    time_page.refresh()
+    templates = [t for t in services.templates.list() if t.id == template_id]
+    time_page._run_template(templates[0])
+    app.processEvents()
+    timer = services.time.timer_state()
+    check(
+        "常用活动模板",
+        "点击模板直接开始计时并累计使用次数",
+        f"标题={timer.title}，running={timer.running}，使用次数={services.template_repo.get(template_id).usage_count}",
+        timer.title == "写论文" and timer.running
+        and services.template_repo.get(template_id).usage_count == 1,
+    )
+    services.time.cancel_timer()
+
+    # ---------------- 日程计划 vs 实际
+    plan_day = date(2026, 11, 13)
+    plan_id = services.schedule.save(
+        plan_day, "验收计划", "09:00", "11:00", category_id(services, "学习", "time")
+    )
+    services.time.save_entry(
+        datetime(2026, 11, 13, 9, 20),
+        datetime(2026, 11, 13, 10, 50),
+        "验收计划",
+        category_id(services, "学习", "time"),
+        schedule_id=plan_id,
+        occurrence_date="2026-11-13",
+    )
+    occurrence = services.schedule.day_occurrences(plan_day)[0]
+    plan = services.schedule.plan_actual(occurrence)
+    check(
+        "计划与实际联动",
+        "计划 120 / 实际 90 / 75% / 晚 20 / 早 10",
+        f"计划 {plan.planned_minutes} / 实际 {plan.actual_minutes} / {plan.ratio:.0f}% / {plan.start_delay} / {plan.end_delta}",
+        plan.planned_minutes == 120 and plan.actual_minutes == 90
+        and round(plan.ratio) == 75 and plan.start_delay == 20 and plan.end_delta == -10,
+    )
+    calendar_page = window.pages["calendar"]
+    calendar_page.selected = plan_day
+    calendar_page.year, calendar_page.month = plan_day.year, plan_day.month
+    calendar_page.view_mode = "day"
+    calendar_page.refresh()
+    app.processEvents()
+    row_text = " ".join(
+        label.text()
+        for label in calendar_page.day_view.findChildren(type(calendar_page.period_label))
+        if label.text()
+    )
+    check(
+        "日历显示计划/实际",
+        "日视图包含 75% 与两项时长",
+        "找到 75%" if "75%" in row_text else "未找到 75%",
+        "75%" in row_text and "计划" in row_text and "实际" in row_text,
+    )
+
+    # ---------------- 提醒
+    reminder_now = datetime.now().replace(second=0, microsecond=0)
+    reminder_start = reminder_now + timedelta(minutes=5)
+    reminder_ok = reminder_start.date() == reminder_now.date()
+    if reminder_ok:
+        services.preferences.reminder_lead_minutes = 2
+        services.preferences.reminders_enabled = True
+        reminder_schedule = services.schedule.save(
+            reminder_start.date(),
+            "验收提醒",
+            reminder_start.strftime("%H:%M"),
+            (reminder_start + timedelta(minutes=30)).strftime("%H:%M"),
+            category_id(services, "学习", "time"),
+        )
+        window.tray.check_reminders(reminder_now + timedelta(minutes=3))
+        fired = services.db.scalar(
+            "SELECT COUNT(*) FROM reminder_log WHERE schedule_id = ?", (reminder_schedule,), 0
+        )
+        banner_visible = window.banner.isVisible() and "验收提醒" in window.banner.title_label.text()
+        window.tray.check_reminders(reminder_now + timedelta(minutes=4))
+        fired_again = services.db.scalar(
+            "SELECT COUNT(*) FROM reminder_log WHERE schedule_id = ?", (reminder_schedule,), 0
+        )
+        check(
+            "日程提醒",
+            "到点触发一次，横幅可见，不重复弹出",
+            f"提醒记录 {fired} → {fired_again}，横幅={banner_visible}",
+            fired == 1 and fired_again == 1 and banner_visible,
+        )
+        services.schedule.set_status(reminder_schedule, reminder_start.date().isoformat(), "cancelled")
+        window.banner.setVisible(False)
+    else:
+        check("日程提醒", "到点触发一次", "跨午夜，未执行（需人工在白天重跑）", False)
+
+    # ---------------- 删除撤销与回收站
+    undo_expense = services.expense.add(
+        date(2026, 11, 6), "20", category_id(services, "餐饮", "expense"), "撤销测试"
+    )
+    total_with = services.expense_repo.total_for_month("2026-11")
+    expense_page.refresh()
+    expense_page.year, expense_page.month = 2026, 11
+    expense_page.refresh()
+    trash_id = services.expense.delete(undo_expense)
+    window.context.notify_deleted("花销已删除", trash_id)
+    app.processEvents()
+    total_without = services.expense_repo.total_for_month("2026-11")
+    window.undo_last_delete()
+    app.processEvents()
+    total_restored = services.expense_repo.total_for_month("2026-11")
+    check(
+        "删除撤销",
+        "删除后总额减少，撤销后恢复",
+        f"{format_money(total_with)} → {format_money(total_without)} → {format_money(total_restored)}",
+        total_without == total_with - 2000 and total_restored == total_with,
+    )
+
+    # 回收站跨重启
+    pending_expense = services.expense.add(
+        date(2026, 11, 6), "9", category_id(services, "餐饮", "expense"), "回收站测试"
+    )
+    pending_trash = services.expense.delete(pending_expense)
+    check(
+        "回收站条目",
+        "删除后回收站有 1 条记录可恢复",
+        f"回收站 {services.trash.count()} 条",
+        services.trash.count() >= 1 and pending_trash is not None,
+    )
+
+    # ---------------- 统计中的计划/实际
+    stats_page.mode = "month"
+    stats_page.offset = 0
+    stats_page.refresh()
+    app.processEvents()
+    check(
+        "统计计划对比",
+        "统计页显示计划与实际情况",
+        f"计划={stats_page.plan_planned.text()}，实际={stats_page.plan_actual.text()}，达成率={stats_page.plan_ratio.text()}",
+        stats_page.plan_planned.text() != "—" and "小时" in stats_page.plan_planned.text(),
+    )
+
     # ---------------- 重启持久化（关闭时应暂停计时）
     time_page.current_date = date.today()
     time_page.timer_title.setText("关闭暂停测试")
     time_page._start_timer()
+
+    # 托盘分支：模拟系统托盘可用（脚本无法验证真实通知气泡，只能验证窗口/进程行为）
+    window.tray.available = True
+    services.preferences.minimize_to_tray = True
+    services.preferences.tray_hint_shown = True
+    window.show()
+    app.processEvents()
     window.close()
     app.processEvents()
+    hidden_to_tray = (not window.isVisible()) and services.db.conn is not None
+    window.quit_app()
+    app.processEvents()
+    quit_closed = services.db.conn is None
+    check(
+        "托盘驻留与完全退出",
+        "关闭窗口→隐藏但数据库仍打开；退出→数据库关闭、无后台残留",
+        f"关闭后隐藏={hidden_to_tray}，退出后数据库关闭={quit_closed}",
+        hidden_to_tray and quit_closed,
+    )
     services2 = Services.create(TEMP_DIR / "lifetrack.db")
     timer_state = services2.time.timer_state()
     check(

@@ -43,6 +43,7 @@ class ExpenseService:
         self.repo = repo
         self.budgets = budgets
         self.categories = categories
+        self.trash = None  # 由 Services 注入
 
     def _validate_category(self, category_id: int | None) -> None:
         if category_id is None:
@@ -71,8 +72,11 @@ class ExpenseService:
         self._validate_category(category_id)
         self.repo.update(expense_id, day, fen, category_id, note)
 
-    def delete(self, expense_id: int) -> None:
+    def delete(self, expense_id: int) -> int | None:
+        if self.trash is not None:
+            return self.trash.delete("expense", expense_id)
         self.repo.delete(expense_id)
+        return None
 
     # ------------------------------------------------------------ 汇总
     def day_summary(self, day: date) -> ExpenseDaySummary:

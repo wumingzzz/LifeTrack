@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from PyQt5.QtCore import QPoint, Qt
+from PyQt5.QtCore import QPoint, Qt, QTimer
 from PyQt5.QtGui import QCursor
 from PyQt5.QtWidgets import (
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -40,6 +41,7 @@ from ..components import (
 from ..charts import DonutChart
 from ..dialogs.expense_dialog import ExpenseDialog
 from ..dialogs.habit_dialog import HabitDialog
+from ..dialogs.quick_add import QuickAddDialog
 from ..dialogs.schedule_dialog import ScheduleDialog
 from ..dialogs.time_dialog import TimeEntryDialog
 from .base import ScrollPage
@@ -57,9 +59,50 @@ class DashboardPage(ScrollPage):
         self.date_nav.changed.connect(self._on_date_changed)
         self.header.actions.addWidget(self.date_nav)
         self.quick_btn = make_button("快速记录", "Primary", "plus", "#FFFFFF")
-        self.quick_btn.clicked.connect(self._show_quick_menu)
+        self.quick_btn.setToolTip("快速记录花销 / 时间 / 日程（Ctrl + Shift + A）")
+        self.quick_btn.clicked.connect(self._quick_record)
         self.header.actions.addWidget(self.quick_btn)
+        self.more_btn = make_button("", "IconButton", "chevron-down")
+        self.more_btn.setFixedSize(30, 30)
+        self.more_btn.setToolTip("更多操作")
+        self.more_btn.clicked.connect(self._show_quick_menu)
+        self.header.actions.addWidget(self.more_btn)
         self.content.addWidget(self.header)
+
+        # 当前正在进行的活动
+        self.active_card = QFrame()
+        self.active_card.setObjectName("ActiveSession")
+        self.active_card.setStyleSheet(
+            "QFrame#ActiveSession { background: #EEF4FF; border: 1px solid #CBDCFB;"
+            " border-radius: 14px; }"
+        )
+        active_layout = QHBoxLayout(self.active_card)
+        active_layout.setContentsMargins(16, 10, 12, 10)
+        active_layout.setSpacing(10)
+        self.active_dot = QLabel("●")
+        self.active_dot.setStyleSheet(f"color: {theme.PRIMARY}; font-size: 15px;")
+        active_layout.addWidget(self.active_dot)
+        self.active_title = make_label("", "Secondary", weight=600)
+        active_layout.addWidget(self.active_title)
+        self.active_time = make_label("", size=18, weight=700, color=theme.PRIMARY_DARK)
+        active_layout.addWidget(self.active_time)
+        self.active_hint = make_label("", "Muted")
+        active_layout.addWidget(self.active_hint)
+        active_layout.addStretch(1)
+        self.active_open_btn = make_button("查看", "Ghost")
+        self.active_open_btn.clicked.connect(lambda: self.context.navigate("time"))
+        active_layout.addWidget(self.active_open_btn)
+        self.active_stop_btn = make_button("结束并保存", "Secondary", "stop")
+        self.active_stop_btn.setFixedHeight(30)
+        self.active_stop_btn.clicked.connect(self._stop_active_timer)
+        active_layout.addWidget(self.active_stop_btn)
+        self.active_card.setVisible(False)
+        self.content.addWidget(self.active_card)
+
+        self._active_timer = QTimer(self)
+        self._active_timer.setInterval(10_000)
+        self._active_timer.timeout.connect(self._refresh_active)
+        self._active_timer.start()
 
         # 四张核心指标卡（宽度不足时自动折成 2×2）
         self._stat_cards = [
@@ -229,6 +272,7 @@ class DashboardPage(ScrollPage):
     def _show_quick_menu(self) -> None:
         menu = QMenu(self)
         entries = [
+            ("快速记录（花销 / 时间 / 日程）", "zap", self._quick_record),
             ("记录时间", "clock", self._quick_time),
             ("记一笔花销", "wallet", self._quick_expense),
             ("新建日程", "calendar", self._add_schedule),
@@ -238,7 +282,19 @@ class DashboardPage(ScrollPage):
         for text, icon_name, handler in entries:
             action = menu.addAction(icons.make_icon(icon_name, theme.TEXT_SECONDARY, 16), text)
             action.triggered.connect(handler)
-        menu.exec_(self.quick_btn.mapToGlobal(QPoint(0, self.quick_btn.height() + 6)))
+        menu.exec_(self.more_btn.mapToGlobal(QPoint(0, self.more_btn.height() + 6)))
+
+    def _quick_record(self) -> None:
+        dialog = QuickAddDialog(self.services, self, initial_date=self.current_date)
+        if not dialog.exec_():
+            return
+        messages = {
+            "expense": "已记录一笔花销",
+            "time": "已保存时间记录",
+            "schedule": "日程已创建",
+            "timer": "计时开始",
+        }
+        self.context.notify(messages.get(dialog.saved_kind, "已保存"))
 
     def _quick_time(self) -> None:
         dialog = TimeEntryDialog(self.services, self, initial_date=self.current_date)
@@ -283,6 +339,51 @@ class DashboardPage(ScrollPage):
         self.context.notify(f"「{habit.name}」{'已完成' if done else '已取消'}打卡")
         self.refresh()
 
+    # ------------------------------------------------------------ 当前活动
+    @staticmethod
+    def _clock(seconds: int) -> str:
+        seconds = max(0, int(seconds))
+        hours, remainder = divmod(seconds, 3600)
+        minutes, secs = divmod(remainder, 60)
+        return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+
+    def _refresh_active(self) -> None:
+        if not hasattr(self, "active_card"):
+            return
+        try:
+            state = self.services.time.timer_state()
+        except Exception:
+            self.active_card.setVisible(False)
+            return
+        active = bool(state.title)
+        self.active_card.setVisible(active)
+        if not active:
+            return
+        self.active_title.setText(f"正在计时 · {state.title}")
+        self.active_time.setText(self._clock(state.elapsed_seconds()))
+        if state.schedule_id:
+            self.active_hint.setText("已关联日程" if state.running else "已暂停 · 关联日程")
+        else:
+            self.active_hint.setText("计时中" if state.running else "已暂停")
+        self.active_dot.setStyleSheet(
+            f"color: {theme.PRIMARY if state.running else theme.MUTED}; font-size: 15px;"
+        )
+
+    def _stop_active_timer(self) -> None:
+        try:
+            created, trimmed, split = self.services.time.stop_timer()
+        except ValueError as exc:
+            self.context.toast(str(exc), "error")
+            return
+        if not created:
+            self.context.notify("没有可保存的时间段", "error")
+        else:
+            message = "已结束计时并保存"
+            if split:
+                message += f"；超过 24 小时，已按天拆分为 {len(created)} 条记录"
+            self.context.notify(message)
+        self.refresh()
+
     # ------------------------------------------------------------ 刷新
     def refresh(self) -> None:
         day = self.current_date
@@ -315,6 +416,7 @@ class DashboardPage(ScrollPage):
         self._refresh_schedule(day)
         self._refresh_habits(day)
         self._refresh_diary(day)
+        self._refresh_active()
 
     def _refresh_time(self, day: date) -> None:
         summary = self.services.time.day_summary(day)
@@ -432,7 +534,16 @@ class DashboardPage(ScrollPage):
         top.addWidget(title, 1)
         top.addWidget(make_label(occurrence.schedule.time_text, "Muted"))
         card.body.addLayout(top)
-        if occurrence.is_recurring:
+        plan = self.services.schedule.plan_actual(occurrence)
+        if plan.planned_minutes:
+            meta = f"计划 {format_minutes(plan.planned_minutes, compact=True)}"
+            if plan.actual_minutes:
+                meta += (
+                    f" · 实际 {format_minutes(plan.actual_minutes, compact=True)}"
+                    f" · {plan.ratio:.0f}%"
+                )
+            card.body.addWidget(make_label(meta, "Muted"))
+        elif occurrence.is_recurring:
             card.body.addWidget(make_label("重复日程", "Muted"))
         layout.addWidget(card, 1)
         return row

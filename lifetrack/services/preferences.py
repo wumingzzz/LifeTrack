@@ -1,0 +1,70 @@
+"""用户偏好：上次使用的分类、提醒开关、托盘行为等。
+
+集中在一处，避免界面各处硬编码默认值；所有值都存在 settings 表里，
+因此重启后仍然有效，也方便未来同步。
+"""
+from __future__ import annotations
+
+from ..repo.settings import SettingsRepo
+
+DEFAULT_REMINDER_LEAD = 10
+MAX_REMINDER_LEAD = 24 * 60
+
+
+class PreferencesService:
+    def __init__(self, repo: SettingsRepo) -> None:
+        self.repo = repo
+
+    # ------------------------------------------------------------ 分类记忆
+    def last_category(self, kind: str) -> int | None:
+        raw = self.repo.get(f"last_{kind}_category", "")
+        try:
+            return int(raw) if raw else None
+        except ValueError:
+            return None
+
+    def remember_category(self, kind: str, category_id: int | None) -> None:
+        if category_id is None:
+            self.repo.delete(f"last_{kind}_category")
+        else:
+            self.repo.set(f"last_{kind}_category", int(category_id))
+
+    # ------------------------------------------------------------ 提醒
+    @property
+    def reminders_enabled(self) -> bool:
+        return self.repo.get_bool("reminders_enabled", True)
+
+    @reminders_enabled.setter
+    def reminders_enabled(self, value: bool) -> None:
+        self.repo.set("reminders_enabled", bool(value))
+
+    @property
+    def reminder_lead_minutes(self) -> int:
+        value = self.repo.get_int("reminder_lead_minutes", DEFAULT_REMINDER_LEAD)
+        return max(0, min(MAX_REMINDER_LEAD, value))
+
+    @reminder_lead_minutes.setter
+    def reminder_lead_minutes(self, value: int) -> None:
+        self.repo.set("reminder_lead_minutes", max(0, min(MAX_REMINDER_LEAD, int(value))))
+
+    # ------------------------------------------------------------ 托盘
+    @property
+    def minimize_to_tray(self) -> bool:
+        return self.repo.get_bool("minimize_to_tray", True)
+
+    @minimize_to_tray.setter
+    def minimize_to_tray(self, value: bool) -> None:
+        self.repo.set("minimize_to_tray", bool(value))
+
+    @property
+    def tray_hint_shown(self) -> bool:
+        return self.repo.get_bool("tray_hint_shown", False)
+
+    @tray_hint_shown.setter
+    def tray_hint_shown(self, value: bool) -> None:
+        self.repo.set("tray_hint_shown", bool(value))
+
+    # ------------------------------------------------------------ 回收站
+    @property
+    def trash_retention_days(self) -> int:
+        return max(1, self.repo.get_int("trash_retention_days", 30))

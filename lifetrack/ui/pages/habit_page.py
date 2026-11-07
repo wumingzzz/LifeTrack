@@ -106,11 +106,12 @@ class HabitPage(ScrollPage):
         if ConfirmDialog.ask(
             self,
             f"删除习惯「{habit.name}」？",
-            "删除会同时移除它的所有打卡记录，且无法恢复。如果只是想暂时不打卡，建议使用「停用」。",
+            "删除会同时移除它的所有打卡记录（会进入回收站，可连同历史一起恢复）。"
+            "如果只是想暂时不打卡，建议使用「停用」。",
             "删除",
         ):
-            self.services.habit.delete(habit.id)
-            self.context.notify("习惯已删除")
+            trash_id = self.services.habit.delete(habit.id)
+            self.context.notify_deleted("习惯已删除", trash_id)
             self.refresh()
 
     # ------------------------------------------------------------ 刷新

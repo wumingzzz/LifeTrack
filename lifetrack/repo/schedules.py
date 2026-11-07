@@ -86,7 +86,21 @@ class ScheduleRepo:
         )
 
     def delete(self, schedule_id: int) -> None:
-        self.db.execute("DELETE FROM schedules WHERE id = ?", (schedule_id,))
+        with self.db.transaction() as conn:
+            conn.execute("DELETE FROM reminder_log WHERE schedule_id = ?", (schedule_id,))
+            conn.execute("DELETE FROM schedules WHERE id = ?", (schedule_id,))
+
+    def detach_links(self, schedule_id: int, occurrence_date: str) -> None:
+        """日程改期后解除关联：时间记录保留在真实发生的那一天，不篡改历史。"""
+        self.db.execute(
+            """UPDATE time_entries SET schedule_id = NULL, occurrence_date = NULL
+               WHERE schedule_id = ? AND occurrence_date = ?""",
+            (schedule_id, occurrence_date),
+        )
+
+    def clear_reminders(self, schedule_id: int) -> None:
+        """日程被修改或删除后，让它已经发出的提醒记录失效。"""
+        self.db.execute("DELETE FROM reminder_log WHERE schedule_id = ?", (schedule_id,))
 
     # ------------------------------------------------------------- 展开
     def _candidates(self, start: date, end: date) -> list[Schedule]:

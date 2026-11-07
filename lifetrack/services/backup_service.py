@@ -14,7 +14,8 @@ from ..utils import csv_safe, ds
 
 # 只清理本软件生成的备份，避免误删用户手工放进目录的文件
 _MANAGED_BACKUP = re.compile(
-    r"^(auto|manual|before_restore|lifetrack|demo|acceptance)_\d{8}_\d{6}(_\d+)?\.db$"
+    r"^(auto|manual|before_restore|lifetrack|demo|acceptance|pre_migrate_v\d+_to_v\d+)"
+    r"_\d{8}_\d{6}(_\d+)?\.db$"
 )
 
 

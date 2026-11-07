@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 
 from PyQt5.QtCore import QSize, Qt, QTimer
-from PyQt5.QtGui import QIcon
+from PyQt5.QtGui import QIcon, QKeySequence
 from PyQt5.QtWidgets import (
     QButtonGroup,
     QHBoxLayout,
@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QShortcut,
     QSizePolicy,
     QTextEdit,
     QVBoxLayout,
@@ -169,8 +170,11 @@ class DiaryPage(BasePage):
         self.delete_btn.clicked.connect(self._delete_entry)
         self.save_btn = make_button("保存", "Primary")
         self.save_btn.clicked.connect(self.save_now)
+        self.save_btn.setToolTip("立即保存（Ctrl + S）；停止输入约 1 秒也会自动保存")
         footer.addWidget(self.delete_btn)
         footer.addWidget(self.save_btn)
+        self._save_shortcut = QShortcut(QKeySequence("Ctrl+S"), self)
+        self._save_shortcut.activated.connect(self.save_now)
         self.editor_card.body.addLayout(footer)
         body.addWidget(self.editor_card, 8)
         outer.addLayout(body, 1)
@@ -286,14 +290,14 @@ class DiaryPage(BasePage):
         if not ConfirmDialog.ask(
             self,
             "删除这篇日记？",
-            f"{human_date(self.current_date)} 的日记将被永久删除。",
+            f"{human_date(self.current_date)} 的日记会先进入回收站，之后仍可恢复。",
             "删除",
         ):
             return
-        self.services.diary.delete(self.current_date)
+        trash_id = self.services.diary.delete(self.current_date)
         self._dirty = False
         self.load_date(self.current_date, force=True)
-        self.context.notify("日记已删除")
+        self.context.notify_deleted("日记已删除", trash_id)
 
     # ------------------------------------------------------------ 列表与搜索
     def _refresh_list(self) -> None:

@@ -20,7 +20,7 @@ from PyQt5.QtWidgets import (
 
 from ... import config
 from ...models import Occurrence
-from ...utils import ds, today, week_bounds
+from ...utils import ds, format_minutes, today, week_bounds
 from .. import icons, theme
 from ..components import (
     Card,
@@ -64,6 +64,12 @@ class DayCell(QFrame):
         self.events_row = QHBoxLayout()
         self.events_row.setContentsMargins(0, 0, 0, 0)
         self.events_row.setSpacing(3)
+        self.dots = []
+        for _ in range(3):
+            dot = Dot("#4B7BF0", 6)
+            dot.setVisible(False)
+            self.events_row.addWidget(dot)
+            self.dots.append(dot)
         layout.addLayout(self.events_row)
         layout.addStretch(1)
         self.footer = QHBoxLayout()
@@ -95,16 +101,20 @@ class DayCell(QFrame):
             background, border = "#FFFFFF", "#EEF1F7"
         else:
             background, border = "#FAFBFE", "transparent"
-        self.setStyleSheet(
-            f"QFrame#DayCell {{ background: {background}; border: 1px solid {border}; border-radius: 10px; }}"
-            "QFrame#DayCell:hover { border: 1px solid #AFC4EE; }"
-        )
+        style_key = (background, border)
+        if getattr(self, "_style_key", None) != style_key:
+            self._style_key = style_key
+            self.setStyleSheet(
+                f"QFrame#DayCell {{ background: {background}; border: 1px solid {border}; border-radius: 10px; }}"
+                "QFrame#DayCell:hover { border: 1px solid #AFC4EE; }"
+            )
 
-        clear_layout(self.events_row)
-        for color in colors[:3]:
-            dot = Dot(color, 6)
-            self.events_row.addWidget(dot)
-        self.events_row.addStretch(1)
+        for index, dot in enumerate(self.dots):
+            if index < len(colors[:3]):
+                dot.set_color(colors[index])
+                dot.setVisible(True)
+            else:
+                dot.setVisible(False)
 
         has_diary = bool(getattr(markers, "diary", False))
         habits_done = int(getattr(markers, "habits_done", 0))
@@ -258,6 +268,10 @@ class CalendarPage(BasePage):
         self.month = self.selected.month
         self.view_mode = "month"
         super().__init__(services, context)
+
+    @property
+    def current_date(self) -> date:
+        return self.selected
 
     def _build(self) -> None:
         outer = QVBoxLayout(self)
@@ -424,13 +438,31 @@ class CalendarPage(BasePage):
         self.context.notify("已标记完成" if status == "done" else "已恢复待完成")
         self.refresh()
 
+    def open_occurrence(self, occurrence: Occurrence) -> None:
+        """从提醒/托盘跳转到某次日程：进入日视图并选中当天。"""
+        self.selected = occurrence.date_obj
+        self.year, self.month = self.selected.year, self.selected.month
+        self.view_mode = "day"
+        for button in self.segments.buttons():
+            button.setChecked(button.property("mode") == "day")
+        self.refresh()
+
+    def _start_execution(self, occurrence: Occurrence) -> None:
+        try:
+            self.services.schedule.start_execution(occurrence, self.services.time)
+        except ValueError as exc:
+            self.context.toast(str(exc), "error")
+            return
+        self.context.notify("已开始计时，结束后会自动关联到这条日程")
+        self.refresh()
+
     def _delete_occurrence(self, occurrence: Occurrence) -> None:
         message = f"{occurrence.schedule.title}（{occurrence.date}）"
         if occurrence.is_recurring:
             message += "\n这是重复日程，删除后整个重复系列都会被移除。"
         if ConfirmDialog.ask(self, "删除这个日程？", message, "删除"):
-            self.services.schedule.delete(occurrence.schedule.id)
-            self.context.notify("日程已删除")
+            trash_id = self.services.schedule.delete(occurrence.schedule.id)
+            self.context.notify_deleted("日程已删除", trash_id)
             self.refresh()
 
     def _cancel_occurrence(self, occurrence: Occurrence) -> None:
@@ -529,6 +561,33 @@ class CalendarPage(BasePage):
             for occurrence in occurrences:
                 self.day_view_layout.addWidget(self._occurrence_row(occurrence))
 
+        plan_summary = self.services.schedule.plan_actual_summary(self.selected, self.selected)
+        if plan_summary.planned_minutes:
+            actual_card = SoftCard(padding=(14, 10, 14, 10), spacing=4)
+            head = QHBoxLayout()
+            head.setSpacing(8)
+            head.addWidget(make_label("计划 vs 实际", "H3"))
+            head.addStretch(1)
+            head.addWidget(
+                make_label(
+                    f"计划 {format_minutes(plan_summary.planned_minutes, compact=True)} · "
+                    f"实际 {format_minutes(plan_summary.actual_minutes, compact=True)} · "
+                    f"{plan_summary.ratio:.0f}%",
+                    "Secondary",
+                    weight=600,
+                )
+            )
+            actual_card.body.addLayout(head)
+            actual_card.body.addWidget(
+                make_label(
+                    f"{plan_summary.schedule_count} 项带时间的日程，其中 {plan_summary.executed_count} 项已关联实际记录。"
+                    "计划时间本身不计入实际用时。",
+                    "Muted",
+                    wrap=True,
+                )
+            )
+            self.day_view_layout.addWidget(actual_card)
+
         # 当天记录：日记与打卡摘要
         summary = SoftCard(padding=(14, 12, 14, 12), spacing=6)
         summary.body.addWidget(make_label("当天记录", "H3"))
@@ -602,8 +661,42 @@ class CalendarPage(BasePage):
         meta_label = make_label(meta, "Muted")
         meta_label.setWordWrap(True)
         text_box.addWidget(meta_label)
+
+        plan = self.services.schedule.plan_actual(occurrence)
+        if plan.planned_minutes or plan.actual_minutes:
+            parts = []
+            if plan.planned_minutes:
+                parts.append(f"计划 {format_minutes(plan.planned_minutes, compact=True)}")
+            if plan.actual_minutes:
+                parts.append(f"实际 {format_minutes(plan.actual_minutes, compact=True)}")
+                if plan.planned_minutes:
+                    parts.append(f"{plan.ratio:.0f}%")
+            else:
+                parts.append("还没有实际记录")
+            plan_label = make_label(" · ".join(parts), "Muted")
+            plan_label.setWordWrap(True)
+            tip = []
+            if plan.start_delay is not None:
+                tip.append(
+                    f"比计划晚开始 {plan.start_delay} 分钟"
+                    if plan.start_delay >= 0
+                    else f"比计划早开始 {-plan.start_delay} 分钟"
+                )
+            if plan.end_delta is not None:
+                tip.append(
+                    f"比计划晚结束 {plan.end_delta} 分钟"
+                    if plan.end_delta >= 0
+                    else f"比计划早结束 {-plan.end_delta} 分钟"
+                )
+            if tip:
+                plan_label.setToolTip("；".join(tip))
+            text_box.addWidget(plan_label)
         layout.addLayout(text_box, 1)
 
+        if not occurrence.schedule.is_all_day:
+            start_btn = make_icon_button("play", "开始执行并计时")
+            start_btn.clicked.connect(lambda: self._start_execution(occurrence))
+            layout.addWidget(start_btn)
         if occurrence.is_recurring:
             layout.addWidget(make_label("重复", "Muted"))
             cancel_btn = make_icon_button("x", "取消这一次")

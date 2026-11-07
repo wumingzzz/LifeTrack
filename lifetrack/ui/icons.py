@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 from PyQt5.QtCore import QPointF, QRectF, Qt
 from PyQt5.QtGui import (
@@ -231,12 +232,40 @@ def paint_icon(painter: QPainter, rect: QRectF, name: str, color: str, stroke: f
                 QPointF(12 + math.cos(angle) * 6.6, 12 + math.sin(angle) * 6.6),
                 QPointF(12 + math.cos(angle) * 8.8, 12 + math.sin(angle) * 8.8),
             )
+    elif name == "bell":
+        path = QPainterPath()
+        path.moveTo(5.6, 16.8)
+        path.cubicTo(6.6, 15.4, 7.0, 13.8, 7.0, 11.4)
+        path.cubicTo(7.0, 8.2, 9.2, 5.6, 12.0, 5.6)
+        path.cubicTo(14.8, 5.6, 17.0, 8.2, 17.0, 11.4)
+        path.cubicTo(17.0, 13.8, 17.4, 15.4, 18.4, 16.8)
+        path.closeSubpath()
+        painter.drawPath(path)
+        painter.drawLine(QPointF(4.8, 16.8), QPointF(19.2, 16.8))
+        painter.drawArc(QRectF(9.6, 16.4, 4.8, 4.4), 200 * 16, 140 * 16)
+    elif name == "undo":
+        path = QPainterPath()
+        path.moveTo(5.2, 12.4)
+        path.lineTo(5.2, 6.4)
+        path.moveTo(5.2, 12.4)
+        path.lineTo(11.2, 12.4)
+        painter.drawPath(path)
+        painter.drawArc(QRectF(5.0, 6.2, 14.0, 12.4), 30 * 16, 210 * 16)
+    elif name == "inbox":
+        painter.drawRoundedRect(QRectF(3.6, 5.0, 16.8, 14.0), 2.4, 2.4)
+        painter.drawLine(QPointF(3.6, 13.2), QPointF(8.6, 13.2))
+        painter.drawLine(QPointF(15.4, 13.2), QPointF(20.4, 13.2))
+        painter.drawLine(QPointF(8.6, 13.2), QPointF(9.8, 15.4))
+        painter.drawLine(QPointF(15.4, 13.2), QPointF(14.2, 15.4))
+        painter.drawLine(QPointF(9.8, 15.4), QPointF(14.2, 15.4))
     else:
         painter.drawEllipse(QPointF(12, 12), 7.0, 7.0)
     painter.restore()
 
 
-def icon_pixmap(name: str, color: str, size: int = 20, stroke: float = 1.9) -> QPixmap:
+@lru_cache(maxsize=256)
+def _icon_pixmap_cached(name: str, color: str, size: int, stroke: float) -> QPixmap:
+    """按 2 倍分辨率渲染并缓存；日历一次刷新会用到上百次。"""
     dpr = 2
     pixmap = QPixmap(int(size * dpr), int(size * dpr))
     pixmap.fill(Qt.transparent)
@@ -246,6 +275,10 @@ def icon_pixmap(name: str, color: str, size: int = 20, stroke: float = 1.9) -> Q
     paint_icon(painter, QRectF(0, 0, size, size), name, color, stroke)
     painter.end()
     return pixmap
+
+
+def icon_pixmap(name: str, color: str, size: int = 20, stroke: float = 1.9) -> QPixmap:
+    return _icon_pixmap_cached(name, color, size, stroke)
 
 
 def make_icon(name: str, color: str = theme.TEXT_SECONDARY, size: int = 20) -> QIcon:

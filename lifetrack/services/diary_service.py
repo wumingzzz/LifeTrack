@@ -10,6 +10,7 @@ from ..repo.diary import DiaryRepo
 class DiaryService:
     def __init__(self, repo: DiaryRepo) -> None:
         self.repo = repo
+        self.trash = None  # 由 Services 注入
 
     def load(self, day: date) -> DiaryEntry | None:
         return self.repo.get(day)
@@ -24,8 +25,15 @@ class DiaryService:
         self.repo.save(day, title, content, mood)
         return True
 
-    def delete(self, day: date) -> None:
+    def delete(self, day: date) -> int | None:
+        """删除当天的日记（进回收站）。清空内容导致的自动清理不走这里。"""
+        entry = self.repo.get(day)
+        if entry is None:
+            return None
+        if self.trash is not None:
+            return self.trash.delete("diary", entry.id)
         self.repo.delete(day)
+        return None
 
     def search(self, keyword: str) -> list[DiaryEntry]:
         return self.repo.search(keyword)

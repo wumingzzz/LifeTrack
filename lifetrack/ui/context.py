@@ -11,6 +11,7 @@ from ..services import Services
 class AppContext(QObject):
     dataChanged = pyqtSignal()
     toastRequested = pyqtSignal(str, str)
+    deleted = pyqtSignal(str, int)  # (提示文案, 回收站条目 id)
 
     def __init__(self, services: Services, parent=None):
         super().__init__(parent)
@@ -22,6 +23,13 @@ class AppContext(QObject):
         self.dataChanged.emit()
         if message:
             self.toastRequested.emit(message, kind)
+
+    def notify_deleted(self, message: str, trash_id: int | None) -> None:
+        """删除成功：刷新界面并显示可撤销提示。"""
+        self.dataChanged.emit()
+        self.toastRequested.emit(message, "info")
+        if trash_id:
+            self.deleted.emit(message, int(trash_id))
 
     def toast(self, message: str, kind: str = "success") -> None:
         self.toastRequested.emit(message, kind)

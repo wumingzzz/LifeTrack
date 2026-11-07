@@ -234,14 +234,15 @@ class HBarChart(QWidget):
 
 
 class TimelineBar(QWidget):
-    """24 小时时间轴，用来直观看到当天时间分布。"""
+    """24 小时时间轴：上方细条是日程计划，下方粗条是实际记录。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._segments: list[tuple[int, int, str, str]] = []
+        self._planned: list[tuple[int, int, str, str]] = []
         self._is_today = False
         self._now_minute = 0
-        self.setMinimumHeight(74)
+        self.setMinimumHeight(88)
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
@@ -252,16 +253,42 @@ class TimelineBar(QWidget):
         self._now_minute = now.hour * 60 + now.minute
         self.update()
 
+    def set_planned(self, segments: list[tuple[int, int, str, str]]) -> None:
+        self._planned = segments
+        self.update()
+
     def _bar_rect(self) -> QRectF:
-        return QRectF(8, 22, max(1, self.width() - 16), 24)
+        return QRectF(46, 36, max(1, self.width() - 54), 24)
+
+    def _plan_rect(self) -> QRectF:
+        return QRectF(46, 20, max(1, self.width() - 54), 9)
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         bar = self._bar_rect()
+        plan_bar = self._plan_rect()
+
+        painter.setFont(_font(10))
+        painter.setPen(QColor(theme.MUTED))
+        painter.drawText(QRectF(0, 15, 40, 14), Qt.AlignRight | Qt.AlignVCenter, "计划")
+        painter.drawText(QRectF(0, 40, 40, 14), Qt.AlignRight | Qt.AlignVCenter, "实际")
         painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor("#F4F6FB"))
+        painter.drawRoundedRect(plan_bar, 4, 4)
         painter.setBrush(QColor("#EEF2F9"))
         painter.drawRoundedRect(bar, 6, 6)
+
+        for start, end, color, _title in self._planned:
+            x1 = plan_bar.left() + plan_bar.width() * max(0, start) / 1440
+            x2 = plan_bar.left() + plan_bar.width() * min(1440, end) / 1440
+            width = max(2.0, x2 - x1)
+            fill = QColor(color)
+            fill.setAlpha(70)
+            painter.setBrush(fill)
+            painter.setPen(QPen(QColor(color), 1, Qt.DashLine))
+            painter.drawRoundedRect(QRectF(x1, plan_bar.top(), width, plan_bar.height()), 3, 3)
+        painter.setPen(Qt.NoPen)
 
         for start, end, color, _title in self._segments:
             x1 = bar.left() + bar.width() * max(0, start) / 1440
@@ -289,17 +316,24 @@ class TimelineBar(QWidget):
         if self._is_today:
             x = bar.left() + bar.width() * min(1440, self._now_minute) / 1440
             painter.setPen(QPen(QColor(theme.DANGER), 1.6))
-            painter.drawLine(QPointF(x, bar.top() - 5), QPointF(x, bar.bottom() + 4))
+            painter.drawLine(QPointF(x, plan_bar.top() - 2), QPointF(x, bar.bottom() + 4))
 
     def mouseMoveEvent(self, event):
         bar = self._bar_rect()
-        if not self._segments or not bar.contains(QPointF(event.pos())):
-            return
-        minute = int((event.pos().x() - bar.left()) / bar.width() * 1440)
-        for start, end, _color, title in self._segments:
-            if start <= minute < end:
-                QToolTip.showText(event.globalPos(), html.escape(title), self)
-                return
+        plan_bar = self._plan_rect()
+        point = QPointF(event.pos())
+        if self._segments and bar.contains(point):
+            minute = int((event.pos().x() - bar.left()) / bar.width() * 1440)
+            for start, end, _color, title in self._segments:
+                if start <= minute < end:
+                    QToolTip.showText(event.globalPos(), html.escape(title), self)
+                    return
+        if self._planned and plan_bar.contains(point):
+            minute = int((event.pos().x() - plan_bar.left()) / plan_bar.width() * 1440)
+            for start, end, _color, title in self._planned:
+                if start <= minute < end:
+                    QToolTip.showText(event.globalPos(), html.escape(title), self)
+                    return
 
 
 class HabitHeatmap(QWidget):

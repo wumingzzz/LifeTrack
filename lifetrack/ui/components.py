@@ -3,13 +3,17 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from PyQt5.QtCore import QDate, QEasingCurve, QPropertyAnimation, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QPainter
+from PyQt5.QtCore import QDate, QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QComboBox,
     QDateEdit,
     QDialog,
     QFrame,
     QGraphicsOpacityEffect,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -285,12 +289,152 @@ class Dot(QWidget):
         self._color = QColor(color)
         self.setFixedSize(size, size)
 
+    def set_color(self, color: str) -> None:
+        if QColor(color) != self._color:
+            self._color = QColor(color)
+            self.update()
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setPen(Qt.NoPen)
         painter.setBrush(self._color)
         painter.drawEllipse(0, 0, self.width(), self.height())
+
+
+class ComboBox(QComboBox):
+    """带自绘下拉箭头的下拉框：Fusion 样式下默认箭头几乎不可见。"""
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(QColor(theme.MUTED), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        center_x = self.width() - 15
+        center_y = self.height() / 2 - 1
+        path = QPainterPath()
+        path.moveTo(center_x - 4, center_y)
+        path.lineTo(center_x, center_y + 4)
+        path.lineTo(center_x + 4, center_y)
+        painter.drawPath(path)
+
+
+class DateEdit(QDateEdit):
+    """带日历图标的日期选择器（原生下拉箭头在浅色主题里显示为黑块）。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCalendarPopup(True)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        icons.paint_icon(
+            painter,
+            QRectF(self.width() - 27, (self.height() - 14) / 2, 14, 14),
+            "calendar",
+            theme.MUTED,
+            1.8,
+        )
+
+
+class CheckBox(QCheckBox):
+    """自绘复选框：默认 Fusion 样式在浅色主题里看不出勾选状态，这里统一画出来。"""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(QCursor(Qt.PointingHandCursor))
+
+    def sizeHint(self) -> QSize:
+        metrics = self.fontMetrics()
+        return QSize(metrics.width(self.text()) + 34, 26)
+
+    def hitButton(self, pos) -> bool:
+        return self.rect().contains(pos)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        side = 18
+        box = QRectF(1, (self.height() - side) / 2, side, side)
+        checked = self.isChecked()
+        painter.setPen(QColor(theme.PRIMARY if checked else "#D5DDEB"))
+        painter.setBrush(QColor(theme.PRIMARY if checked else "#FFFFFF"))
+        painter.drawRoundedRect(box, 5, 5)
+        if checked:
+            painter.setPen(
+                QPen(QColor("#FFFFFF"), 2.0, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+            )
+            path = QPainterPath()
+            path.moveTo(box.left() + 4.2, box.center().y())
+            path.lineTo(box.left() + 7.4, box.bottom() - 5.2)
+            path.lineTo(box.right() - 4.0, box.top() + 5.4)
+            painter.drawPath(path)
+        painter.setPen(QColor(theme.TEXT_SECONDARY))
+        painter.setFont(self.font())
+        painter.drawText(
+            QRectF(28, 0, max(0, self.width() - 28), self.height()),
+            Qt.AlignLeft | Qt.AlignVCenter,
+            self.text(),
+        )
+
+
+class ChipPicker(QWidget):
+
+
+    changed = pyqtSignal(object)
+
+    def __init__(self, columns: int = 4, parent=None):
+        super().__init__(parent)
+        self._columns = columns
+        self._buttons: list[QPushButton] = []
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        self._layout = QGridLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setHorizontalSpacing(6)
+        self._layout.setVerticalSpacing(6)
+        self._group.buttonClicked.connect(self._on_clicked)
+
+    def _on_clicked(self, button) -> None:
+        self.changed.emit(button.property("value"))
+
+    def set_items(self, items: list[tuple[int | None, str, str]], value=None) -> None:
+        while self._layout.count():
+            item = self._layout.takeAt(0)
+            if item.widget() is not None:
+                item.widget().setParent(None)
+                item.widget().deleteLater()
+        self._buttons = []
+        for button in self._group.buttons():
+            self._group.removeButton(button)
+        for index, (item_id, label, color) in enumerate(items):
+            button = QPushButton(label)
+            button.setObjectName("Chip")
+            button.setCheckable(True)
+            button.setCursor(QCursor(Qt.PointingHandCursor))
+            button.setProperty("value", item_id)
+            if color:
+                button.setIcon(icons.make_icon("circle", color, 12))
+                button.setIconSize(QSize(10, 10))
+            self._group.addButton(button)
+            self._layout.addWidget(button, index // self._columns, index % self._columns)
+            self._buttons.append(button)
+            if item_id == value:
+                button.setChecked(True)
+        if value is None and self._buttons:
+            self._buttons[0].setChecked(True)
+
+    def value(self):
+        button = self._group.checkedButton()
+        return button.property("value") if button is not None else None
+
+    def set_value(self, value) -> None:
+        for button in self._buttons:
+            if button.property("value") == value:
+                button.setChecked(True)
+                return
+
 
 
 class ProgressLine(QWidget):
@@ -334,7 +478,7 @@ class DateNav(QWidget):
 
         self.prev_btn = make_icon_button("chevron-left", "前一天")
         self.next_btn = make_icon_button("chevron-right", "后一天")
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
         self.date_edit.setFixedWidth(172)
@@ -548,6 +692,71 @@ class ColorButton(QPushButton):
 
     def color(self) -> str:
         return self._color
+
+
+class UndoBar(QFrame):
+    """删除后的撤销条：停留在底部左侧，12 秒内可撤销。"""
+
+    undoRequested = pyqtSignal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("UndoBar")
+        self.setStyleSheet(
+            "QFrame#UndoBar { background: #1E293B; border-radius: 12px; }"
+            "QFrame#UndoBar QLabel { color: #FFFFFF; font-size: 13px; }"
+        )
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(14, 8, 10, 8)
+        layout.setSpacing(10)
+        self.icon_label = QLabel()
+        self.icon_label.setFixedSize(18, 18)
+        self.icon_label.setPixmap(icons.icon_pixmap("trash", "#9CB8FF", 16))
+        layout.addWidget(self.icon_label)
+        self.text_label = QLabel("")
+        self.text_label.setTextFormat(Qt.PlainText)
+        layout.addWidget(self.text_label)
+        self.undo_btn = QPushButton("撤销")
+        self.undo_btn.setCursor(QCursor(Qt.PointingHandCursor))
+        self.undo_btn.setStyleSheet(
+            "QPushButton { background: rgba(255,255,255,0.14); color: #FFFFFF; border: none;"
+            " border-radius: 8px; padding: 4px 12px; font-size: 12px; font-weight: 600; }"
+            "QPushButton:hover { background: rgba(255,255,255,0.24); }"
+        )
+        self.undo_btn.clicked.connect(self._on_undo)
+        layout.addWidget(self.undo_btn)
+        close_btn = QPushButton("×")
+        close_btn.setCursor(QCursor(Qt.PointingHandCursor))
+        close_btn.setFixedSize(20, 20)
+        close_btn.setStyleSheet(
+            "QPushButton { background: transparent; color: #94A3B8; border: none; font-size: 15px; }"
+            "QPushButton:hover { color: #FFFFFF; }"
+        )
+        close_btn.clicked.connect(self.hide)
+        layout.addWidget(close_btn)
+        self.setVisible(False)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.hide)
+
+    def show_message(self, text: str, duration: int = 12000) -> None:
+        self.text_label.setText(text)
+        self.adjustSize()
+        self._reposition()
+        self.setVisible(True)
+        self.raise_()
+        self._timer.start(duration)
+
+    def _on_undo(self) -> None:
+        self.hide()
+        self._timer.stop()
+        self.undoRequested.emit()
+
+    def _reposition(self) -> None:
+        parent = self.parentWidget()
+        if not parent:
+            return
+        self.move(28, max(28, parent.height() - self.height() - 28))
 
 
 class Toast(QFrame):

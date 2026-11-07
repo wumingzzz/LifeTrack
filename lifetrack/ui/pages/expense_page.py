@@ -6,8 +6,6 @@ from datetime import date, timedelta
 from PyQt5.QtCore import QDate, Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
-    QDateEdit,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -23,7 +21,9 @@ from .. import theme
 from ..charts import BarChart, DonutChart
 from ..components import (
     Card,
+    ComboBox,
     ConfirmDialog,
+    DateEdit,
     Dot,
     EmptyState,
     PageHeader,
@@ -137,7 +137,7 @@ class ExpensePage(ScrollPage):
         self.quick_card.body.addLayout(quick_head)
         row = QHBoxLayout()
         row.setSpacing(10)
-        self.quick_date = QDateEdit()
+        self.quick_date = DateEdit()
         self.quick_date.setCalendarPopup(True)
         self.quick_date.setDisplayFormat("M 月 d 日")
         self.quick_date.setFixedWidth(110)
@@ -147,7 +147,7 @@ class ExpensePage(ScrollPage):
         self.quick_amount.setPlaceholderText("金额 ¥")
         self.quick_amount.setFixedWidth(130)
         row.addWidget(self.quick_amount)
-        self.quick_category = QComboBox()
+        self.quick_category = ComboBox()
         self._fill_expense_categories(self.quick_category)
         self.quick_category.setFixedWidth(130)
         row.addWidget(self.quick_category)
@@ -194,7 +194,7 @@ class ExpensePage(ScrollPage):
 
         filters = QHBoxLayout()
         filters.setSpacing(8)
-        self.filter_category = QComboBox()
+        self.filter_category = ComboBox()
         self.filter_category.addItem("全部分类", None)
         for category in self.services.categories.list("expense"):
             self.filter_category.addItem(category_icon(category.color), category.name, category.id)
@@ -238,7 +238,7 @@ class ExpensePage(ScrollPage):
         self.content.addStretch(1)
 
     # ------------------------------------------------------------ 工具
-    def _fill_expense_categories(self, combo: QComboBox) -> None:
+    def _fill_expense_categories(self, combo: ComboBox) -> None:
         current = combo.currentData()
         combo.clear()
         for category in self.services.categories.list("expense"):
@@ -324,8 +324,8 @@ class ExpensePage(ScrollPage):
             f"{expense.date} · {expense.category_name} · {format_money(expense.amount_fen)}",
             "删除",
         ):
-            self.services.expense.delete(expense.id)
-            self.context.notify("花销已删除")
+            trash_id = self.services.expense.delete(expense.id)
+            self.context.notify_deleted("花销已删除", trash_id)
             self.refresh()
 
     def _edit_budget(self) -> None:

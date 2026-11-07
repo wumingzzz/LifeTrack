@@ -174,6 +174,37 @@ QPushButton#MoodButton {
 }
 QPushButton#MoodButton:hover { border-color: #C9D6F5; }
 QPushButton#MoodButton:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY; font-weight: 600; }
+QPushButton#Chip {
+    background: $SURFACE_ALT;
+    border: 1px solid $BORDER;
+    border-radius: 9px;
+    padding: 6px 10px;
+    color: $TEXT_SECONDARY;
+    font-size: 12px;
+}
+QPushButton#Chip:hover { border-color: #C9D6F5; background: #F7F9FE; }
+QPushButton#Chip:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_DARK; font-weight: 600; }
+QPushButton#Chip:disabled { color: #B6BFCE; background: #F7F8FB; }
+QPushButton#TinyGhost {
+    background: transparent;
+    border: none;
+    color: $MUTED;
+    padding: 2px 4px;
+    font-size: 12px;
+    text-align: right;
+}
+QPushButton#TinyGhost:hover { color: $PRIMARY; text-decoration: underline; }
+QPushButton#TemplateChip {
+    background: $SURFACE_ALT;
+    border: 1px solid $BORDER;
+    border-radius: 12px;
+    padding: 7px 12px;
+    color: $TEXT;
+    font-size: 12px;
+    text-align: left;
+}
+QPushButton#TemplateChip:hover { border-color: $PRIMARY; background: $PRIMARY_SOFT; }
+QPushButton#TemplateChip:pressed { background: #E2EAFD; }
 
 /* ---------------- 输入控件 ---------------- */
 QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox {
@@ -224,6 +255,12 @@ QComboBox QAbstractItemView {
     selection-color: $PRIMARY;
     outline: none;
 }
+QDateEdit::drop-down {
+    border: none;
+    width: 26px;
+    background: transparent;
+}
+QDateEdit::down-arrow { image: none; width: 0px; height: 0px; }
 QDateEdit::up-button, QDateEdit::down-button,
 QTimeEdit::up-button, QTimeEdit::down-button,
 QSpinBox::up-button, QSpinBox::down-button {

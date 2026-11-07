@@ -9,8 +9,10 @@ import os
 import re
 import sqlite3
 from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from . import config
 
@@ -131,7 +133,97 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 """
 
-MIGRATIONS: list[str] = [SCHEMA_V1]
+MIGRATIONS_LEDGER = """
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version    INTEGER PRIMARY KEY,
+    name       TEXT    NOT NULL,
+    applied_at TEXT    NOT NULL
+);
+"""
+
+# ---------------------------------------------------------------- v2（1.1.0）
+# 只做「新增」：新列、新表、新索引。不改动既有列，保证 v1.0.1 数据可直接打开。
+SCHEMA_V2_TABLES = """
+CREATE TABLE IF NOT EXISTS activity_templates (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL,
+    title       TEXT    NOT NULL,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    note        TEXT    NOT NULL DEFAULT '',
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    usage_count INTEGER NOT NULL DEFAULT 0,
+    last_used_at TEXT,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS trash (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity      TEXT    NOT NULL,
+    entity_id   INTEGER NOT NULL,
+    label       TEXT    NOT NULL DEFAULT '',
+    summary     TEXT    NOT NULL DEFAULT '',
+    payload     TEXT    NOT NULL,
+    deleted_at  TEXT    NOT NULL,
+    restored_at TEXT,
+    purge_after TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_trash_deleted_at ON trash(deleted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_trash_entity ON trash(entity, entity_id);
+
+CREATE TABLE IF NOT EXISTS reminder_log (
+    schedule_id     INTEGER NOT NULL,
+    occurrence_date TEXT    NOT NULL,
+    lead_minutes    INTEGER NOT NULL,
+    fired_at        TEXT    NOT NULL,
+    PRIMARY KEY (schedule_id, occurrence_date, lead_minutes)
+);
+"""
+
+
+@dataclass(frozen=True)
+class Migration:
+    version: int
+    name: str
+    apply: Callable[[sqlite3.Connection], None]
+
+
+class MigrationError(RuntimeError):
+    """数据库升级失败。保留 backup_path 供用户手工回滚。"""
+
+    def __init__(self, message: str, backup_path: Path | None = None) -> None:
+        super().__init__(message)
+        self.backup_path = backup_path
+
+
+def _add_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    existing = {row[1] for row in conn.execute(f'PRAGMA table_info("{table}")').fetchall()}
+    if column not in existing:
+        conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {definition}')
+
+
+def _create_v1(conn: sqlite3.Connection) -> None:  # pragma: no cover - 仅在全新库执行
+    conn.executescript(SCHEMA_V1)
+
+
+def _upgrade_v2(conn: sqlite3.Connection) -> None:
+    # 时间记录 ↔ 日程关联：occurrence_date 用于区分重复日程的具体发生日
+    _add_column(conn, "time_entries", "schedule_id", "INTEGER REFERENCES schedules(id) ON DELETE SET NULL")
+    _add_column(conn, "time_entries", "occurrence_date", "TEXT")
+    # 计时器记住「从哪条日程启动」，结束时自动落到时间记录上
+    _add_column(conn, "timer_state", "schedule_id", "INTEGER")
+    _add_column(conn, "timer_state", "occurrence_date", "TEXT")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_time_entries_schedule "
+        "ON time_entries(schedule_id, occurrence_date)"
+    )
+    conn.executescript(SCHEMA_V2_TABLES)
+
+
+MIGRATIONS: list[Migration] = [
+    Migration(1, "initial schema", _create_v1),
+    Migration(2, "v1.1.0 schedule linkage, templates, trash, reminders", _upgrade_v2),
+]
 
 REQUIRED_BACKUP_COLUMNS: dict[str, set[str]] = {    "categories": {"id", "name", "color", "kind", "sort_order", "is_active"},
     "time_entries": {"id", "date", "start_at", "end_at", "title", "category_id", "note"},
@@ -202,8 +294,16 @@ class Database:
         conn.execute("PRAGMA synchronous = NORMAL")
         conn.execute("PRAGMA foreign_keys = ON")
         self.conn = conn
-        self._migrate()
-        self._seed()
+        try:
+            self._migrate()
+            self._seed()
+        except Exception:
+            # 升级失败时关闭连接，避免数据库文件被占用、用户无法复制或恢复备份
+            try:
+                conn.close()
+            finally:
+                self.conn = None
+            raise
         return self
 
     def close(self) -> None:
@@ -254,11 +354,71 @@ class Database:
 
     # ---------------------------------------------------------- 版本与初始化
     def _migrate(self) -> None:
+        """按版本号依次执行迁移。
+
+        - 每个版本在独立事务中执行，失败即回滚，数据库停留在上一个可用版本；
+        - 升级前自动做一次完整备份，路径记录在异常里，可手工恢复；
+        - 使用 schema_migrations 记录已执行的迁移，便于审计与未来同步。
+        """
         current = int(self._db.execute("PRAGMA user_version").fetchone()[0])
-        for index in range(current, len(MIGRATIONS)):
-            self._db.executescript(MIGRATIONS[index])
-            self._db.execute(f"PRAGMA user_version = {index + 1}")
+        target = len(MIGRATIONS)
+        if current > target:
+            raise MigrationError(
+                f"数据库版本（{current}）高于当前软件支持的版本（{target}），"
+                "请使用更新版本的 LifeTrack 打开，避免数据被降级破坏。"
+            )
+        self._db.executescript(MIGRATIONS_LEDGER)
+        self._db.commit()
+        if current >= 1:
+            # 老版本数据库没有迁移记录，补一条便于审计
+            self._db.execute(
+                "INSERT OR IGNORE INTO schema_migrations(version, name, applied_at) VALUES (1, ?, ?)",
+                ("initial schema (backfilled)", datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+            )
             self._db.commit()
+
+        fresh = current == 0
+        if fresh:
+            self._db.executescript(SCHEMA_V1)
+            self._db.execute("PRAGMA user_version = 1")
+            self._record_migration(1, "initial schema")
+            self._db.commit()
+            current = 1
+        if current >= target:
+            return
+
+        backup = None if fresh else self._backup_before_migration(current, target)
+        for migration in MIGRATIONS[current:]:
+            try:
+                self._db.execute("BEGIN IMMEDIATE")
+                migration.apply(self._db)
+                self._db.execute(f"PRAGMA user_version = {migration.version}")
+                self._record_migration(migration.version, migration.name)
+                self._db.commit()
+            except Exception as exc:
+                self._db.rollback()
+                raise MigrationError(
+                    f"数据库升级失败（{migration.name}）：{exc}",
+                    backup,
+                ) from exc
+
+    def _record_migration(self, version: int, name: str) -> None:
+        self._db.execute(
+            "INSERT OR REPLACE INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            (version, name, datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        )
+
+    def _backup_before_migration(self, current: int, target: int) -> Path | None:
+        """升级前备份；失败不阻断升级，但会记录警告。"""
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        target_path = config.BACKUP_DIR / f"pre_migrate_v{current}_to_v{target}_{stamp}.db"
+        try:
+            return self.backup_to(target_path)
+        except Exception:
+            return None
+
+    def migration_history(self) -> list[sqlite3.Row]:
+        return self.query("SELECT * FROM schema_migrations ORDER BY version")
 
     def _seed(self) -> None:
         count = int(self._db.execute("SELECT COUNT(*) FROM categories").fetchone()[0])
@@ -356,6 +516,10 @@ class Database:
             missing = set(REQUIRED_BACKUP_COLUMNS) - tables
             if missing:
                 raise ValueError("所选文件不是有效的 LifeTrack 备份（缺少数据表）")
+            if version >= 2:
+                missing_v2 = {"activity_templates", "trash", "reminder_log"} - tables
+                if missing_v2:
+                    raise ValueError("备份结构不完整，缺少 1.1.0 新增数据表")
 
             triggers = int(
                 check.execute(

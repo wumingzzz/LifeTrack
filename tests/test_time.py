@@ -179,7 +179,8 @@ class TimeEntryTest(ServiceTestCase):
         self.assertEqual(len(created), 1)
         self.assertEqual(self.svc.time_repo.get(created[0]).minutes, 10)
 
-    def test_timer_stop_caps_at_24_hours(self):
+    def test_timer_stop_splits_over_24_hours(self):
+        """超过 24 小时的计时必须完整保留，按自然日拆分而不是丢弃超出的部分。"""
         category = self.time_category("学习")
         state = self.svc.time_repo.get_timer()
         state.title = "忘记关闭的计时"
@@ -189,12 +190,30 @@ class TimeEntryTest(ServiceTestCase):
         state.is_paused = True
         self.svc.time_repo.save_timer(state)
 
-        created, trimmed, capped = self.svc.time.stop_timer()
-        self.assertTrue(capped)
+        created, trimmed, split = self.svc.time.stop_timer()
+        self.assertTrue(split)
         self.assertEqual(trimmed, 0)
-        self.assertEqual(len(created), 1)
-        self.assertEqual(self.svc.time_repo.get(created[0]).minutes, 24 * 60)
+        self.assertEqual(len(created), 2)
+        total = sum(self.svc.time_repo.get(entry_id).minutes for entry_id in created)
+        self.assertEqual(total, 25 * 60)
         self.assertEqual(self.svc.time.timer_state().title, "")
+
+    def test_timer_keeps_schedule_link(self):
+        category = self.time_category("学习")
+        schedule_id = self.svc.schedule.save(
+            date.today(), "写论文", "09:00", "11:00", category
+        )
+        self.svc.time.start_timer(
+            "写论文", category, schedule_id=schedule_id, occurrence_date=str(date.today())
+        )
+        self.svc.time.pause_timer()
+        state = self.svc.time_repo.get_timer()
+        state.accumulated_seconds = 30 * 60
+        self.svc.time_repo.save_timer(state)
+        created, _, _ = self.svc.time.stop_timer()
+        entry = self.svc.time_repo.get(created[0])
+        self.assertEqual(entry.schedule_id, schedule_id)
+        self.assertEqual(entry.occurrence_date, str(date.today()))
 
 
 if __name__ == "__main__":

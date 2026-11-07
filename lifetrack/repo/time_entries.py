@@ -53,10 +53,13 @@ class TimeEntryRepo:
         title: str,
         category_id: int | None,
         note: str = "",
+        schedule_id: int | None = None,
+        occurrence_date: str | None = None,
     ) -> int:
         return self.db.execute(
-            """INSERT INTO time_entries(date, start_at, end_at, title, category_id, note, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO time_entries(date, start_at, end_at, title, category_id, note,
+                                       schedule_id, occurrence_date, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 start.strftime(DATE_FMT),
                 start.strftime(DATETIME_FMT),
@@ -64,6 +67,8 @@ class TimeEntryRepo:
                 title.strip(),
                 category_id,
                 note.strip(),
+                schedule_id,
+                occurrence_date,
                 now_iso(),
                 now_iso(),
             ),
@@ -75,14 +80,17 @@ class TimeEntryRepo:
         title: str,
         category_id: int | None,
         note: str = "",
+        schedule_id: int | None = None,
+        occurrence_date: str | None = None,
     ) -> list[int]:
         """一次性写入计时拆分段并清空计时器，保证原子性。"""
         ids: list[int] = []
         with self.db.transaction() as conn:
             for start, end in segments:
                 cursor = conn.execute(
-                    """INSERT INTO time_entries(date, start_at, end_at, title, category_id, note, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    """INSERT INTO time_entries(date, start_at, end_at, title, category_id, note,
+                                               schedule_id, occurrence_date, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         start.strftime(DATE_FMT),
                         start.strftime(DATETIME_FMT),
@@ -90,6 +98,8 @@ class TimeEntryRepo:
                         title.strip(),
                         category_id,
                         note.strip(),
+                        schedule_id,
+                        occurrence_date,
                         now_iso(),
                         now_iso(),
                     ),
@@ -98,7 +108,8 @@ class TimeEntryRepo:
             conn.execute(
                 """UPDATE timer_state
                    SET title = '', category_id = NULL, note = '', started_at = NULL,
-                       accumulated_seconds = 0, is_paused = 1, updated_at = ?
+                       accumulated_seconds = 0, is_paused = 1,
+                       schedule_id = NULL, occurrence_date = NULL, updated_at = ?
                    WHERE id = 1""",
                 (now_iso(),),
             )
@@ -129,6 +140,32 @@ class TimeEntryRepo:
             ),
         )
 
+    def set_schedule_link(
+        self, entry_id: int, schedule_id: int | None, occurrence_date: str | None
+    ) -> None:
+        self.db.execute(
+            """UPDATE time_entries SET schedule_id = ?, occurrence_date = ?, updated_at = ?
+               WHERE id = ?""",
+            (schedule_id, occurrence_date, now_iso(), entry_id),
+        )
+
+    def linked_entries(self, schedule_id: int, occurrence_date: str) -> list[TimeEntry]:
+        rows = self.db.query(
+            _SELECT + " WHERE t.schedule_id = ? AND t.occurrence_date = ? ORDER BY t.start_at",
+            (schedule_id, occurrence_date),
+        )
+        return [self._to_entry(r) for r in rows]
+
+    def link_summary(
+        self, schedule_id: int, occurrence_date: str
+    ) -> tuple[int, int, datetime | None, datetime | None]:
+        """返回 (总分钟, 条数, 最早开始, 最晚结束)。只统计关联到这一次日程的记录。"""
+        entries = self.linked_entries(schedule_id, occurrence_date)
+        if not entries:
+            return 0, 0, None, None
+        total = sum(entry.minutes for entry in entries)
+        return total, len(entries), min(e.start_dt for e in entries), max(e.end_dt for e in entries)
+
     def delete(self, entry_id: int) -> None:
         self.db.execute("DELETE FROM time_entries WHERE id = ?", (entry_id,))
 
@@ -145,6 +182,9 @@ class TimeEntryRepo:
 
     def count_for_category(self, category_id: int) -> int:
         return int(self.db.scalar("SELECT COUNT(*) FROM time_entries WHERE category_id = ?", (category_id,), 0))
+
+    def schedule_exists(self, schedule_id: int) -> bool:
+        return self.db.query_one("SELECT 1 FROM schedules WHERE id = ?", (schedule_id,)) is not None
 
     def minutes_on_day(self, day: date) -> int:
         """当天被占用的分钟数（跨天记录按自然日裁剪）。"""
@@ -175,7 +215,7 @@ class TimeEntryRepo:
         self.db.execute(
             """UPDATE timer_state
                SET title = ?, category_id = ?, note = ?, started_at = ?, accumulated_seconds = ?,
-                   is_paused = ?, updated_at = ?
+                   is_paused = ?, schedule_id = ?, occurrence_date = ?, updated_at = ?
                WHERE id = 1""",
             (
                 state.title,
@@ -184,6 +224,8 @@ class TimeEntryRepo:
                 state.started_at,
                 int(state.accumulated_seconds),
                 int(state.is_paused),
+                getattr(state, "schedule_id", None),
+                getattr(state, "occurrence_date", None),
                 now_iso(),
             ),
         )

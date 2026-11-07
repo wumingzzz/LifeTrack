@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -19,6 +20,7 @@ from ...utils import format_money, today
 from .. import theme
 from ..components import (
     Card,
+    CheckBox,
     ConfirmDialog,
     Dot,
     PageHeader,
@@ -104,6 +106,53 @@ class SettingsPage(ScrollPage):
         self.budget_bar = ProgressLine(height=8)
         self.budget_card.body.addWidget(self.budget_bar)
         right.addWidget(self.budget_card)
+
+        reminder_card = Card(padding=(20, 16, 20, 16), spacing=8)
+        reminder_head = QHBoxLayout()
+        reminder_head.addWidget(make_label("提醒与托盘", "H2"))
+        reminder_head.addStretch(1)
+        reminder_card.body.addLayout(reminder_head)
+
+        self.tray_check = CheckBox("关闭窗口时最小化到系统托盘")
+        self.tray_check.setChecked(self.services.preferences.minimize_to_tray)
+        self.tray_check.toggled.connect(self._toggle_tray)
+        reminder_card.body.addWidget(self.tray_check)
+
+        self.reminder_check = CheckBox("启用日程提醒")
+        self.reminder_check.setChecked(self.services.preferences.reminders_enabled)
+        self.reminder_check.toggled.connect(self._toggle_reminders)
+        reminder_card.body.addWidget(self.reminder_check)
+
+        lead_row = QHBoxLayout()
+        lead_row.setSpacing(8)
+        lead_row.addWidget(make_label("提前", "Secondary"))
+        self.lead_spin = QSpinBox()
+        self.lead_spin.setRange(0, 24 * 60)
+        self.lead_spin.setSingleStep(5)
+        self.lead_spin.setSuffix(" 分钟")
+        self.lead_spin.setValue(self.services.preferences.reminder_lead_minutes)
+        self.lead_spin.valueChanged.connect(self._on_lead_changed)
+        lead_row.addWidget(self.lead_spin)
+        lead_row.addStretch(1)
+        reminder_card.body.addLayout(lead_row)
+        reminder_card.body.addWidget(
+            make_label(
+                "只在 LifeTrack 运行时提醒（窗口打开或驻留托盘）。完全退出程序或 Windows 关机后不会提醒；"
+                "睡眠唤醒后会跳过已经过期的提醒。",
+                "Muted",
+                wrap=True,
+            )
+        )
+        tools_row = QHBoxLayout()
+        tools_row.setSpacing(8)
+        self.trash_btn = make_button("回收站", "Secondary", "inbox")
+        self.trash_btn.clicked.connect(self._open_trash)
+        tools_row.addWidget(self.trash_btn)
+        template_btn = make_button("常用活动模板", "Secondary", "zap")
+        template_btn.clicked.connect(self._open_templates)
+        tools_row.addWidget(template_btn)
+        reminder_card.body.addLayout(tools_row)
+        right.addWidget(reminder_card)
 
         about_card = Card(padding=(20, 16, 20, 16), spacing=6)
         about_card.body.addWidget(make_label("关于 LifeTrack", "H2"))
@@ -250,6 +299,43 @@ class SettingsPage(ScrollPage):
             self.refresh()
 
     # ------------------------------------------------------------ 刷新
+    def _toggle_tray(self, checked: bool) -> None:
+        self.services.preferences.minimize_to_tray = checked
+        self.context.toast(
+            "关闭窗口时将驻留托盘；右键托盘图标可完全退出"
+            if checked
+            else "关闭窗口将直接退出程序，期间不会触发提醒"
+        )
+
+    def _toggle_reminders(self, checked: bool) -> None:
+        self.services.preferences.reminders_enabled = checked
+        tray = getattr(self.context.main, "tray", None)
+        if tray is not None:
+            tray.refresh_status()
+        self.context.toast("已开启日程提醒" if checked else "已关闭日程提醒")
+
+    def _on_lead_changed(self, value: int) -> None:
+        self.services.preferences.reminder_lead_minutes = value
+        # 提前量变化后，旧的去重记录不再适用，清空以避免重复提醒或漏提醒
+        self.services.reminder_repo.clear_all()
+        tray = getattr(self.context.main, "tray", None)
+        if tray is not None:
+            tray.refresh_status()
+
+    def _open_trash(self) -> None:
+        from ..dialogs.trash_dialog import TrashDialog
+
+        dialog = TrashDialog(self.services, self)
+        dialog.exec_()
+        if dialog.restored:
+            self.context.notify()
+        self.refresh()
+
+    def _open_templates(self) -> None:
+        from ..dialogs.template_dialog import TemplateManagerDialog
+
+        TemplateManagerDialog(self.services, self).exec_()
+
     def _refresh_backup_label(self) -> None:
         backups = self.services.backup.managed_backups()
         if backups:
@@ -262,6 +348,9 @@ class SettingsPage(ScrollPage):
 
     def refresh(self) -> None:
         self._refresh_backup_label()
+        count = self.services.trash.count()
+        self.trash_btn.setText(f"回收站（{count}）" if count else "回收站")
+        self.trash_btn.setEnabled(True)
         now = today()
         status = self.services.expense.budget_status(now.year, now.month)
         if status.has_budget:

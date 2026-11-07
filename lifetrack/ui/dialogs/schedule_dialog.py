@@ -4,10 +4,10 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from PyQt5.QtCore import QDate, QTime
-from PyQt5.QtWidgets import QCheckBox, QComboBox, QDateEdit, QHBoxLayout, QLineEdit, QTimeEdit, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QHBoxLayout, QLineEdit, QTimeEdit, QVBoxLayout, QWidget
 
 from ...models import Schedule
-from ..components import FormDialog, fill_category_combo, make_label, select_combo_data
+from ..components import CheckBox, ComboBox, DateEdit, FormDialog, fill_category_combo, make_label, select_combo_data
 
 RECURRENCE_OPTIONS = [("不重复", "none"), ("每天", "daily"), ("每周", "weekly"), ("每月", "monthly")]
 STATUS_OPTIONS = [("待完成", "pending"), ("已完成", "done"), ("已取消", "cancelled")]
@@ -24,7 +24,7 @@ class ScheduleDialog(FormDialog):
         self.services = services
         self.schedule = schedule
 
-        self.date_edit = QDateEdit()
+        self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
         self.add_field("日期", self.date_edit)
@@ -33,7 +33,7 @@ class ScheduleDialog(FormDialog):
         self.title_edit.setPlaceholderText("例如：组会、体检、和朋友吃饭")
         self.add_field("日程名称", self.title_edit)
 
-        self.all_day_check = QCheckBox("全天事件")
+        self.all_day_check = CheckBox("全天事件")
         self.form.addWidget(self.all_day_check)
 
         self.start_edit = QTimeEdit()
@@ -53,14 +53,14 @@ class ScheduleDialog(FormDialog):
         self.time_row = time_row
         self.form.addWidget(time_row)
 
-        self.category_combo = QComboBox()
+        self.category_combo = ComboBox()
         fill_category_combo(self.category_combo, services.categories.list("time"), "无分类")
         self.add_field("类别", self.category_combo)
 
-        self.recurrence_combo = QComboBox()
+        self.recurrence_combo = ComboBox()
         for text, value in RECURRENCE_OPTIONS:
             self.recurrence_combo.addItem(text, value)
-        self.recurrence_end = QDateEdit()
+        self.recurrence_end = DateEdit()
         self.recurrence_end.setCalendarPopup(True)
         self.recurrence_end.setDisplayFormat("yyyy 年 M 月 d 日")
         self.recurrence_end.setEnabled(False)
@@ -74,7 +74,7 @@ class ScheduleDialog(FormDialog):
         box.addWidget(recurrence_hint)
         self.add_field("重复", self.recurrence_box)
 
-        self.status_combo = QComboBox()
+        self.status_combo = ComboBox()
         for text, value in STATUS_OPTIONS:
             self.status_combo.addItem(text, value)
         self.status_box = self.add_field("状态", self.status_combo)

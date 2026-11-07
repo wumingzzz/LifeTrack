@@ -41,13 +41,33 @@ def seed(services: Services) -> None:
         except Exception:
             pass
 
-    # 今天
-    add_time(today, "09:10", "11:40", "论文精读", "学习")
+    # 今天：一条「计划 09:00–11:00 / 实际 09:20–10:50」的联动示例
+    plan_id = services.schedule.save(today, "论文写作", "09:00", "11:00", time_cats.get("学习"))
+    services.time.save_entry(
+        datetime.combine(today, time.fromisoformat("09:20")),
+        datetime.combine(today, time.fromisoformat("10:50")),
+        "论文写作",
+        time_cats.get("学习"),
+        schedule_id=plan_id,
+        occurrence_date=today.isoformat(),
+    )
+    services.schedule.set_status(plan_id, today.isoformat(), "done")
     add_time(today, "14:00", "16:20", "实验数据分析", "科研")
     add_time(today, "19:30", "20:20", "慢跑 5 公里", "运动")
     add_expense(today, "28.50", "餐饮", "午餐 · 食堂")
     add_expense(today, "4", "交通", "地铁")
     add_expense(today, "32", "生活用品", "洗发水")
+
+    # 常用活动模板
+    for name, title, category, note in (
+        ("写论文", "论文写作", "科研", "上午专注写作"),
+        ("英语阅读", "英语阅读", "学习", "精读一篇外刊"),
+        ("慢跑", "慢跑 5 公里", "运动", ""),
+    ):
+        try:
+            services.templates.create(name, title, time_cats.get(category), note)
+        except Exception:
+            pass
 
     # 过去两周
     pattern = [

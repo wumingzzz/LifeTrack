@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from ..models import TimeEntry, TimerState
 from ..repo.categories import CategoryRepo
@@ -46,6 +46,7 @@ class TimeService:
     def __init__(self, repo: TimeEntryRepo, categories: CategoryRepo) -> None:
         self.repo = repo
         self.categories = categories
+        self.trash = None  # 由 Services 注入，删除时进回收站
 
     # ------------------------------------------------------------ 校验
     def _validate(self, start: datetime, end: datetime, title: str) -> None:
@@ -79,9 +80,12 @@ class TimeService:
         note: str = "",
         entry_id: int | None = None,
         allow_conflict: bool = False,
+        schedule_id: int | None = None,
+        occurrence_date: str | None = None,
     ) -> int:
         self._validate(start, end, title)
         self._validate_category(category_id)
+        self._validate_schedule_link(schedule_id, occurrence_date)
         conflicts = self.check_conflicts(start, end, entry_id)
         if conflicts and not allow_conflict:
             first = conflicts[0]
@@ -90,11 +94,43 @@ class TimeService:
             )
         if entry_id:
             self.repo.update(entry_id, start, end, title, category_id, note)
+            if schedule_id is not None:
+                self.repo.set_schedule_link(entry_id, schedule_id, occurrence_date)
             return entry_id
-        return self.repo.create(start, end, title, category_id, note)
+        return self.repo.create(
+            start, end, title, category_id, note, schedule_id, occurrence_date
+        )
 
-    def delete_entry(self, entry_id: int) -> None:
+    def _validate_schedule_link(
+        self, schedule_id: int | None, occurrence_date: str | None
+    ) -> None:
+        if schedule_id is None:
+            return
+        # 只做存在性校验：日程可能在事后被删除，此时历史记录保持未关联即可
+        if not self.repo.schedule_exists(schedule_id):
+            raise ValidationError("要关联的日程不存在，可能已被删除")
+
+    def link_entry(
+        self, entry_id: int, schedule_id: int | None, occurrence_date: str | None
+    ) -> None:
+        """把已有时间记录关联到某次日程；传 None 表示解除关联。"""
+        entry = self.repo.get(entry_id)
+        if entry is None:
+            raise ValidationError("时间记录不存在")
+        if schedule_id is None:
+            self.repo.set_schedule_link(entry_id, None, None)
+            return
+        self._validate_schedule_link(schedule_id, occurrence_date)
+        if not occurrence_date:
+            raise ValidationError("请选择要关联的日程日期")
+        self.repo.set_schedule_link(entry_id, schedule_id, occurrence_date)
+
+    def delete_entry(self, entry_id: int) -> int | None:
+        """删除时间记录：默认进入回收站，返回回收站条目 id。"""
+        if self.trash is not None:
+            return self.trash.delete("time_entry", entry_id)
         self.repo.delete(entry_id)
+        return None
 
     # ------------------------------------------------------------ 统计
     @staticmethod
@@ -192,19 +228,30 @@ class TimeService:
     def timer_state(self) -> TimerState:
         return self.repo.get_timer()
 
-    def start_timer(self, title: str, category_id: int | None, note: str = "") -> TimerState:
+    def start_timer(
+        self,
+        title: str,
+        category_id: int | None,
+        note: str = "",
+        schedule_id: int | None = None,
+        occurrence_date: str | None = None,
+    ) -> TimerState:
         if not title.strip():
             raise ValidationError("请先填写正在进行的活动名称")
         self._validate_category(category_id)
+        if schedule_id is not None:
+            self._validate_schedule_link(schedule_id, occurrence_date)
         state = self.repo.get_timer()
-        if state.running:
-            raise ValidationError("已有正在进行的计时，请先暂停或结束")
+        if state.title or state.accumulated_seconds > 0:
+            raise ValidationError("已有未结束的计时，请先结束或放弃当前计时")
         state.title = title.strip()
         state.category_id = category_id
         state.note = note.strip()
         state.started_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         state.accumulated_seconds = 0
         state.is_paused = False
+        state.schedule_id = schedule_id
+        state.occurrence_date = occurrence_date
         self.repo.save_timer(state)
         return state
 
@@ -250,23 +297,35 @@ class TimeService:
         return free
 
     def stop_timer(self) -> tuple[list[int], int, bool]:
-        """结束计时并落库。若与已有记录重叠，会自动裁剪，避免重复计时。
+        """结束计时并落库。
 
-        返回 (新建记录 id 列表, 被裁剪掉的分钟数, 是否因超过 24 小时被截断)。
+        与已有记录重叠时会自动裁剪（避免重复计时）；单次计时超过 24 小时时，
+        会按自然日拆成多条记录，**完整保留**所有时长，不会静默丢弃。
+
+        返回 (新建记录 id 列表, 被裁剪掉的分钟数, 是否因超过 24 小时被拆分)。
         """
         state = self.repo.get_timer()
-        raw_elapsed = state.elapsed_seconds()
-        if raw_elapsed <= 0 and not state.title:
+        elapsed = state.elapsed_seconds()
+        if elapsed <= 0 and not state.title:
             raise ValidationError("当前没有计时中的活动")
-        capped = raw_elapsed > self.MAX_TIMER_SECONDS
-        elapsed = min(raw_elapsed, self.MAX_TIMER_SECONDS)
         end = datetime.now().replace(second=0, microsecond=0)
         start = end - timedelta(seconds=max(elapsed, 60))
         start = start.replace(second=0, microsecond=0)
 
-        conflicts = self.repo.find_overlaps(start, end)
-        blocks = [(c.start_dt, c.end_dt) for c in conflicts]
-        segments = self._subtract(start, end, blocks) if conflicts else [(start, end)]
+        day_segments = self._split_by_midnight(start, end)
+        split = len(day_segments) > 1
+
+        blocks: list[tuple[datetime, datetime]] = []
+        segments: list[tuple[datetime, datetime]] = []
+        for seg_start, seg_end in day_segments:
+            conflicts = self.repo.find_overlaps(seg_start, seg_end)
+            blocks.extend((c.start_dt, c.end_dt) for c in conflicts)
+            segments.extend(
+                self._subtract(seg_start, seg_end, [(c.start_dt, c.end_dt) for c in conflicts])
+                if conflicts
+                else [(seg_start, seg_end)]
+            )
+
         overlap_seconds = 0.0
         for block_start, block_end in blocks:
             overlap_start = max(block_start, start)
@@ -274,24 +333,45 @@ class TimeService:
             if overlap_end > overlap_start:
                 overlap_seconds += (overlap_end - overlap_start).total_seconds()
         trimmed = int(round(overlap_seconds / 60))
+
         category_id = state.category_id
         if category_id is not None:
             category = self.categories.get(category_id)
             if category is None or category.kind != "time":
                 category_id = None
-        created: list[int] = []
         valid_segments = [
             (seg_start, seg_end)
             for seg_start, seg_end in segments
             if (seg_end - seg_start).total_seconds() >= 60
         ]
+        created: list[int] = []
         if valid_segments:
             created = self.repo.create_timer_entries(
-                valid_segments, state.title or "未命名活动", category_id, state.note
+                valid_segments,
+                state.title or "未命名活动",
+                category_id,
+                state.note,
+                state.schedule_id,
+                state.occurrence_date,
             )
         else:
             self.reset_timer()
-        return created, trimmed, capped
+        return created, trimmed, split
+
+    @staticmethod
+    def _split_by_midnight(
+        start: datetime, end: datetime
+    ) -> list[tuple[datetime, datetime]]:
+        """按自然日切分，保证每条记录都不超过 24 小时，且日期字段正确。"""
+        segments: list[tuple[datetime, datetime]] = []
+        cursor = start
+        while cursor < end:
+            boundary = datetime.combine(cursor.date() + timedelta(days=1), time.min)
+            segment_end = min(boundary, end)
+            if segment_end > cursor:
+                segments.append((cursor, segment_end))
+            cursor = segment_end
+        return segments
 
     def cancel_timer(self) -> None:
         self.reset_timer()

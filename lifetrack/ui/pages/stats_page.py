@@ -90,6 +90,32 @@ class StatsPage(ScrollPage):
             stats.addWidget(card, 1)
         self.content.addLayout(stats)
 
+        # 计划 vs 实际
+        self.plan_card = Card(padding=(20, 16, 20, 16), spacing=8)
+        plan_head = SectionHeader("计划 vs 实际", "只统计关联到日程的时间记录；计划时间本身不计入实际用时")
+        self.plan_today = make_label("", "Muted")
+        plan_head.actions.addWidget(self.plan_today)
+        self.plan_card.body.addWidget(plan_head)
+        plan_row = QHBoxLayout()
+        plan_row.setSpacing(18)
+        self.plan_planned = make_label("—", "StatValueSmall")
+        self.plan_actual = make_label("—", "StatValueSmall")
+        self.plan_ratio = make_label("—", "StatValueSmall")
+        for title, value in (
+            ("计划时长", self.plan_planned),
+            ("实际时长", self.plan_actual),
+            ("达成率", self.plan_ratio),
+        ):
+            box = QVBoxLayout()
+            box.setSpacing(2)
+            box.addWidget(make_label(title, "Muted"))
+            box.addWidget(value)
+            plan_row.addLayout(box, 1)
+        self.plan_note = make_label("", "Muted", wrap=True)
+        plan_row.addWidget(self.plan_note, 3)
+        self.plan_card.body.addLayout(plan_row)
+        self.content.addWidget(self.plan_card)
+
         row1 = QHBoxLayout()
         row1.setSpacing(14)
         time_cat_card = Card()
@@ -286,6 +312,31 @@ class StatsPage(ScrollPage):
         self.habit_stat.set_value(f"{average:.0f}%" if habit_rates else "—")
         self.habit_stat.set_sub(f"{len(habit_rates)} 个习惯有打卡")
         self.habit_stat.set_delta(label, "muted")
+
+        # 计划 vs 实际
+        plan = self.services.schedule.plan_actual_summary(start, end)
+        self.plan_planned.setText(
+            format_minutes(plan.planned_minutes) if plan.planned_minutes else "—"
+        )
+        self.plan_actual.setText(
+            format_minutes(plan.actual_minutes) if plan.actual_minutes else "—"
+        )
+        self.plan_ratio.setText(f"{plan.ratio:.0f}%" if plan.planned_minutes else "—")
+        today_plan = self.services.schedule.plan_actual_summary(today(), today())
+        self.plan_today.setText(
+            f"今天：计划 {format_minutes(today_plan.planned_minutes, compact=True)}"
+            f" · 实际 {format_minutes(today_plan.actual_minutes, compact=True)}"
+            if today_plan.planned_minutes
+            else "今天没有带时间的日程"
+        )
+        note = (
+            f"{plan.schedule_count} 项带时间的日程，其中 {plan.executed_count} 项已关联实际记录。"
+            if plan.schedule_count
+            else "本期没有带具体时间的日程；可在日历中创建 09:00–11:00 这样的日程，再用「开始执行」计时。"
+        )
+        if plan.planned_minutes and plan.actual_minutes > plan.planned_minutes:
+            note += " 实际用时超过计划，注意留出缓冲。"
+        self.plan_note.setText(note)
 
         # 图表
         self.time_hbar.set_data(

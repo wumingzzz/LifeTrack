@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 from PyQt5.QtCore import QSize, Qt
-from PyQt5.QtGui import QIcon, QCursor
+from PyQt5.QtGui import QIcon, QCursor, QKeySequence
 from PyQt5.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QPushButton,
+    QShortcut,
     QStackedWidget,
+    QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
@@ -19,8 +22,9 @@ from .. import config
 from ..services import Services
 from ..utils import human_date, today
 from . import icons, theme
-from .components import ConfirmDialog, Dot, Toast, make_label
+from .components import ConfirmDialog, Dot, Toast, UndoBar, make_label
 from .context import AppContext
+from .dialogs.quick_add import QuickAddDialog
 from .pages.calendar_page import CalendarPage
 from .pages.dashboard import DashboardPage
 from .pages.diary_page import DiaryPage
@@ -29,6 +33,7 @@ from .pages.habit_page import HabitPage
 from .pages.settings_page import SettingsPage
 from .pages.stats_page import StatsPage
 from .pages.time_page import TimePage
+from .tray import ReminderBanner, TrayController
 
 NAV_ITEMS = [
     ("dashboard", "今日概览", "home", "日常"),
@@ -68,6 +73,8 @@ class MainWindow(QMainWindow):
         self.pages: dict[str, QWidget] = {}
         self.nav_buttons: dict[str, NavButton] = {}
         self.current_key = ""
+        self._force_quit = False
+        self._last_trash_id: int | None = None
 
         self.setWindowTitle(f"{config.APP_NAME} · {config.APP_NAME_CN}")
         self.setWindowIcon(QIcon(icons.make_logo(64)))
@@ -76,7 +83,10 @@ class MainWindow(QMainWindow):
         self._build()
         self._connect()
         self._install_shortcuts()
+        self.tray = TrayController(self)
         self.navigate("dashboard")
+        if self.tray.available:
+            self.tray.start()
 
     # ------------------------------------------------------------ 布局
     def _build(self) -> None:
@@ -93,6 +103,14 @@ class MainWindow(QMainWindow):
         content_layout = QVBoxLayout(content)
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(0)
+        self.banner = ReminderBanner()
+        self.banner.viewRequested.connect(self._on_reminder_view)
+        banner_host = QWidget()
+        banner_layout = QHBoxLayout(banner_host)
+        banner_layout.setContentsMargins(28, 12, 28, 0)
+        banner_layout.setSpacing(0)
+        banner_layout.addWidget(self.banner)
+        content_layout.addWidget(banner_host)
         self.stack = QStackedWidget()
         self.stack.setObjectName("PageBody")
         content_layout.addWidget(self.stack)
@@ -112,6 +130,8 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(page)
 
         self.toast = Toast(self)
+        self.undo_bar = UndoBar(self)
+        self.undo_bar.undoRequested.connect(self.undo_last_delete)
 
     def _build_sidebar(self) -> QFrame:
         sidebar = QFrame()
@@ -174,14 +194,69 @@ class MainWindow(QMainWindow):
     def _connect(self) -> None:
         self.context.dataChanged.connect(self._on_data_changed)
         self.context.toastRequested.connect(self.show_toast)
+        self.context.deleted.connect(self._on_deleted)
 
     def _install_shortcuts(self) -> None:
-        from PyQt5.QtWidgets import QShortcut
-        from PyQt5.QtGui import QKeySequence
-
         for index, (key, *_rest) in enumerate(NAV_ITEMS, start=1):
             shortcut = QShortcut(QKeySequence(f"Ctrl+{index}"), self)
             shortcut.activated.connect(lambda k=key: self.navigate(k))
+
+        quick = QShortcut(QKeySequence("Ctrl+Shift+A"), self)
+        quick.activated.connect(self.quick_add)
+        undo = QShortcut(QKeySequence("Ctrl+Shift+Z"), self)
+        undo.activated.connect(self.undo_last_delete)
+        trash = QShortcut(QKeySequence("Ctrl+Shift+Backspace"), self)
+        trash.activated.connect(self.open_trash)
+
+    def _on_deleted(self, message: str, trash_id: int) -> None:
+        self._last_trash_id = trash_id
+        self.undo_bar.show_message(f"{message} · 已移入回收站")
+
+    def undo_last_delete(self) -> None:
+        if not self._last_trash_id:
+            self.show_toast("没有可撤销的删除", "info")
+            return
+        try:
+            self.services.trash.restore(self._last_trash_id)
+        except ValueError as exc:
+            self.show_toast(str(exc), "error")
+            return
+        self._last_trash_id = None
+        self.undo_bar.hide()
+        self.context.notify("已撤销删除")
+
+    def quick_add(self, mode: str = "expense") -> None:
+        page = self.pages.get(self.current_key)
+        initial = getattr(page, "current_date", None) or today()
+        dialog = QuickAddDialog(self.services, self, initial_date=initial, mode=mode)
+        if not dialog.exec_():
+            return
+        messages = {
+            "expense": "已记录一笔花销",
+            "time": "已保存时间记录",
+            "schedule": "日程已创建",
+            "timer": "计时开始，可在时间页查看",
+        }
+        self.context.notify(messages.get(dialog.saved_kind, "已保存"))
+
+    def open_trash(self) -> None:
+        from .dialogs.trash_dialog import TrashDialog
+
+        dialog = TrashDialog(self.services, self)
+        dialog.exec_()
+        if dialog.restored:
+            self.context.notify()
+
+    def show_reminder(self, reminder) -> None:
+        self.banner.show_reminder(reminder)
+
+    def _on_reminder_view(self, reminder) -> None:
+        self.open_occurrence(reminder.occurrence)
+
+    def open_occurrence(self, occurrence) -> None:
+        page = self.pages["calendar"]
+        page.open_occurrence(occurrence)
+        self.navigate("calendar")
 
     def _on_data_changed(self) -> None:
         current = self.stack.currentWidget()
@@ -238,8 +313,16 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         if hasattr(self, "toast") and self.toast.isVisible():
             self.toast._reposition()
+        if hasattr(self, "undo_bar") and self.undo_bar.isVisible():
+            self.undo_bar._reposition()
 
-    def closeEvent(self, event):
+    def quit_app(self) -> None:
+        """真正退出：托盘菜单、快捷键与关闭确认都走这里。"""
+        self._force_quit = True
+        self.close()
+
+    def shutdown(self) -> bool:
+        """保存日记、暂停计时、关闭数据库。返回是否可以退出。"""
         diary = self.pages.get("diary")
         try:
             saved = diary.flush() if diary is not None else True
@@ -252,15 +335,46 @@ class MainWindow(QMainWindow):
                 "当前日记保存失败，直接退出会丢失未保存的内容。仍要退出吗？",
                 "仍然退出",
             ):
-                event.ignore()
-                return
+                return False
         try:
-            # 正常关闭时暂停计时，避免把关机期间的时间计入活动时长
+            # 正常退出时暂停计时，避免把关闭期间的时间计入活动时长
             self.services.time.pause_timer()
+        except Exception:
+            pass
+        try:
+            self.tray.stop()
         except Exception:
             pass
         try:
             self.services.close()
         except Exception:
             pass
+        # 即使启动时因托盘设置了 quitOnLastWindowClosed=False，真正退出也要结束进程
+        app = QApplication.instance()
+        if app is not None:
+            app.quit()
+        return True
+
+    def closeEvent(self, event):
+        if (
+            not self._force_quit
+            and getattr(self, "tray", None) is not None
+            and self.tray.available
+            and self.services.preferences.minimize_to_tray
+        ):
+            self.hide()
+            event.ignore()
+            if not self.services.preferences.tray_hint_shown:
+                self.services.preferences.tray_hint_shown = True
+                self.tray.tray.showMessage(
+                    "LifeTrack 仍在后台运行",
+                    "窗口已最小化到系统托盘，日程提醒会继续工作。"
+                    "要完全退出，请右键托盘图标选择「退出 LifeTrack」。",
+                    QSystemTrayIcon.Information,
+                    8000,
+                )
+            return
+        if not self.shutdown():
+            event.ignore()
+            return
         super().closeEvent(event)
