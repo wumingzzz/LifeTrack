@@ -591,6 +591,78 @@ class ConfirmDialog(QDialog):
         return dialog.exec_() == QDialog.Accepted
 
 
+class CloseBehaviorDialog(QDialog):
+    """关闭窗口时询问：直接退出 / 驻留托盘，可勾选「记住选择」。"""
+
+    def __init__(self, tray_available: bool, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("关闭 LifeTrack")
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 24, 24, 20)
+        outer.setSpacing(16)
+
+        head = QHBoxLayout()
+        head.setSpacing(12)
+        badge = QLabel()
+        badge.setFixedSize(42, 42)
+        badge.setAlignment(Qt.AlignCenter)
+        badge.setPixmap(icons.icon_pixmap("stop", theme.PRIMARY, 20))
+        badge.setStyleSheet(f"background: {rgba(theme.PRIMARY, 0.12)}; border-radius: 12px;")
+        head.addWidget(badge, 0, Qt.AlignTop)
+        text_box = QVBoxLayout()
+        text_box.setSpacing(2)
+        text_box.addWidget(make_label("要退出还是驻留后台？", "H2"))
+        text_box.addWidget(
+            make_label(
+                "直接退出会停止日程提醒；驻留后台则提醒继续工作，之后可从系统托盘重新打开。",
+                "Secondary",
+                wrap=True,
+            )
+        )
+        head.addLayout(text_box, 1)
+        outer.addLayout(head)
+
+        self.remember_check = CheckBox("记住我的选择，以后不再询问")
+        outer.addWidget(self.remember_check)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        buttons.addStretch(1)
+        cancel = make_button("取消", "Ghost")
+        self.tray_btn = make_button("最小化到托盘", "Secondary")
+        quit_btn = make_button("直接退出", "Primary")
+        cancel.clicked.connect(self.reject)
+        self.tray_btn.clicked.connect(self._choose_tray)
+        quit_btn.clicked.connect(self._choose_quit)
+        self.tray_btn.setEnabled(tray_available)
+        if not tray_available:
+            self.tray_btn.setToolTip("当前系统托盘不可用")
+        buttons.addWidget(cancel)
+        buttons.addWidget(self.tray_btn)
+        buttons.addWidget(quit_btn)
+        outer.addLayout(buttons)
+
+        self._result = "cancel"
+
+    def _choose_tray(self) -> None:
+        self._result = "tray"
+        self.accept()
+
+    def _choose_quit(self) -> None:
+        self._result = "quit"
+        self.accept()
+
+    @staticmethod
+    def ask(parent, tray_available: bool) -> tuple[str, bool]:
+        """返回 (选择, 是否记住)。选择为 quit / tray / cancel。"""
+        dialog = CloseBehaviorDialog(tray_available, parent)
+        if dialog.exec_() != QDialog.Accepted:
+            return "cancel", False
+        return dialog._result, dialog.remember_check.isChecked()
+
+
 class FormDialog(QDialog):
     """带统一头部 / 校验提示 / 底部按钮的表单弹窗。"""
 

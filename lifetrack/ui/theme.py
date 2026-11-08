@@ -155,6 +155,7 @@ QPushButton#Secondary {
 QPushButton#Secondary:hover { border-color: $PRIMARY; color: $PRIMARY_700; }
 QPushButton#Secondary:focus { border-color: $PRIMARY; }
 QPushButton#Secondary:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_700; font-weight: 600; }
+QPushButton#Secondary:disabled { background: #F7F8FB; border-color: #E6EBF3; color: #A8B3C6; }
 QPushButton#Ghost {
     background: transparent;
     border: none;

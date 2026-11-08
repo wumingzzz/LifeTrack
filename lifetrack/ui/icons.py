@@ -300,8 +300,12 @@ def dot_pixmap(color: str, size: int = 12) -> QPixmap:
 
 
 def make_logo(size: int = 40) -> QPixmap:
-    """侧边栏品牌标记：渐变圆角方块 + 白色轨迹线。"""
-    dpr = 2
+    """侧边栏品牌标记：渐变圆角方块 + 白色轨迹线（高 DPI 渲染）。"""
+    return _logo_pixmap(size, dpr=2)
+
+
+def _logo_pixmap(size: int, dpr: int) -> QPixmap:
+    """按给定设备像素比绘制品牌标记。"""
     pixmap = QPixmap(size * dpr, size * dpr)
     pixmap.fill(Qt.transparent)
     pixmap.setDevicePixelRatio(dpr)
@@ -327,3 +331,11 @@ def make_logo(size: int = 40) -> QPixmap:
     painter.drawEllipse(QPointF(size * 0.76, size * 0.30), size * 0.055, size * 0.055)
     painter.end()
     return pixmap
+
+
+def make_tray_icon() -> QIcon:
+    """系统托盘图标：多尺寸、按物理像素绘制（Windows 托盘不做高 DPI 缩放）。"""
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64):
+        icon.addPixmap(_logo_pixmap(size, dpr=1))
+    return icon

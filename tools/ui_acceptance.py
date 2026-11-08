@@ -23,6 +23,7 @@ from PyQt5.QtCore import QDate, QTime, Qt  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 from lifetrack.services import Services  # noqa: E402
+from lifetrack.services.preferences import CLOSE_TRAY  # noqa: E402
 from lifetrack.ui import components, theme  # noqa: E402
 from lifetrack.ui.dialogs.expense_dialog import ExpenseDialog  # noqa: E402
 from lifetrack.ui.dialogs.habit_dialog import HabitDialog  # noqa: E402
@@ -614,7 +615,7 @@ def main() -> int:
 
     # 托盘分支：模拟系统托盘可用（脚本无法验证真实通知气泡，只能验证窗口/进程行为）
     window.tray.available = True
-    services.preferences.minimize_to_tray = True
+    services.preferences.close_behavior = CLOSE_TRAY
     services.preferences.tray_hint_shown = True
     window.show()
     app.processEvents()

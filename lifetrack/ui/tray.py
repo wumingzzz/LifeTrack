@@ -14,7 +14,6 @@ import os
 from datetime import datetime
 
 from PyQt5.QtCore import QObject, QTimer, pyqtSignal
-from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QAction,
     QFrame,
@@ -92,7 +91,7 @@ class TrayController(QObject):
             and os.environ.get("LIFETRACK_NO_TRAY") != "1"
         )
 
-        self.tray = QSystemTrayIcon(QIcon(icons.make_logo(64)), self)
+        self.tray = QSystemTrayIcon(icons.make_tray_icon(), self)
         self.tray.setToolTip(f"{config.APP_NAME} · {config.APP_NAME_CN}")
         self.menu = QMenu()
         open_action = QAction("打开主窗口", self.menu)

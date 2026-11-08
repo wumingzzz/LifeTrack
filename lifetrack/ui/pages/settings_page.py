@@ -17,11 +17,13 @@ from PyQt5.QtWidgets import (
 
 from ... import config
 from ...models import Category
+from ...services.preferences import CLOSE_ASK, CLOSE_QUIT, CLOSE_TRAY
 from ...utils import format_money, today
 from .. import theme
 from ..components import (
     Card,
     CheckBox,
+    ComboBox,
     ConfirmDialog,
     Dot,
     PageHeader,
@@ -116,10 +118,27 @@ class SettingsPage(ScrollPage):
         reminder_head.addStretch(1)
         reminder_card.body.addLayout(reminder_head)
 
-        self.tray_check = CheckBox("关闭窗口时最小化到系统托盘")
-        self.tray_check.setChecked(self.services.preferences.minimize_to_tray)
-        self.tray_check.toggled.connect(self._toggle_tray)
-        reminder_card.body.addWidget(self.tray_check)
+        close_row = QHBoxLayout()
+        close_row.setSpacing(8)
+        close_row.addWidget(make_label("关闭窗口时", "Secondary"))
+        self.close_combo = ComboBox()
+        self.close_combo.addItem("每次询问", CLOSE_ASK)
+        self.close_combo.addItem("直接退出程序", CLOSE_QUIT)
+        self.close_combo.addItem("最小化到系统托盘", CLOSE_TRAY)
+        index = self.close_combo.findData(self.services.preferences.close_behavior)
+        self.close_combo.setCurrentIndex(index if index >= 0 else 0)
+        self.close_combo.currentIndexChanged.connect(self._on_close_behavior_changed)
+        close_row.addWidget(self.close_combo)
+        close_row.addStretch(1)
+        reminder_card.body.addLayout(close_row)
+        reminder_card.body.addWidget(
+            make_label(
+                "「每次询问」：点关闭按钮时弹出选择；「直接退出」：关闭即完全退出，提醒随之停止；"
+                "「最小化到托盘」：关闭后驻留后台，提醒继续，右键托盘图标可完全退出。",
+                "Muted",
+                wrap=True,
+            )
+        )
 
         self.reminder_check = CheckBox("启用日程提醒")
         self.reminder_check.setChecked(self.services.preferences.reminders_enabled)
@@ -316,13 +335,18 @@ class SettingsPage(ScrollPage):
             self.refresh()
 
     # ------------------------------------------------------------ 刷新
-    def _toggle_tray(self, checked: bool) -> None:
-        self.services.preferences.minimize_to_tray = checked
-        self.context.toast(
-            "关闭窗口时将驻留托盘；右键托盘图标可完全退出"
-            if checked
-            else "关闭窗口将直接退出程序，期间不会触发提醒"
-        )
+    def _on_close_behavior_changed(self) -> None:
+        behavior = self.close_combo.currentData()
+        if behavior is None:
+            return
+        self.services.preferences.close_behavior = behavior
+        if behavior == CLOSE_QUIT:
+            hint = "关闭窗口将直接退出程序，期间不会触发提醒"
+        elif behavior == CLOSE_TRAY:
+            hint = "关闭窗口将驻留托盘；右键托盘图标可完全退出"
+        else:
+            hint = "每次关闭窗口都会询问：退出还是驻留后台"
+        self.context.toast(hint)
 
     def _toggle_autostart(self, checked: bool) -> None:
         try:
@@ -333,9 +357,15 @@ class SettingsPage(ScrollPage):
             self.autostart_check.setChecked(not checked)
             self.autostart_check.blockSignals(False)
             return
-        if checked and not self.services.preferences.minimize_to_tray:
-            self.tray_check.setChecked(True)
-        self.context.notify("已开启开机自启" if checked else "已关闭开机自启")
+        if checked and self.services.preferences.close_behavior != CLOSE_TRAY:
+            self.close_combo.blockSignals(True)
+            self.close_combo.setCurrentIndex(self.close_combo.findData(CLOSE_TRAY))
+            self.close_combo.blockSignals(False)
+            self.services.preferences.close_behavior = CLOSE_TRAY
+        if checked:
+            self.context.notify("已开启开机自启；关闭窗口将驻留托盘")
+        else:
+            self.context.notify("已关闭开机自启")
 
     def _toggle_reminders(self, checked: bool) -> None:
         self.services.preferences.reminders_enabled = checked

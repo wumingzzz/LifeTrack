@@ -10,6 +10,12 @@ from ..repo.settings import SettingsRepo
 DEFAULT_REMINDER_LEAD = 10
 MAX_REMINDER_LEAD = 24 * 60
 
+# 关闭窗口时的三种行为
+CLOSE_ASK = "ask"      # 每次询问
+CLOSE_QUIT = "quit"    # 直接退出
+CLOSE_TRAY = "tray"    # 最小化到托盘
+CLOSE_BEHAVIORS = (CLOSE_ASK, CLOSE_QUIT, CLOSE_TRAY)
+
 
 class PreferencesService:
     def __init__(self, repo: SettingsRepo) -> None:
@@ -55,6 +61,22 @@ class PreferencesService:
     @minimize_to_tray.setter
     def minimize_to_tray(self, value: bool) -> None:
         self.repo.set("minimize_to_tray", bool(value))
+
+    @property
+    def close_behavior(self) -> str:
+        """关闭窗口时的行为：ask（每次询问）/ quit（直接退出）/ tray（驻留托盘）。"""
+        raw = self.repo.get("close_behavior", "")
+        if raw in CLOSE_BEHAVIORS:
+            return raw
+        # 老版本只有 minimize_to_tray（默认 True）。用户主动关闭托盘 → 等价「直接退出」；
+        # 否则升级后首次询问，让用户明确选一次，避免「窗口消失、入口也不见」。
+        return CLOSE_QUIT if not self.minimize_to_tray else CLOSE_ASK
+
+    @close_behavior.setter
+    def close_behavior(self, value: str) -> None:
+        if value not in CLOSE_BEHAVIORS:
+            value = CLOSE_ASK
+        self.repo.set("close_behavior", value)
 
     @property
     def tray_hint_shown(self) -> bool:

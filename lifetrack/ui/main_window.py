@@ -20,9 +20,10 @@ from PyQt5.QtWidgets import (
 
 from .. import config
 from ..services import Services
+from ..services.preferences import CLOSE_ASK, CLOSE_QUIT, CLOSE_TRAY
 from ..utils import human_date, pd, today
 from . import icons, theme
-from .components import ConfirmDialog, Dot, Toast, UndoBar, make_label
+from .components import CloseBehaviorDialog, ConfirmDialog, Dot, Toast, UndoBar, make_label
 from .context import AppContext
 from .dialogs.command_palette import CommandPalette
 from .dialogs.quick_add import QuickAddDialog
@@ -511,25 +512,57 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, event):
-        if (
-            not self._force_quit
-            and getattr(self, "tray", None) is not None
-            and self.tray.available
-            and self.services.preferences.minimize_to_tray
-        ):
-            self.hide()
-            event.ignore()
-            if not self.services.preferences.tray_hint_shown:
-                self.services.preferences.tray_hint_shown = True
-                self.tray.tray.showMessage(
-                    "LifeTrack 仍在后台运行",
-                    "窗口已最小化到系统托盘，日程提醒会继续工作。"
-                    "要完全退出，请右键托盘图标选择「退出 LifeTrack」。",
-                    QSystemTrayIcon.Information,
-                    8000,
-                )
+        if self._force_quit:
+            self._finish_quit(event)
             return
+        behavior = self.services.preferences.close_behavior
+        tray_ok = self._tray_usable()
+
+        if behavior == CLOSE_QUIT:
+            self._finish_quit(event)
+            return
+        if behavior == CLOSE_TRAY:
+            if tray_ok:
+                self._hide_to_tray()
+                event.ignore()
+            else:
+                # 之前选了「驻留托盘」但托盘现在不可用，直接退出以免窗口凭空消失
+                self._finish_quit(event)
+            return
+
+        # 每次询问
+        choice, remember = CloseBehaviorDialog.ask(self, tray_ok)
+        if choice == "cancel":
+            event.ignore()
+            return
+        if remember:
+            self.services.preferences.close_behavior = choice
+        if choice == CLOSE_TRAY:
+            self._hide_to_tray()
+            event.ignore()
+        else:
+            self._finish_quit(event)
+
+    def _tray_usable(self) -> bool:
+        tray = getattr(self, "tray", None)
+        return tray is not None and tray.available
+
+    def _hide_to_tray(self) -> None:
+        self.hide()
+        if not self.services.preferences.tray_hint_shown:
+            self.services.preferences.tray_hint_shown = True
+            self.tray.tray.showMessage(
+                "LifeTrack 仍在后台运行",
+                "窗口已最小化到系统托盘，日程提醒会继续工作。"
+                "要完全退出，请右键托盘图标选择「退出 LifeTrack」。",
+                QSystemTrayIcon.Information,
+                8000,
+            )
+
+    def _finish_quit(self, event) -> bool:
+        """执行真正退出；日记保存失败时返回 False（由调用方忽略本次关闭）。"""
         if not self.shutdown():
             event.ignore()
-            return
+            return False
         super().closeEvent(event)
+        return True
