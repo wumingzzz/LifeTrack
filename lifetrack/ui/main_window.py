@@ -37,6 +37,7 @@ from .pages.stats_page import StatsPage
 from .pages.time_page import TimePage
 from .tray import ReminderBanner, TrayController
 from .window_state import decode_geometry, encode_geometry
+from .window_theme import apply_dark_titlebar
 
 NAV_ITEMS = [
     ("dashboard", "今日概览", "home", "日常"),
@@ -402,6 +403,12 @@ class MainWindow(QMainWindow):
             available.x() + max(0, (available.width() - width) // 2),
             available.y() + max(0, (available.height() - height) // 2),
         )
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not getattr(self, "_titlebar_applied", False):
+            self._titlebar_applied = True
+            apply_dark_titlebar(self, theme.SIDEBAR_BG, "#E8ECF4")
 
     def present(self) -> None:
         """显示窗口：有保存的几何就恢复，否则按屏幕大小居中。"""
