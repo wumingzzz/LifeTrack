@@ -10,7 +10,7 @@ from ..repo.habits import HabitRepo
 from ..services.habit_service import HabitService
 from ..services.schedule_service import ScheduleService
 from ..services.time_service import TimeService
-from ..utils import days_between, ds, format_hours, format_money, today, week_bounds
+from ..utils import days_between, ds, format_hours, format_money, month_bounds, today, week_bounds
 
 
 class StatsService:
@@ -47,6 +47,15 @@ class StatsService:
 
     @staticmethod
     def previous_period(start: date, end: date) -> tuple[date, date]:
+        """上一对比周期。
+
+        自然月（start 为当月 1 号、end 为当月最后一天）返回上一个完整自然月；
+        其它周期（周、近 30 天、自定义区间）返回紧邻的等长窗口。
+        """
+        if start.day == 1 and end == month_bounds(start.year, start.month)[1]:
+            if start.month == 1:
+                return date(start.year - 1, 12, 1), date(start.year - 1, 12, 31)
+            return date(start.year, start.month - 1, 1), start - timedelta(days=1)
         length = days_between(start, end)
         prev_end = start - timedelta(days=1)
         return prev_end - timedelta(days=length - 1), prev_end

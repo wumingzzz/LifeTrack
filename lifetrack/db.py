@@ -421,8 +421,24 @@ class Database:
         return self.query("SELECT * FROM schema_migrations ORDER BY version")
 
     def _seed(self) -> None:
+        """仅在全新数据库上种入默认分类。
+
+        用 settings 表里的 categories_seeded 标记区分「从未种过」和「用户删光了分类」：
+        后者必须尊重用户的清理结果，不能每次重启都把默认分类塞回来（否则用户删了
+        想清空分类，重启后又被复活）。
+        """
+        seeded = self._db.execute(
+            "SELECT value FROM settings WHERE key = 'categories_seeded'"
+        ).fetchone()
+        if seeded is not None:
+            return
         count = int(self._db.execute("SELECT COUNT(*) FROM categories").fetchone()[0])
         if count:
+            # 老版本升级上来的库：已有分类，补上标记，避免下次重启重复种入
+            self._db.execute(
+                "INSERT INTO settings(key, value) VALUES ('categories_seeded', '1')"
+            )
+            self._db.commit()
             return
         with self.transaction() as conn:
             for order, (name, color) in enumerate(DEFAULT_TIME_CATEGORIES):
@@ -435,6 +451,9 @@ class Database:
                     "INSERT INTO categories(name, color, kind, sort_order) VALUES (?, ?, 'expense', ?)",
                     (name, color, order),
                 )
+            conn.execute(
+                "INSERT INTO settings(key, value) VALUES ('categories_seeded', '1')"
+            )
 
     # ---------------------------------------------------------- 备份
     def backup_to(self, target: str | Path) -> Path:

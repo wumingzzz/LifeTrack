@@ -177,12 +177,16 @@ class TimeService:
         elapsed = self.elapsed_minutes_of_day(day, now)
         unrecorded = max(0, elapsed - total)
 
-        # 顺带检测历史数据中是否存在重叠（例如直接改库或允许冲突保存的情况）
-        overlap = 0
+        # 顺带检测历史数据中是否存在重叠（例如直接改库或允许冲突保存的情况）。
+        # 用扫描线维护「已见过的最大结束点」，而不是只比较相邻两条：
+        # A[0,100] B[10,20] C[30,40] 里 A 与 C 也重叠，相邻比较会漏掉。
         timeline_sorted = sorted(timeline, key=lambda t: t.start_minute)
-        for prev, cur in zip(timeline_sorted, timeline_sorted[1:]):
-            if cur.start_minute < prev.end_minute:
-                overlap += min(prev.end_minute, cur.end_minute) - cur.start_minute
+        overlap = 0
+        max_end = -1
+        for seg in timeline_sorted:
+            if seg.start_minute < max_end:
+                overlap += min(max_end, seg.end_minute) - seg.start_minute
+            max_end = max(max_end, seg.end_minute)
         return TimeDaySummary(
             day=day,
             total_minutes=total,

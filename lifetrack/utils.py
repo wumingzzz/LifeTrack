@@ -203,7 +203,9 @@ def clip_minutes_to_day(start: datetime, end: datetime, day: date) -> int:
     hi = min(end, day_end(day))
     if hi <= lo:
         return 0
-    return int((hi - lo).total_seconds() // 60)
+    # 与 day_summary / split_interval_by_day 保持一致的四舍五入口径，避免同一条
+    # 记录在这里被 floor 截成少 1 分钟，在别处又是 round，导致合计对不上。
+    return int(round((hi - lo).total_seconds() / 60))
 
 
 def overlaps(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datetime) -> bool:

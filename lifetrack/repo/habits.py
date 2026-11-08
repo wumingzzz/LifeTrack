@@ -72,11 +72,18 @@ class HabitRepo:
         self.set_done(habit_id, day, new_value)
         return new_value
 
-    def done_dates(self, habit_id: int, limit_days: int = 800) -> set[str]:
-        rows = self.db.query(
-            "SELECT date FROM habit_logs WHERE habit_id = ? AND done = 1 ORDER BY date DESC LIMIT ?",
-            (habit_id, limit_days),
-        )
+    def done_dates(self, habit_id: int, limit_days: int | None = None) -> set[str]:
+        """打卡过的日期集合。
+
+        默认不限条数：连续打卡数是从今天往回数的，加了上限会让超过上限的
+        连续天数停在上限值（一天最多一条，十年也才三千多行）。
+        """
+        sql = "SELECT date FROM habit_logs WHERE habit_id = ? AND done = 1 ORDER BY date DESC"
+        params: list = [habit_id]
+        if limit_days:
+            sql += " LIMIT ?"
+            params.append(int(limit_days))
+        rows = self.db.query(sql, params)
         return {r["date"] for r in rows}
 
     def logs_in_range(self, start: date, end: date) -> dict[tuple[int, str], bool]:

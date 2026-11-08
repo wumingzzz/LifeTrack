@@ -16,11 +16,21 @@ class DiaryService:
         return self.repo.get(day)
 
     def save(self, day: date, title: str, content: str, mood: str = "") -> bool:
-        """保存日记。全部为空时删除该日期条目，返回是否仍有内容。"""
+        """保存日记。全部为空时删除该日期条目，返回是否仍有内容。
+
+        清空后删除走回收站：自动保存会在停止输入约 1 秒后触发，用户误按
+        Ctrl+A 再删除时内容会立即变空，若直接删除原记录就再也找不回来。
+        """
         title = title.strip()
         content = content.rstrip()
         if not title and not content and not mood:
-            self.repo.delete(day)
+            entry = self.repo.get(day)
+            if entry is None:
+                return False
+            if self.trash is not None:
+                self.trash.delete("diary", entry.id)
+            else:
+                self.repo.delete(day)
             return False
         self.repo.save(day, title, content, mood)
         return True

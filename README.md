@@ -67,7 +67,7 @@ python run.py
 - 首次启动会把旧版 `%APPDATA%\LifeTrack` 的数据复制到新目录，**旧文件保留不删**。
 - 可用环境变量 `LIFETRACK_DATA_DIR` 指定其他目录。
 - 数据库为 SQLite WAL 模式，运行中直接复制 `lifetrack.db` 可能漏数据：请用设置页「立即备份」，或退出软件后复制整个 `data` 目录。
-- 启动时距上次备份超过 72 小时自动生成备份（最多保留 20 份）；不要把 `data` 放进实时同步盘。
+- 启动时距上次备份超过 24 小时自动生成备份（最多保留 20 份）；不要把 `data` 放进实时同步盘。
 
 ---
 
@@ -175,7 +175,11 @@ LifeTrack/
 ## 7. 测试
 
 ```bash
-# 业务与稳定性测试（118 项）
+# 业务与稳定性测试（推荐用统一入口，避免相对导入被静默漏跑）
+python tools/run_tests.py          # 全部单测
+python tools/run_tests.py -k diary # 只跑名称含 diary 的用例
+
+# 等价的原生命令（务必带 -t .，否则会漏跑部分模块）
 python -m unittest discover -s tests -t .
 
 # 界面级验收（真实 Qt 窗口，47 项）

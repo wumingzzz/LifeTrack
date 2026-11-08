@@ -17,19 +17,23 @@ class DiaryRepo:
         return DiaryEntry.from_row(row) if row else None
 
     def save(self, day: date, title: str, content: str, mood: str = "") -> int:
-        """按日期唯一保存：已有则更新，不产生重复条目。"""
-        existing = self.get(day)
-        if existing is None:
-            return self.db.execute(
-                """INSERT INTO diaries(date, title, content, mood, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (ds(day), title, content, mood, now_iso(), now_iso()),
-            )
+        """按日期唯一保存：已有则更新，不产生重复条目。
+
+        用 UPSERT 而不是「先查再写」：自动保存每 900ms 就可能触发一次，
+        先查后写会在两条语句之间留下插入同一天记录的窗口，撞上 UNIQUE(date) 会直接报错。
+        """
         self.db.execute(
-            "UPDATE diaries SET title = ?, content = ?, mood = ?, updated_at = ? WHERE date = ?",
-            (title, content, mood, now_iso(), ds(day)),
+            """INSERT INTO diaries(date, title, content, mood, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(date) DO UPDATE SET
+                   title = excluded.title,
+                   content = excluded.content,
+                   mood = excluded.mood,
+                   updated_at = excluded.updated_at""",
+            (ds(day), title, content, mood, now_iso(), now_iso()),
         )
-        return existing.id
+        row = self.db.query_one("SELECT id FROM diaries WHERE date = ?", (ds(day),))
+        return int(row["id"]) if row else 0
 
     def delete(self, day: date) -> None:
         self.db.execute("DELETE FROM diaries WHERE date = ?", (ds(day),))
@@ -70,11 +74,15 @@ class DiaryRepo:
         )
 
     def streak_days(self, as_of: date) -> int:
-        """连续写日记的天数（今天没写则从昨天开始算，避免白天尚未记录就归零）。"""
+        """连续写日记的天数（今天没写则从昨天开始算，避免白天尚未记录就归零）。
+
+        不设条数上限：一天最多一条记录，十年也才三千多行，全量查询比截断更正确；
+        截断会让连续记录超过上限时天数停在上限值。
+        """
         dates = {
             r["date"]
             for r in self.db.query(
-                "SELECT date FROM diaries WHERE content <> '' OR title <> '' OR mood <> '' ORDER BY date DESC LIMIT 400"
+                "SELECT date FROM diaries WHERE content <> '' OR title <> '' OR mood <> '' ORDER BY date DESC"
             )
         }
         cur = as_of
