@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
     QDateEdit,
     QDialog,
     QFrame,
+    QGraphicsDropShadowEffect,
     QGraphicsOpacityEffect,
     QGridLayout,
     QHBoxLayout,
@@ -119,6 +120,15 @@ def select_combo_data(combo, value) -> None:
 
 
 # ------------------------------------------------------------------ 卡片
+def _apply_shadow(widget: QWidget, radius: int = 20, y_offset: int = 2, alpha: int = 26) -> None:
+    """给卡片加一层柔和阴影，让白卡从浅灰背景里「浮」起来，摆脱扁平感。"""
+    effect = QGraphicsDropShadowEffect(widget)
+    effect.setBlurRadius(radius)
+    effect.setOffset(0, y_offset)
+    effect.setColor(QColor(15, 34, 62, alpha))
+    widget.setGraphicsEffect(effect)
+
+
 class Card(QFrame):
     def __init__(self, parent=None, padding: tuple[int, int, int, int] = (16, 13, 16, 13), spacing: int = 8):
         super().__init__(parent)
@@ -126,6 +136,7 @@ class Card(QFrame):
         self.body = QVBoxLayout(self)
         self.body.setContentsMargins(*padding)
         self.body.setSpacing(spacing)
+        _apply_shadow(self)
 
 
 class SoftCard(QFrame):

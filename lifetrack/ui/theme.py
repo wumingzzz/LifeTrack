@@ -4,14 +4,14 @@ from __future__ import annotations
 from string import Template
 
 # 颜色
-BG = "#F5F7FC"
+BG = "#EEF2F8"
 SURFACE = "#FFFFFF"
 SURFACE_ALT = "#FAFBFE"
-BORDER = "#E4E9F2"
+BORDER = "#DCE3EF"
 BORDER_SOFT = "#F0F3F9"
 TEXT = "#18212F"
-TEXT_SECONDARY = "#4E5B6D"
-MUTED = "#636F85"  # 5.07:1 on white / 4.73:1 on BG，弱化文字的唯一定义
+TEXT_SECONDARY = "#46536B"
+MUTED = "#5A6678"  # 5.82:1 on white / 5.18:1 on BG，弱化文字的唯一定义
 PRIMARY = "#4B7BF0"  # 填充/选中/图表：亮蓝只用于面
 PRIMARY_600 = "#3D6BE0"  # 主按钮底色，白字 4.80:1
 PRIMARY_700 = "#3563D6"  # 浅底上的蓝色文字，4.79:1 on PRIMARY_SOFT
@@ -31,7 +31,7 @@ PURPLE = "#7C5CFC"
 SIDEBAR_BG = "#141E33"
 SIDEBAR_ACTIVE = "#22314F"
 SIDEBAR_TEXT = "#A9B5C9"  # 8.03:1 on SIDEBAR_BG
-SIDEBAR_MUTED = "#8F9BB1"  # 5.93:1 on SIDEBAR_BG，4.62:1 在选中底上也达标
+SIDEBAR_MUTED = "#99A5B9"  # 6.68:1 on SIDEBAR_BG，在选中底上也达标
 
 CHART_COLORS = [
     "#4B7BF0",
@@ -67,14 +67,14 @@ QLabel { background: transparent; }
 QLabel#H1 { font-size: 22px; font-weight: 700; color: $TEXT; }
 QLabel#H2 { font-size: 15px; font-weight: 600; color: $TEXT; }
 QLabel#H3 { font-size: 13px; font-weight: 600; color: $TEXT; }
-QLabel#Muted { color: $MUTED; font-size: 11px; }
+QLabel#Muted { color: $MUTED; font-size: 12px; }
 QLabel#Secondary { color: $TEXT_SECONDARY; font-size: 12px; }
 QLabel#StatValue { font-size: 23px; font-weight: 700; color: $TEXT; }
 QLabel#StatValueSmall { font-size: 17px; font-weight: 700; color: $TEXT; }
 QLabel#ErrorText { color: $DANGER_TEXT; font-size: 12px; }
 QLabel#SidebarBrand { color: #FFFFFF; font-size: 16px; font-weight: 700; }
-QLabel#SidebarTagline { color: $SIDEBAR_MUTED; font-size: 11px; }
-QLabel#SidebarSection { color: $SIDEBAR_MUTED; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+QLabel#SidebarTagline { color: $SIDEBAR_MUTED; font-size: 12px; }
+QLabel#SidebarSection { color: $SIDEBAR_MUTED; font-size: 12px; font-weight: 600; letter-spacing: 1px; }
 
 QFrame#Card {
     background: $SURFACE;
