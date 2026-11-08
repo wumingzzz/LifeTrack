@@ -133,39 +133,47 @@ QPushButton#Primary {
     color: #FFFFFF;
     border: none;
     border-radius: 10px;
-    padding: 7px 14px;
+    min-height: 32px;
+    padding: 0 16px;
     font-weight: 600;
 }
 QPushButton#Primary:hover { background: #3562D6; }
 QPushButton#Primary:pressed { background: $PRIMARY_DARK; }
-QPushButton#Primary:disabled { background: #C7D4F3; color: #F4F7FF; }
+QPushButton#Primary:focus { border: 1px solid #FFFFFF; }
+QPushButton#Primary:disabled { background: #E8EDF7; color: #A8B3C6; }
 QPushButton#Secondary {
     background: $SURFACE;
     border: 1px solid #DFE5F1;
     border-radius: 10px;
-    padding: 6px 13px;
+    min-height: 32px;
+    padding: 0 14px;
     color: #2C3748;
     font-weight: 500;
 }
 QPushButton#Secondary:hover { border-color: $PRIMARY; color: $PRIMARY_700; }
+QPushButton#Secondary:focus { border-color: $PRIMARY; }
 QPushButton#Secondary:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_700; font-weight: 600; }
 QPushButton#Ghost {
     background: transparent;
     border: none;
     color: $TEXT_SECONDARY;
-    padding: 5px 9px;
+    min-height: 30px;
+    padding: 0 10px;
     border-radius: 8px;
     font-weight: 500;
 }
 QPushButton#Ghost:hover { background: #EFF3FB; color: $PRIMARY_700; }
+QPushButton#Ghost:focus { background: #EFF3FB; color: $PRIMARY_700; }
 QPushButton#Danger {
     background: $DANGER_SOFT;
     color: $DANGER_TEXT;
     border: none;
     border-radius: 10px;
-    padding: 7px 14px;
+    min-height: 32px;
+    padding: 0 16px;
     font-weight: 600;
 }
+QPushButton#Danger:focus { border: 1px solid $DANGER_TEXT; }
 QPushButton#Danger:hover { background: #FBDDDD; }
 QPushButton#IconButton {
     background: transparent;
@@ -179,11 +187,13 @@ QPushButton#Segment {
     background: transparent;
     border: none;
     border-radius: 8px;
-    padding: 5px 12px;
+    min-height: 30px;
+    padding: 0 12px;
     color: $TEXT_SECONDARY;
     font-weight: 500;
 }
 QPushButton#Segment:hover { color: $TEXT; }
+QPushButton#Segment:focus { color: $TEXT; }
 QPushButton#Segment:checked { background: $SURFACE; color: $PRIMARY_700; font-weight: 600; }
 QPushButton#MoodButton {
     background: $SURFACE_ALT;
@@ -205,7 +215,8 @@ QPushButton#Chip {
 }
 QPushButton#Chip:hover { border-color: #C9D6F5; background: #F7F9FE; }
 QPushButton#Chip:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_700; font-weight: 600; }
-QPushButton#Chip:disabled { color: #B6BFCE; background: #F7F8FB; }
+QPushButton#Chip:focus { border-color: $PRIMARY; }
+QPushButton#Chip:disabled { color: #A8B3C6; background: #E8EDF7; }
 QPushButton#TinyGhost {
     background: transparent;
     border: none;
@@ -237,6 +248,7 @@ QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox 
     selection-background-color: $PRIMARY;
     selection-color: #FFFFFF;
 }
+QLineEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox { min-height: 32px; }
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus,
 QDateEdit:focus, QTimeEdit:focus, QSpinBox:focus {
     border: 1px solid $PRIMARY;
