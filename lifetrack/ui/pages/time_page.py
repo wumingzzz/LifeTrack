@@ -326,12 +326,14 @@ class TimePage(ScrollPage):
 
     # ------------------------------------------------------------ 页面交互
     def set_date(self, day: date) -> None:
-        """供全局搜索跳转使用：只改状态，由 navigate 统一刷新。"""
+        """供跨页跳转使用：只改状态，由 navigate/on_show 统一刷新。"""
         self.current_date = day
+        self.context.set_date(day)
         self.date_nav.set_date(day)
 
     def _on_date_changed(self, value: date) -> None:
         self.current_date = value
+        self.context.set_date(value)
         self.refresh()
 
     def _add_entry(self) -> None:
@@ -552,7 +554,10 @@ class TimePage(ScrollPage):
         self.entry_count.setText(f"{len(summary.entries)} 条")
         if not summary.entries:
             self.entries_box.addWidget(
-                EmptyState("这一天还没有记录", "记录之后，分类统计和时间轴会同步更新", "clock")
+                EmptyState(
+                    "这一天还没有记录", "记录之后，分类统计和时间轴会同步更新", "clock",
+                    action_text="记录时间", on_action=self._add_entry,
+                )
             )
             return
         for index, entry in enumerate(summary.entries):

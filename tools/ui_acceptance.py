@@ -608,6 +608,179 @@ def main() -> int:
         stats_page.plan_planned.text() != "—" and "小时" in stats_page.plan_planned.text(),
     )
 
+    # ---------------- 跨页联动与便捷操作
+    from PyQt5.QtCore import QPoint  # noqa: E402
+    from lifetrack import config  # noqa: E402
+    from lifetrack.ui.charts import BarChart, DonutChart  # noqa: E402
+    from lifetrack.ui.components import EmptyState  # noqa: E402
+    from lifetrack.ui.dialogs.command_palette import CommandPalette  # noqa: E402
+
+    ctx = window.context
+    link_day = date(2026, 11, 10)
+
+    ctx.open_time(link_day)
+    app.processEvents()
+    check(
+        "跨页跳转带日期",
+        "打开时间页且日期同步为 2026-11-10",
+        f"页面={window.current_key}，全局={ctx.current_date}，时间页={window.pages['time'].current_date}",
+        window.current_key == "time"
+        and ctx.current_date == link_day
+        and window.pages["time"].current_date == link_day,
+    )
+
+    follow_ok = True
+    for key in ("diary", "calendar", "habit", "dashboard", "time"):
+        window.navigate(key)
+        app.processEvents()
+        page = window.pages[key]
+        actual = page.selected if key == "calendar" else page.current_date
+        if actual != link_day:
+            follow_ok = False
+    check(
+        "全局日期联动",
+        "概览/时间/日历/日记/习惯切换时保持同一天",
+        "全部跟随" if follow_ok else "存在未跟随的页面",
+        follow_ok,
+    )
+
+    ctx.open_expense(date(2026, 11, 5), keyword="验收")
+    app.processEvents()
+    expense_target = window.pages["expense"]
+    check(
+        "关键词下钻",
+        "花销页切到 2026 年 11 月并带上搜索词",
+        f"{expense_target.year}-{expense_target.month}，搜索={expense_target.search_edit.text()}",
+        expense_target.year == 2026
+        and expense_target.month == 11
+        and expense_target.search_edit.text() == "验收",
+    )
+
+    window.go_today()
+    app.processEvents()
+    check(
+        "回到今天",
+        "全局日期与侧栏都回到今天",
+        f"全局={ctx.current_date}，侧栏={window.sidebar_date.text()}",
+        ctx.current_date == date.today(),
+    )
+
+    window.navigate("time")
+    window.navigate("stats")
+    window.navigate("settings")
+    window.navigate_back()
+    app.processEvents()
+    back_key = window.current_key
+    window.navigate_forward()
+    app.processEvents()
+    check(
+        "导航前进后退",
+        "Alt+← 回到统计页，Alt+→ 回到设置页",
+        f"后退={back_key}，前进={window.current_key}",
+        back_key == "stats" and window.current_key == "settings",
+    )
+
+    dash = window.pages["dashboard"]
+    dash.set_date(link_day)
+    dash.time_card.clicked.emit()
+    app.processEvents()
+    check(
+        "统计卡点击下钻",
+        "点「时间记录」卡跳到时间页且日期不变",
+        f"页面={window.current_key}，日期={ctx.current_date}",
+        window.current_key == "time" and ctx.current_date == link_day,
+    )
+
+    bar = BarChart()
+    bar.resize(400, 200)
+    bar.set_data([("11/1", 30), ("11/2", 60), ("11/3", 90)])
+    plot = bar._geometry()
+    slot = plot.width() / 3
+    bar_index = bar._index_at(
+        QPoint(int(plot.left() + slot * 1.5), int(plot.bottom() - 10))
+    )
+    donut = DonutChart()
+    donut.resize(220, 220)
+    donut.set_data([("学习", 60, "#4B7BF0"), ("科研", 40, "#7C5CFC")])
+    import math
+
+    angle = math.radians(-18)
+    ring = (212 - max(10.0, 212 * 0.16)) / 2
+    donut_name = donut._slice_at(
+        QPoint(int(110 + ring * math.cos(angle)), int(110 - ring * math.sin(angle)))
+    )
+    check(
+        "图表点击命中",
+        "柱图命中第 2 根、环图命中「学习」扇区",
+        f"柱索引={bar_index}，扇区={donut_name}",
+        bar_index == 1 and donut_name == "学习",
+    )
+
+    empty = EmptyState("空", "提示", action_text="新建", on_action=lambda: None)
+    check(
+        "空状态行动出口",
+        "空状态自带可点击的主行动按钮",
+        f"按钮={empty.action_btn.text() if empty.action_btn else '无'}",
+        empty.action_btn is not None and empty.action_btn.text() == "新建",
+    )
+
+    palette = CommandPalette(services, window)
+    palette.input.setText("xyz-not-found")
+    palette._run_search()
+    app.processEvents()
+    new_actions = [row.item.action for row in palette._rows]
+    check(
+        "命令面板无结果可新建",
+        "无结果时给出 4 个带关键词的新建动作",
+        f"{len(new_actions)} 项：{new_actions[:2]}",
+        len(new_actions) == 4 and all(a.startswith("new:") and "xyz-not-found" in a for a in new_actions),
+    )
+    palette.input.setText("")
+    palette._run_search()
+    palette._jump_group(1)
+    check(
+        "命令面板分组跳转",
+        "Tab 从第一组跳到下一组",
+        f"分组起点={palette._group_starts}，当前行={palette._index}",
+        len(palette._group_starts) >= 2 and palette._index > 0,
+    )
+    quick = QuickAddDialog(services, window, mode="timer", keyword="写论文")
+    check(
+        "快速记录预填关键词",
+        "timer 归一化为 time 且活动名预填",
+        f"mode={quick.mode}，标题={quick.time_title.text()}",
+        quick.mode == "time" and quick.time_title.text() == "写论文",
+    )
+
+    settings_target = window.pages["settings"]
+    settings_target.sync_date_check.setChecked(False)
+    app.processEvents()
+    sync_off = not ctx.sync_dates and not services.preferences.sync_page_dates
+    settings_target.sync_date_check.setChecked(True)
+    check(
+        "日期联动开关",
+        "设置里关闭后 context 与偏好同步",
+        f"关闭生效={sync_off}，恢复后={ctx.sync_dates}",
+        sync_off and ctx.sync_dates,
+    )
+
+    stats_target = window.pages["stats"]
+    stats_target.mode = "month"
+    stats_target.offset = 0
+    stats_target.refresh()
+    stats_target._export_period()
+    app.processEvents()
+    exports = list(config.EXPORT_DIR.glob("*.csv"))
+    check(
+        "导出本期 CSV",
+        "按当前周期导出时间与花销两份 CSV",
+        f"导出文件 {len(exports)} 份",
+        len(exports) >= 2,
+    )
+
+    window.go_today()
+    app.processEvents()
+
     # ---------------- 重启持久化（关闭时应暂停计时）
     time_page.current_date = date.today()
     time_page.timer_title.setText("关闭暂停测试")

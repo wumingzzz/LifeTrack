@@ -29,7 +29,74 @@ class StatsPage(ScrollPage):
     def __init__(self, services, context):
         self.mode = "week"
         self.offset = 0
+        self._time_series: list[tuple[date, float]] = []
+        self._money_series: list[tuple[date, float]] = []
+        self._month_keys: list[str] = []
+        self._period_end = today()
         super().__init__(services, context)
+        self._connect_drilldowns()
+
+    def _connect_drilldowns(self) -> None:
+        """统计页不再只是「看」，每张卡和图表都能下钻到产生它的记录。"""
+        for card, key in (
+            (self.time_stat, "time"),
+            (self.money_stat, "expense"),
+            (self.schedule_stat, "calendar"),
+            (self.habit_stat, "habit"),
+        ):
+            card.clicked.connect(lambda k=key: self._open_module(k))
+        self.daily_time_chart.clicked.connect(lambda i: self._open_day(i, "time"))
+        self.daily_money_chart.clicked.connect(lambda i: self._open_day(i, "expense"))
+        self.monthly_chart.clicked.connect(self._open_month)
+        self.expense_donut.clicked.connect(self._open_expense_category)
+        self.time_hbar.clicked.connect(self._open_time_category)
+
+    def _export_period(self) -> None:
+        """按当前选定的周期导出时间与花销 CSV（复用备份服务的区间能力）。"""
+        start, end, _label, _prev = self._period()
+        try:
+            time_path, time_rows = self.services.backup.export_time_csv(start, end)
+            money_path, money_rows = self.services.backup.export_expense_csv(start, end)
+        except Exception as exc:
+            self.context.toast(f"导出失败：{exc}", "error")
+            return
+        self.context.toast(
+            f"已导出 {time_rows + money_rows} 条记录到 {time_path.parent.name}/",
+            "success",
+        )
+
+    def _open_module(self, key: str) -> None:
+        day = self._period_end
+        if key == "time":
+            self.context.open_time(day)
+        elif key == "expense":
+            self.context.open_expense(day)
+        elif key == "calendar":
+            self.context.open_calendar(day)
+        elif key == "habit":
+            self.context.open_habit(day)
+
+    def _open_day(self, index: int, target: str) -> None:
+        series = self._time_series if target == "time" else self._money_series
+        if not 0 <= index < len(series):
+            return
+        day = series[index][0]
+        if target == "time":
+            self.context.open_time(day)
+        else:
+            self.context.open_expense(day)
+
+    def _open_month(self, index: int) -> None:
+        if not 0 <= index < len(self._month_keys):
+            return
+        year, month = (int(part) for part in self._month_keys[index].split("-"))
+        self.context.open_expense(date(year, month, 1))
+
+    def _open_expense_category(self, name: str) -> None:
+        self.context.open_expense(self._period_end, keyword=name)
+
+    def _open_time_category(self, index: int) -> None:
+        self.context.open_time(self._period_end)
 
     def build_content(self) -> None:
         self.header = PageHeader("数据统计", "所有结论都由真实记录计算得出，不使用模拟数据。")
@@ -63,6 +130,10 @@ class StatsPage(ScrollPage):
         self.reset_btn = make_button("回到本期", "Ghost")
         self.reset_btn.clicked.connect(self._reset)
         self.header.actions.addWidget(self.reset_btn)
+        self.export_btn = make_button("导出本期", "Ghost", "download")
+        self.export_btn.setToolTip("把当前周期的时间与花销分别导出为 CSV")
+        self.export_btn.clicked.connect(self._export_period)
+        self.header.actions.addWidget(self.export_btn)
         self.content.addWidget(self.header)
 
         # 结论
@@ -82,10 +153,10 @@ class StatsPage(ScrollPage):
 
         stats = QHBoxLayout()
         stats.setSpacing(10)
-        self.time_stat = StatCard("记录时间", "clock", theme.PRIMARY)
-        self.money_stat = StatCard("总支出", "wallet", "#F5A623")
-        self.schedule_stat = StatCard("日程完成率", "calendar", theme.PURPLE)
-        self.habit_stat = StatCard("习惯完成率", "check", "#2FA8A0")
+        self.time_stat = StatCard("记录时间", "clock", theme.PRIMARY, clickable=True)
+        self.money_stat = StatCard("总支出", "wallet", "#F5A623", clickable=True)
+        self.schedule_stat = StatCard("日程完成率", "calendar", theme.PURPLE, clickable=True)
+        self.habit_stat = StatCard("习惯完成率", "check", "#2FA8A0", clickable=True)
         for card in (self.time_stat, self.money_stat, self.schedule_stat, self.habit_stat):
             stats.addWidget(card, 1)
         self.content.addLayout(stats)
@@ -243,6 +314,7 @@ class StatsPage(ScrollPage):
     # ------------------------------------------------------------ 刷新
     def refresh(self) -> None:
         start, end, label, prev_label = self._period()
+        self._period_end = end
         self.next_btn.setEnabled(self.offset < 0)
         self.range_label.setText(
             f"{start.year} 年 {start.month} 月 {start.day} 日 – {end.month} 月 {end.day} 日"
@@ -272,6 +344,8 @@ class StatsPage(ScrollPage):
         # 指标
         time_series = self.services.stats.daily_time_series(start, end)
         money_series = self.services.stats.daily_expense_series(start, end)
+        self._time_series = list(time_series)
+        self._money_series = list(money_series)
         self.time_stat.set_value(format_hours(current.time_minutes) if current.time_minutes else "0 小时")
         days_with_time = sum(1 for _, minutes in time_series if minutes)
         self.time_stat.set_sub(f"{days_with_time} 天有记录")
@@ -370,6 +444,7 @@ class StatsPage(ScrollPage):
             [(f"{day.month}/{day.day}", fen) for day, fen in money_series], color="#F5A623"
         )
         monthly = self.services.expense.month_trend(6)
+        self._month_keys = [key for key, _amount in monthly]
         self.monthly_chart.set_data(
             [(f"{int(key.split('-')[1])} 月", amount) for key, amount in monthly],
             color="#F5A623",

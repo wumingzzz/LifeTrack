@@ -156,6 +156,7 @@ class CommandPalette(QDialog):
         self.services = services
         self.result_item: PaletteItem | None = None
         self._rows: list[PaletteRow] = []
+        self._group_starts: list[int] = []
         self._index = -1
         self._build()
         self._debounce = QTimer(self)
@@ -230,7 +231,7 @@ class CommandPalette(QDialog):
         footer.setSpacing(8)
         self.status = make_label("", "Muted")
         footer.addWidget(self.status, 1)
-        footer.addWidget(make_label("↑↓ 选择   Enter 打开   Ctrl+K 关闭", "Muted"))
+        footer.addWidget(make_label("↑↓ 选择   Tab 切换分组   Enter 打开   Esc 关闭", "Muted"))
         body.addLayout(footer)
 
     @staticmethod
@@ -245,15 +246,35 @@ class CommandPalette(QDialog):
         self._clear_rows()
         self._add_header("快捷操作")
         actions = [
-            ("记一笔花销", "金额、分类、备注一次填完", "wallet", "quick_expense"),
-            ("开始计时", "选择活动后立即开始", "play", "quick_timer"),
-            ("新建日程", "安排今天或之后的计划", "calendar", "quick_schedule"),
+            ("记一笔花销", "金额、分类、备注一次填完", "wallet", "new:expense|"),
+            ("记录时间 / 开始计时", "保存时间段，或直接开始计时", "clock", "new:time|"),
+            ("新建日程", "安排今天或之后的计划", "calendar", "new:schedule|"),
+            ("写今天的日记", "打开当前日期的日记", "book", "open_diary"),
+            ("回到今天", "所有页面同步回今天（Ctrl+T）", "sun", "go_today"),
+            ("立即备份", "把当前数据库备份到 backups/", "download", "backup_now"),
             ("打开回收站", "恢复或彻底删除记录", "trash", "open_trash"),
         ]
         for title, subtitle, icon, action in actions:
             self._add_row(
                 PaletteItem("action", title, subtitle, icon, ACTION_ICON_COLOR, action=action)
             )
+        try:
+            templates = self.services.templates.list()[:5]
+        except Exception:
+            templates = []
+        if templates:
+            self._add_header("常用活动 · 一键计时")
+            for tpl in templates:
+                self._add_row(
+                    PaletteItem(
+                        "action",
+                        f"开始：{tpl.title}",
+                        f"模板「{tpl.name}」· 已使用 {getattr(tpl, 'usage_count', 0)} 次",
+                        "zap",
+                        theme.PURPLE,
+                        action=f"template:{tpl.id}",
+                    )
+                )
         self._add_header("跳转")
         pages = [
             ("今日概览", "home", "dashboard"),
@@ -270,7 +291,7 @@ class CommandPalette(QDialog):
                 PaletteItem("action", title, "打开页面", icon, ACTION_ICON_COLOR, action=f"page:{key}")
             )
         self._finish_rows()
-        self.status.setText("输入关键词开始搜索")
+        self.status.setText("输入关键词开始搜索；↑↓ 选择，Tab 切换分组")
 
     def _run_search(self) -> None:
         if self.input.is_composing():
@@ -293,13 +314,27 @@ class CommandPalette(QDialog):
             return
         self._clear_rows()
         if not groups:
-            self.list_layout.insertWidget(
-                0,
-                make_label(f"没有找到与「{keyword}」相关的记录", "Muted", wrap=True),
-            )
-            self.list_layout.addStretch(1)
-            self.status.setText("0 条结果")
-            self._index = -1
+            # 三态之三：搜不到就直接把关键词带进新建表单，不用再点一次「快速记录」
+            self._add_header(f"没有找到「{keyword}」· 直接新建一条")
+            for title, subtitle, icon, mode in (
+                ("记一笔花销", "备注将带上这个关键词", "wallet", "expense"),
+                ("记录时间", "活动名称将带上这个关键词", "clock", "time"),
+                ("新建日程", "标题将带上这个关键词", "calendar", "schedule"),
+                ("写一篇日记", "日记标题将带上这个关键词", "book", "diary"),
+            ):
+                self._add_row(
+                    PaletteItem(
+                        "action",
+                        f"{title}：{keyword}",
+                        subtitle,
+                        icon,
+                        ACTION_ICON_COLOR,
+                        action=f"new:{mode}|{keyword}",
+                    )
+                )
+            self._finish_rows()
+            self.status.setText("0 条结果 · 可直接新建")
+            self.select_row(0)
             return
         total = 0
         for group in groups:
@@ -323,6 +358,7 @@ class CommandPalette(QDialog):
     # ------------------------------------------------------------ 行管理
     def _clear_rows(self) -> None:
         self._rows = []
+        self._group_starts = []
         self._index = -1
         while self.list_layout.count():
             item = self.list_layout.takeAt(0)
@@ -334,6 +370,7 @@ class CommandPalette(QDialog):
             del item
 
     def _add_header(self, text: str) -> None:
+        self._group_starts.append(len(self._rows))
         label = make_label(text, "Muted")
         label.setContentsMargins(8, 7, 8, 2)
         self.list_layout.addWidget(label)
@@ -366,6 +403,19 @@ class CommandPalette(QDialog):
         row.set_selected(True)
         self.scroll.ensureWidgetVisible(row, 0, 24)
 
+    def _jump_group(self, direction: int) -> None:
+        """Tab / Shift+Tab 在「快捷操作 / 模板 / 分组结果」之间跳转。"""
+        starts = self._group_starts
+        if not starts or self._index < 0:
+            return
+        if direction > 0:
+            target = next((start for start in starts if start > self._index), starts[0])
+        else:
+            target = next(
+                (start for start in reversed(starts) if start < self._index), starts[-1]
+            )
+        self.select_row(target)
+
     def _activate(self, item: PaletteItem) -> None:
         if item.kind == "action":
             self.result_item = item
@@ -383,6 +433,9 @@ class CommandPalette(QDialog):
             if key in (Qt.Key_Down, Qt.Key_Up):
                 step = 1 if key == Qt.Key_Down else -1
                 self.select_row(self._index + step)
+                return True
+            if key == Qt.Key_Tab:
+                self._jump_group(-1 if event.modifiers() & Qt.ShiftModifier else 1)
                 return True
             if key in (Qt.Key_Return, Qt.Key_Enter):
                 if 0 <= self._index < len(self._rows):

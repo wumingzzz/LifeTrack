@@ -105,6 +105,7 @@ QPushButton#NavButton {
     font-weight: 500;
 }
 QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }
+QPushButton#NavButton:focus { background: rgba(255, 255, 255, 0.12); border: 1px solid #7FA5F5; }
 QPushButton#NavButton:checked {
     background: $SIDEBAR_ACTIVE;
     color: #FFFFFF;
@@ -123,6 +124,7 @@ QPushButton#SidebarSearch:hover {
     background: rgba(255, 255, 255, 0.11);
     border-color: rgba(255, 255, 255, 0.16);
 }
+QPushButton#SidebarSearch:focus { border: 1px solid #7FA5F5; }
 
 /* ---------------- 按钮 ---------------- */
 QPushButton {
@@ -185,6 +187,7 @@ QPushButton#IconButton {
     padding: 5px;
 }
 QPushButton#IconButton:hover { background: #EFF3FB; }
+QPushButton#IconButton:focus { background: #EFF3FB; border: 1px solid $PRIMARY; }
 QPushButton#IconButton:pressed { background: #E3EAF9; }
 QPushButton#Segment {
     background: transparent;

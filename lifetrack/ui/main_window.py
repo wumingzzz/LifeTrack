@@ -81,6 +81,12 @@ class MainWindow(QMainWindow):
         self._last_trash_id: int | None = None
         self._restored_geometry = False
         self._start_maximized = False
+        self._history: list[str] = []
+        self._history_index = -1
+        try:
+            self.context.sync_dates = self.services.preferences.sync_page_dates
+        except Exception:
+            pass
 
         self.setWindowTitle(f"{config.APP_NAME} · {config.APP_NAME_CN}")
         self.setWindowIcon(QIcon(icons.make_logo(64)))
@@ -218,7 +224,9 @@ class MainWindow(QMainWindow):
         status_row.addWidget(make_label("本地存储 · 离线可用", "SidebarTagline"))
         status_row.addStretch(1)
         footer_layout.addLayout(status_row)
-        footer_layout.addWidget(make_label(human_date(today()), "SidebarTagline"))
+        self.sidebar_date = make_label(human_date(self.context.current_date), "SidebarTagline")
+        self.sidebar_date.setToolTip("当前正在查看的日期 · Ctrl+T 回到今天")
+        footer_layout.addWidget(self.sidebar_date)
         layout.addWidget(footer)
         return sidebar
 
@@ -227,6 +235,9 @@ class MainWindow(QMainWindow):
         self.context.dataChanged.connect(self._on_data_changed)
         self.context.toastRequested.connect(self.show_toast)
         self.context.deleted.connect(self._on_deleted)
+        self.context.dateChanged.connect(
+            lambda day: self.sidebar_date.setText(human_date(day))
+        )
 
     def _install_shortcuts(self) -> None:
         for index, (key, *_rest) in enumerate(NAV_ITEMS, start=1):
@@ -241,6 +252,12 @@ class MainWindow(QMainWindow):
         undo.activated.connect(self.undo_last_delete)
         trash = QShortcut(QKeySequence("Ctrl+Shift+Backspace"), self)
         trash.activated.connect(self.open_trash)
+        today_shortcut = QShortcut(QKeySequence("Ctrl+T"), self)
+        today_shortcut.activated.connect(self.go_today)
+        back = QShortcut(QKeySequence("Alt+Left"), self)
+        back.activated.connect(self.navigate_back)
+        forward = QShortcut(QKeySequence("Alt+Right"), self)
+        forward.activated.connect(self.navigate_forward)
 
     def _on_deleted(self, message: str, trash_id: int) -> None:
         self._last_trash_id = trash_id
@@ -259,10 +276,14 @@ class MainWindow(QMainWindow):
         self.undo_bar.hide()
         self.context.notify("已撤销删除")
 
-    def quick_add(self, mode: str = "expense") -> None:
-        page = self.pages.get(self.current_key)
-        initial = getattr(page, "current_date", None) or today()
-        dialog = QuickAddDialog(self.services, self, initial_date=initial, mode=mode)
+    def quick_add(self, mode: str = "expense", keyword: str = "") -> None:
+        dialog = QuickAddDialog(
+            self.services,
+            self,
+            initial_date=self.context.current_date,
+            mode=mode,
+            keyword=keyword,
+        )
         if not dialog.exec_():
             return
         messages = {
@@ -296,23 +317,73 @@ class MainWindow(QMainWindow):
     def _run_palette_action(self, action: str) -> None:
         if action.startswith("page:"):
             self.navigate(action.split(":", 1)[1])
-        elif action == "quick_expense":
-            self.quick_add("expense")
-        elif action == "quick_timer":
-            self.quick_add("timer")
-        elif action == "quick_schedule":
-            self.quick_add("schedule")
+        elif action.startswith("new:"):
+            mode, _, keyword = action[4:].partition("|")
+            if mode == "diary":
+                self._quick_diary(keyword)
+            else:
+                self.quick_add(mode, keyword=keyword)
+        elif action.startswith("template:"):
+            self._start_template(action.split(":", 1)[1])
+        elif action == "go_today":
+            self.go_today()
+        elif action == "open_diary":
+            self.go_to("diary", self.context.current_date)
+        elif action == "backup_now":
+            self._backup_now()
         elif action == "open_trash":
             self.open_trash()
+        else:
+            # 兼容旧版命令面板的动作名
+            legacy = {
+                "quick_expense": "expense",
+                "quick_timer": "time",
+                "quick_schedule": "schedule",
+            }
+            if action in legacy:
+                self.quick_add(legacy[action])
+
+    def _start_template(self, raw_id: str) -> None:
+        """命令面板里用常用活动模板一键开始计时。"""
+        try:
+            template_id = int(raw_id)
+        except ValueError:
+            return
+        template = next(
+            (item for item in self.services.templates.list() if item.id == template_id), None
+        )
+        if template is None:
+            self.context.toast("这个模板已被删除", "error")
+            return
+        try:
+            self.services.templates.start(template, self.services.time)
+        except ValueError as exc:
+            self.context.toast(str(exc), "error")
+            return
+        self.context.notify(f"已开始计时 · {template.name}")
+        self.go_to("time", self.context.current_date)
+
+    def _backup_now(self) -> None:
+        try:
+            path = self.services.backup.backup_now()
+        except Exception as exc:
+            self.context.toast(f"备份失败：{exc}", "error")
+            return
+        self.context.toast(f"已备份：{path.name}", "success")
+
+    def _quick_diary(self, keyword: str = "") -> None:
+        self.go_to("diary", self.context.current_date)
+        page = self.pages.get("diary")
+        if keyword and page is not None and hasattr(page, "prefill_title"):
+            page.prefill_title(keyword)
 
     def _jump_to_hit(self, hit) -> None:
         day = pd(hit.day) if hit.day else today()
+        self.context.set_date(day)
         if hit.kind == "time":
-            self.pages["time"].set_date(day)
-            self.navigate("time")
+            self.go_to("time", day)
         elif hit.kind == "expense":
-            self.pages["expense"].focus_keyword(day, hit.keyword)
-            self.navigate("expense")
+            self.go_to("expense", day, keyword=hit.keyword or "")
         elif hit.kind == "schedule":
             page = self.pages["calendar"]
             occurrence = next(
@@ -326,12 +397,12 @@ class MainWindow(QMainWindow):
             if occurrence is not None:
                 page.open_occurrence(occurrence)
             else:
-                page.focus_date(day)
+                page.set_date(day, focus=True)
             self.navigate("calendar")
         elif hit.kind == "diary":
-            self.open_diary(day)
+            self.go_to("diary", day)
         elif hit.kind == "habit":
-            self.navigate("habit")
+            self.go_to("habit", day)
 
     def show_reminder(self, reminder) -> None:
         self.banner.show_reminder(reminder)
@@ -437,15 +508,24 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     # ------------------------------------------------------------ 导航
-    def navigate(self, key: str) -> None:
+    DATE_PAGES = frozenset({"dashboard", "time", "expense", "calendar", "diary", "habit"})
+
+    def navigate(self, key: str, record: bool = True) -> None:
         page = self.pages.get(key)
         if page is None:
             return
+        if self.context.sync_dates and key in self.DATE_PAGES:
+            self._apply_day(page, key, self.context.current_date)
         self.stack.setCurrentWidget(page)
         button = self.nav_buttons.get(key)
         if button and not button.isChecked():
             button.setChecked(True)
+        changed = key != self.current_key
         self.current_key = key
+        if record and changed:
+            self._history = self._history[: self._history_index + 1]
+            self._history.append(key)
+            self._history_index = len(self._history) - 1
         try:
             self.services.preferences.last_page = key
         except Exception:
@@ -458,16 +538,84 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             self.context.toast(f"打开页面失败：{exc}", "error")
 
-    def open_dashboard(self, day) -> None:
-        page = self.pages["dashboard"]
+    def navigate_back(self) -> None:
+        if self._history_index > 0:
+            self._history_index -= 1
+            self.navigate(self._history[self._history_index], record=False)
+
+    def navigate_forward(self) -> None:
+        if self._history_index + 1 < len(self._history):
+            self._history_index += 1
+            self.navigate(self._history[self._history_index], record=False)
+
+    def _apply_day(
+        self,
+        page,
+        key: str,
+        day,
+        keyword: str | None = None,
+        focus: bool = False,
+    ) -> None:
+        """把「正在查看的日期」应用到目标页；刷新统一交给 navigate/on_show。"""
+        if key == "expense":
+            if keyword is not None:
+                page.focus_keyword(day, keyword)
+            elif (page.year, page.month) != (day.year, day.month):
+                page.year, page.month = day.year, day.month
+                page.month_nav.set_month(day.year, day.month)
+            return
+        if key == "calendar":
+            page.set_date(day, focus=focus)
+            return
+        if key not in self.DATE_PAGES:
+            return
+        if getattr(page, "current_date", None) == day:
+            return
+        if key == "diary":
+            try:
+                page.flush()
+            except Exception:
+                pass
         page.set_date(day)
-        self.navigate("dashboard")
+
+    def go_to(self, key: str, day=None, keyword: str = "") -> None:
+        """带日期/关键词的跨页跳转：先设全局日期锚点，再打开目标页。"""
+        page = self.pages.get(key)
+        if page is None:
+            return
+        if day is not None:
+            self.context.set_date(day)
+            self._apply_day(
+                page,
+                key,
+                day,
+                keyword=keyword if key == "expense" else None,
+                focus=True,
+            )
+        self.navigate(key)
+
+    def go_today(self) -> None:
+        """一键回到今天：全局日期锚点 + 当前页同步 + 轻提示。"""
+        day = today()
+        self.context.set_date(day)
+        page = self.pages.get(self.current_key)
+        if page is not None:
+            self._apply_day(
+                page,
+                self.current_key,
+                day,
+                keyword="" if self.current_key == "expense" else None,
+                focus=True,
+            )
+            self._safe_refresh(page)
+        self.context.toast(f"已回到今天 · {human_date(day)}", "info")
+
+    # 兼容既有调用（页面、托盘、日历）
+    def open_dashboard(self, day) -> None:
+        self.go_to("dashboard", day)
 
     def open_diary(self, day) -> None:
-        page = self.pages["diary"]
-        page.flush()
-        page.set_date(day)
-        self.navigate("diary")
+        self.go_to("diary", day)
 
     # ------------------------------------------------------------ 生命周期
     def resizeEvent(self, event):

@@ -90,8 +90,11 @@ class DashboardPage(ScrollPage):
         active_layout.addWidget(self.active_hint)
         active_layout.addStretch(1)
         self.active_open_btn = make_button("查看", "Ghost")
-        self.active_open_btn.clicked.connect(lambda: self.context.navigate("time"))
+        self.active_open_btn.clicked.connect(lambda: self._open_module("time"))
         active_layout.addWidget(self.active_open_btn)
+        self.active_pause_btn = make_button("暂停", "Ghost")
+        self.active_pause_btn.clicked.connect(self._toggle_active_timer)
+        active_layout.addWidget(self.active_pause_btn)
         self.active_stop_btn = make_button("结束并保存", "Secondary", "stop")
         self.active_stop_btn.setFixedHeight(30)
         self.active_stop_btn.clicked.connect(self._stop_active_timer)
@@ -106,12 +109,14 @@ class DashboardPage(ScrollPage):
 
         # 四张核心指标卡（宽度不足时自动折成 2×2）
         self._stat_cards = [
-            StatCard("时间记录", "clock", theme.PRIMARY),
-            StatCard("花销", "wallet", "#F5A623"),
-            StatCard("今日日程", "calendar", theme.PURPLE),
-            StatCard("习惯打卡", "check", "#2FA8A0"),
+            StatCard("时间记录", "clock", theme.PRIMARY, clickable=True),
+            StatCard("花销", "wallet", "#F5A623", clickable=True),
+            StatCard("今日日程", "calendar", theme.PURPLE, clickable=True),
+            StatCard("习惯打卡", "check", "#2FA8A0", clickable=True),
         ]
         self.time_card, self.money_card, self.schedule_card, self.habit_card = self._stat_cards
+        for card, target in zip(self._stat_cards, ("time", "expense", "calendar", "habit")):
+            card.clicked.connect(lambda key=target: self._open_module(key))
         self.stats_host = QWidget()
         self.stats_grid = QGridLayout(self.stats_host)
         self.stats_grid.setContentsMargins(0, 0, 0, 0)
@@ -126,7 +131,7 @@ class DashboardPage(ScrollPage):
         self.time_card_body = Card()
         time_head = SectionHeader("时间分配", "按活动类别统计当日投入")
         view_time = make_button("时间记录", "Ghost", "chevron-right")
-        view_time.clicked.connect(lambda: self.context.navigate("time"))
+        view_time.clicked.connect(lambda: self._open_module("time"))
         time_head.actions.addWidget(view_time)
         self.time_card_body.body.addWidget(time_head)
         time_body = QHBoxLayout()
@@ -134,6 +139,7 @@ class DashboardPage(ScrollPage):
         self.donut = DonutChart()
         self.donut.setMinimumWidth(180)
         self.donut.setMaximumWidth(210)
+        self.donut.clicked.connect(lambda _name: self._open_module("time"))
         time_body.addWidget(self.donut)
         self.legend_box = QVBoxLayout()
         self.legend_box.setSpacing(9)
@@ -148,7 +154,7 @@ class DashboardPage(ScrollPage):
         self.schedule_card_body = Card()
         schedule_head = SectionHeader("日程", "点击圆圈标记完成")
         view_calendar = make_button("日历", "Ghost", "chevron-right")
-        view_calendar.clicked.connect(lambda: self.context.navigate("calendar"))
+        view_calendar.clicked.connect(lambda: self._open_module("calendar"))
         schedule_head.actions.addWidget(view_calendar)
         self.schedule_card_body.body.addWidget(schedule_head)
         self.schedule_list = QVBoxLayout()
@@ -170,7 +176,7 @@ class DashboardPage(ScrollPage):
         self.habit_card_body = Card()
         habit_head = SectionHeader("习惯", "每天一点点")
         view_habits = make_button("全部习惯", "Ghost", "chevron-right")
-        view_habits.clicked.connect(lambda: self.context.navigate("habit"))
+        view_habits.clicked.connect(lambda: self._open_module("habit"))
         habit_head.actions.addWidget(view_habits)
         self.habit_card_body.body.addWidget(habit_head)
         self.habit_list = QVBoxLayout()
@@ -258,15 +264,29 @@ class DashboardPage(ScrollPage):
             self._apply_responsive()
 
     # ------------------------------------------------------------ 交互
+    def _open_module(self, key: str) -> None:
+        """概览上的所有「去看看」动作都带上当前日期，避免跳过去后日期漂移。"""
+        day = self.current_date
+        if key == "time":
+            self.context.open_time(day)
+        elif key == "expense":
+            self.context.open_expense(day)
+        elif key == "calendar":
+            self.context.open_calendar(day)
+        elif key == "habit":
+            self.context.open_habit(day)
+        elif key == "stats":
+            self.context.open_stats()
+
     def set_date(self, day: date) -> None:
         self.current_date = day
-        self.date_nav.blockSignals(True)
+        self.context.set_date(day)
         self.date_nav.set_date(day)
-        self.date_nav.blockSignals(False)
         self.refresh()
 
     def _on_date_changed(self, value: date) -> None:
         self.current_date = value
+        self.context.set_date(value)
         self.refresh()
 
     def _show_quick_menu(self) -> None:
@@ -368,6 +388,22 @@ class DashboardPage(ScrollPage):
         self.active_dot.setStyleSheet(
             f"color: {theme.PRIMARY if state.running else theme.MUTED}; font-size: 15px;"
         )
+        self.active_pause_btn.setText("暂停" if state.running else "继续")
+
+    def _toggle_active_timer(self) -> None:
+        try:
+            state = self.services.time.timer_state()
+            if state.running:
+                self.services.time.pause_timer()
+                message = "计时已暂停"
+            else:
+                self.services.time.resume_timer()
+                message = "计时已继续"
+        except ValueError as exc:
+            self.context.toast(str(exc), "error")
+            return
+        self.context.notify(message)
+        self._refresh_active()
 
     def _stop_active_timer(self) -> None:
         try:
@@ -491,7 +527,10 @@ class DashboardPage(ScrollPage):
         clear_layout(self.schedule_list)
         if not occurrences:
             self.schedule_list.addWidget(
-                EmptyState("还没有日程", "把要做的事安排到这一天", "calendar")
+                EmptyState(
+                    "还没有日程", "把要做的事安排到这一天", "calendar",
+                    action_text="添加日程", on_action=self._add_schedule,
+                )
             )
             return
         for occurrence in occurrences[:4]:
@@ -563,7 +602,12 @@ class DashboardPage(ScrollPage):
 
         clear_layout(self.habit_list)
         if not habits:
-            self.habit_list.addWidget(EmptyState("还没有打卡项目", "从一个小习惯开始", "check"))
+            self.habit_list.addWidget(
+                EmptyState(
+                    "还没有打卡项目", "从一个小习惯开始", "check",
+                    action_text="新建习惯", on_action=self._quick_habit,
+                )
+            )
             return
         for habit in habits[:4]:
             row = QWidget()

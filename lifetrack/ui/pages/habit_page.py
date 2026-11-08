@@ -71,13 +71,23 @@ class HabitPage(ScrollPage):
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(10)
         self.content.addWidget(self.grid_host)
-        self.empty = EmptyState("还没有打卡项目", "从阅读、运动或早睡开始建立第一个习惯", "check")
+        self.empty = EmptyState(
+            "还没有打卡项目", "从阅读、运动或早睡开始建立第一个习惯", "check",
+            action_text="新建习惯", on_action=self._add_habit,
+        )
         self.content.addWidget(self.empty)
         self.content.addStretch(1)
 
     # ------------------------------------------------------------ 交互
+    def set_date(self, day: date) -> None:
+        """供跨页跳转使用：只改状态，由 navigate/on_show 统一刷新。"""
+        self.current_date = day
+        self.context.set_date(day)
+        self.date_nav.set_date(day)
+
     def _on_date_changed(self, day: date) -> None:
         self.current_date = day
+        self.context.set_date(day)
         self.refresh()
 
     def _add_habit(self) -> None:
@@ -130,7 +140,12 @@ class HabitPage(ScrollPage):
 
         clear_layout(self.habit_rows)
         if not habits:
-            self.habit_rows.addWidget(EmptyState("还没有打卡项目", "点击右上角「新建习惯」开始", "check"))
+            self.habit_rows.addWidget(
+                EmptyState(
+                    "还没有打卡项目", "从一个小习惯开始", "check",
+                    action_text="新建习惯", on_action=self._add_habit,
+                )
+            )
         else:
             for habit in habits:
                 self.habit_rows.addWidget(self._habit_row(habit))

@@ -41,10 +41,14 @@ class QuickAddDialog(QDialog):
         parent=None,
         initial_date: date | None = None,
         mode: str = "expense",
+        keyword: str = "",
     ):
         super().__init__(parent)
         self.services = services
-        self.mode = mode
+        # 命令面板的「开始计时」用的是 timer；真实表单只有 expense/time/schedule 三态。
+        mode = {"timer": "time"}.get(mode, mode)
+        self.mode = mode if mode in dict(MODES) else "expense"
+        self.keyword = keyword.strip()
         self.saved_kind = ""
         self.saved_id: int | None = None
         self.initial_date = initial_date or date.today()
@@ -114,8 +118,10 @@ class QuickAddDialog(QDialog):
         footer.addWidget(self.save_btn)
         outer.addLayout(footer)
 
-        self._set_mode(mode)
+        self._set_mode(self.mode)
         self._refresh_categories()
+        if self.keyword:
+            self._prefill_keyword()
 
     # ------------------------------------------------------------ 页面
     def _build_expense_page(self) -> QWidget:
@@ -265,6 +271,19 @@ class QuickAddDialog(QDialog):
     # ------------------------------------------------------------ 状态
     def _on_mode(self, button) -> None:
         self._set_mode(button.property("mode"))
+        if self.keyword:
+            self._prefill_keyword(only_if_empty=True)
+
+    def _prefill_keyword(self, only_if_empty: bool = False) -> None:
+        """命令面板「无结果直接新建」时，把搜索词带进表单。"""
+        targets = {
+            "expense": self.expense_note,
+            "time": self.time_title,
+            "schedule": self.schedule_title,
+        }
+        edit = targets.get(self.mode)
+        if edit is not None and (not only_if_empty or not edit.text().strip()):
+            edit.setText(self.keyword)
 
     def _set_mode(self, mode: str) -> None:
         self.mode = mode

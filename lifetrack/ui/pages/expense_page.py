@@ -121,12 +121,18 @@ class ExpensePage(ScrollPage):
 
         stats = QHBoxLayout()
         stats.setSpacing(10)
-        self.month_card = StatCard("本月支出", "wallet", "#F5A623")
-        self.budget_card = StatCard("预算剩余", "target", theme.PRIMARY)
-        self.today_card = StatCard("今日支出", "sun", "#2FA8A0")
-        self.count_card = StatCard("本月笔数", "chart", "#7C5CFC")
+        self.month_card = StatCard("本月支出", "wallet", "#F5A623", clickable=True)
+        self.budget_card = StatCard("预算剩余", "target", theme.PRIMARY, clickable=True)
+        self.today_card = StatCard("今日支出", "sun", "#2FA8A0", clickable=True)
+        self.count_card = StatCard("本月笔数", "chart", "#7C5CFC", clickable=True)
         for card in (self.month_card, self.budget_card, self.today_card, self.count_card):
             stats.addWidget(card, 1)
+        self.month_card.clicked.connect(self.context.open_stats)
+        self.budget_card.clicked.connect(self._edit_budget)
+        self.today_card.clicked.connect(
+            lambda: self.context.open_dashboard(self.context.current_date)
+        )
+        self.count_card.clicked.connect(self.context.open_stats)
         self.content.addLayout(stats)
 
         # 快捷记账
@@ -233,7 +239,10 @@ class ExpensePage(ScrollPage):
         self.table.doubleClicked.connect(self._edit_selected)
         self.table.itemSelectionChanged.connect(self._sync_actions)
         self.table_card.body.addWidget(self.table)
-        self.empty = EmptyState("本月还没有花销", "把第一笔支出记下来，统计会自动生成", "wallet")
+        self.empty = EmptyState(
+            "本月还没有花销", "把第一笔支出记下来，统计会自动生成", "wallet",
+            action_text="记一笔", on_action=self._add_expense,
+        )
         self.table_card.body.addWidget(self.empty)
         self.content.addWidget(self.table_card)
         self.content.addStretch(1)

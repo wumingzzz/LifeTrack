@@ -179,6 +179,18 @@ class SettingsPage(ScrollPage):
                 wrap=True,
             )
         )
+        self.sync_date_check = CheckBox("切换页面时同步日期")
+        self.sync_date_check.setChecked(self.services.preferences.sync_page_dates)
+        self.sync_date_check.toggled.connect(self._toggle_sync_dates)
+        reminder_card.body.addWidget(self.sync_date_check)
+        reminder_card.body.addWidget(
+            make_label(
+                "开启后，在概览、时间、日历、日记等页面间切换会保持同一天；"
+                "Ctrl+T 可随时回到今天，Alt+← / Alt+→ 可后退/前进到上一个页面。",
+                "Muted",
+                wrap=True,
+            )
+        )
         tools_row = QHBoxLayout()
         tools_row.setSpacing(8)
         self.trash_btn = make_button("回收站", "Secondary", "inbox")
@@ -347,6 +359,11 @@ class SettingsPage(ScrollPage):
         else:
             hint = "每次关闭窗口都会询问：退出还是驻留后台"
         self.context.toast(hint)
+
+    def _toggle_sync_dates(self, checked: bool) -> None:
+        self.services.preferences.sync_page_dates = checked
+        self.context.sync_dates = checked
+        self.context.toast("已开启跨页日期联动" if checked else "各页面将各自记住日期")
 
     def _toggle_autostart(self, checked: bool) -> None:
         try:

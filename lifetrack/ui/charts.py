@@ -8,8 +8,8 @@ import html
 import math
 from datetime import date, datetime
 
-from PyQt5.QtCore import QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetrics, QPainter, QPen
 from PyQt5.QtWidgets import QSizePolicy, QToolTip, QWidget
 
 from . import theme
@@ -23,14 +23,21 @@ def _font(size: int = 11, weight: int = QFont.Normal) -> QFont:
 
 
 class DonutChart(QWidget):
+    """环形图：点击某个扇区可下钻到对应分类的明细。"""
+
+    clicked = pyqtSignal(str)  # 分类名
+
     def __init__(self, parent=None, thickness_ratio: float = 0.16):
         super().__init__(parent)
         self._items: list[tuple[str, float, str]] = []
+        self._slices: list[tuple[str, float, float]] = []  # (名称, 起始角, 结束角)
         self._center_title = ""
         self._center_sub = ""
         self._thickness_ratio = thickness_ratio
         self.setMinimumHeight(190)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMouseTracking(True)
+        self.setCursor(QCursor(Qt.PointingHandCursor))
 
     def set_data(
         self,
@@ -39,9 +46,54 @@ class DonutChart(QWidget):
         center_sub: str = "",
     ) -> None:
         self._items = [(name, float(value), color) for name, value, color in items if value > 0]
+        total = sum(value for _, value, _ in self._items)
+        angle = 90.0
+        self._slices = []
+        if total > 0:
+            for name, value, _color in self._items:
+                span = value / total * 360.0
+                self._slices.append((name, angle - span, angle))
+                angle -= span
         self._center_title = center_title
         self._center_sub = center_sub
         self.update()
+
+    def _slice_at(self, pos) -> str | None:
+        if not self._slices:
+            return None
+        side = min(self.width(), self.height()) - 8
+        if side <= 0:
+            return None
+        thickness = max(10.0, side * self._thickness_ratio)
+        cx, cy = self.width() / 2, self.height() / 2
+        dx, dy = pos.x() - cx, cy - pos.y()  # Qt 的 y 轴向下，转成数学坐标
+        radius = math.hypot(dx, dy)
+        ring = (side - thickness) / 2
+        if abs(radius - ring) > thickness / 2 + 4:
+            return None
+        degrees = math.degrees(math.atan2(dy, dx))
+        for name, low, high in self._slices:
+            if (degrees - low) % 360 <= high - low:
+                return name
+        return None
+
+    def mouseMoveEvent(self, event):
+        name = self._slice_at(event.pos())
+        if name:
+            value = next((v for n, v, _ in self._items if n == name), 0)
+            QToolTip.showText(
+                event.globalPos(), html.escape(f"{name}：{value:g}（点击查看明细）"), self
+            )
+        else:
+            QToolTip.hideText()
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            name = self._slice_at(event.pos())
+            if name:
+                self.clicked.emit(name)
+        super().mouseReleaseEvent(event)
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -84,6 +136,10 @@ class DonutChart(QWidget):
 
 
 class BarChart(QWidget):
+    """柱状图：点击某根柱子可下钻到那一天/那个月的明细。"""
+
+    clicked = pyqtSignal(int)  # 数据索引
+
     def __init__(self, parent=None, color: str = theme.PRIMARY, value_formatter=None):
         super().__init__(parent)
         self._values: list[tuple[str, float]] = []
@@ -94,6 +150,7 @@ class BarChart(QWidget):
         self._max_override: float | None = None
         self.setMinimumHeight(170)
         self.setMouseTracking(True)
+        self.setCursor(QCursor(Qt.PointingHandCursor))
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
     def set_data(
@@ -169,12 +226,31 @@ class BarChart(QWidget):
             label, value = self._values[index]
             tip = self._labels[index] if index < len(self._labels) and self._labels[index] else label
             QToolTip.showText(
-                event.globalPos(), html.escape(f"{tip}：{self._formatter(value)}"), self
+                event.globalPos(),
+                html.escape(f"{tip}：{self._formatter(value)}（点击查看明细）"),
+                self,
             )
         else:
             if self._hover != -1:
                 self._hover = -1
                 self.update()
+
+    def _index_at(self, pos) -> int:
+        if not self._values:
+            return -1
+        plot = self._geometry()
+        slot = plot.width() / len(self._values)
+        if slot <= 0 or not (plot.top() - 6 <= pos.y() <= plot.bottom() + 22):
+            return -1
+        index = int((pos.x() - plot.left()) // slot)
+        return index if 0 <= index < len(self._values) else -1
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            index = self._index_at(event.pos())
+            if index >= 0:
+                self.clicked.emit(index)
+        super().mouseReleaseEvent(event)
 
     def leaveEvent(self, event):
         self._hover = -1
@@ -183,12 +259,24 @@ class BarChart(QWidget):
 
 
 class HBarChart(QWidget):
+    """横向排行：点击某一行可下钻到该分类的明细。"""
+
+    clicked = pyqtSignal(int)  # 行索引
+
     def __init__(self, parent=None, value_formatter=None, label_width: int = 64):
         super().__init__(parent)
         self._rows: list[tuple[str, float, str]] = []
         self._formatter = value_formatter or (lambda value: f"{value:g}")
         self._label_width = label_width
+        self.setCursor(QCursor(Qt.PointingHandCursor))
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            index = int(event.pos().y() // 34)
+            if 0 <= index < len(self._rows):
+                self.clicked.emit(index)
+        super().mouseReleaseEvent(event)
 
     def set_data(self, rows: list[tuple[str, float, str]]) -> None:
         self._rows = [(name, float(value), color) for name, value, color in rows]

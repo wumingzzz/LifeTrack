@@ -217,10 +217,18 @@ class DiaryPage(BasePage):
         self._select_current_in_list()
 
     def _on_date_changed(self, day: date) -> None:
+        self.context.set_date(day)
         self.load_date(day)
 
     def set_date(self, day: date) -> None:
+        self.context.set_date(day)
         self.load_date(day)
+
+    def prefill_title(self, text: str) -> None:
+        """命令面板「用关键词写日记」：只填空白标题，不覆盖已写内容。"""
+        if not self.title_edit.text().strip():
+            self.title_edit.setText(text)
+            self._on_edit()
 
     # ------------------------------------------------------------ 保存
     def _on_composition_finished(self) -> None:

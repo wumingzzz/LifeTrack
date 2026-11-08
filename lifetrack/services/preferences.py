@@ -91,6 +91,16 @@ class PreferencesService:
     def trash_retention_days(self) -> int:
         return max(1, self.repo.get_int("trash_retention_days", 30))
 
+    # ------------------------------------------------------------ 交互
+    @property
+    def sync_page_dates(self) -> bool:
+        """切换页面时是否让目标页跟随全局日期锚点。"""
+        return self.repo.get_bool("sync_page_dates", True)
+
+    @sync_page_dates.setter
+    def sync_page_dates(self, value: bool) -> None:
+        self.repo.set("sync_page_dates", bool(value))
+
     # ------------------------------------------------------------ 窗口状态
     @property
     def window_geometry(self) -> str:

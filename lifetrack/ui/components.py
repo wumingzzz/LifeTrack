@@ -162,15 +162,24 @@ class ClickableCard(Card):
 
 
 class StatCard(Card):
+    """可下钻的指标卡：点击后跳到对应模块的明细页。"""
+
+    clicked = pyqtSignal()
+
     def __init__(
         self,
         title: str,
         icon_name: str = "chart",
         accent: str = theme.PRIMARY,
         parent=None,
+        clickable: bool = False,
     ):
         super().__init__(parent, padding=(14, 11, 14, 11), spacing=4)
         self.accent = accent
+        self._clickable = clickable
+        if clickable:
+            self.setCursor(QCursor(Qt.PointingHandCursor))
+            self.setToolTip("点击查看对应模块的明细")
         # 顶部品牌色细条：让同类统计卡在视觉上有色彩层次
         self.setStyleSheet(f"QFrame#Card {{ border-top: 2px solid {accent}; }}")
         top = QHBoxLayout()
@@ -221,6 +230,11 @@ class StatCard(Card):
             self.badge.setStyleSheet(f"background: {rgba(accent, 0.11)}; border-radius: 14px;")
         self.badge.setPixmap(icons.icon_pixmap(icon_name, self.accent, 19))
 
+    def mouseReleaseEvent(self, event):
+        if self._clickable and event.button() == Qt.LeftButton:
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
+
 
 class SectionHeader(QWidget):
     def __init__(self, title: str, subtitle: str = "", parent=None):
@@ -260,7 +274,17 @@ class PageHeader(QWidget):
 
 
 class EmptyState(QWidget):
-    def __init__(self, title: str, hint: str = "", icon_name: str = "book", parent=None):
+    """空状态：一句事实 + 一句引导 + 一个就地可点的主行动按钮。"""
+
+    def __init__(
+        self,
+        title: str,
+        hint: str = "",
+        icon_name: str = "book",
+        parent=None,
+        action_text: str = "",
+        on_action=None,
+    ):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 26, 20, 26)
@@ -277,6 +301,11 @@ class EmptyState(QWidget):
         self.hint_label = make_label(hint, "Muted", wrap=True)
         self.hint_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.hint_label)
+        self.action_btn = None
+        if action_text and on_action is not None:
+            self.action_btn = make_button(action_text, "Primary", "plus", "#FFFFFF")
+            self.action_btn.clicked.connect(on_action)
+            layout.addWidget(self.action_btn, 0, Qt.AlignHCenter)
         layout.addStretch(1)
 
     def set_text(self, title: str, hint: str = "") -> None:

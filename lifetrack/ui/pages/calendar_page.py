@@ -401,10 +401,12 @@ class CalendarPage(BasePage):
 
     def _go_today(self) -> None:
         self.selected = date.today()
+        self.context.set_date(self.selected)
         self.year, self.month = self.selected.year, self.selected.month
         self.refresh()
 
     def _select_date(self, day: date) -> None:
+        self.context.set_date(day)
         self.selected = day
         if day.month != self.month or day.year != self.year:
             self.year, self.month = day.year, day.month
@@ -415,6 +417,7 @@ class CalendarPage(BasePage):
 
     def _open_week_day(self, day: date) -> None:
         """周视图点击某一天时进入该天的日视图，便于查看细节。"""
+        self.context.set_date(day)
         self.selected = day
         self.year, self.month = day.year, day.month
         self.view_mode = "day"
@@ -438,13 +441,21 @@ class CalendarPage(BasePage):
         self.context.notify("已标记完成" if status == "done" else "已恢复待完成")
         self.refresh()
 
+    def set_date(self, day: date, focus: bool = False) -> None:
+        """跨页联动/搜索跳转共用：同步选中日期，focus=True 时进入日视图。"""
+        self.context.set_date(day)
+        self.selected = day
+        if focus:
+            self.year, self.month = day.year, day.month
+            self.view_mode = "day"
+            for button in self.segments.buttons():
+                button.setChecked(button.property("mode") == "day")
+        elif day.month != self.month or day.year != self.year:
+            self.year, self.month = day.year, day.month
+
     def focus_date(self, day: date) -> None:
         """供全局搜索跳转使用：选中当天并进入日视图。"""
-        self.selected = day
-        self.year, self.month = day.year, day.month
-        self.view_mode = "day"
-        for button in self.segments.buttons():
-            button.setChecked(button.property("mode") == "day")
+        self.set_date(day, focus=True)
 
     def open_occurrence(self, occurrence: Occurrence) -> None:
         """从提醒/托盘跳转到某次日程：进入日视图并选中当天。"""
@@ -563,7 +574,10 @@ class CalendarPage(BasePage):
         self.day_view_layout.addWidget(make_label("当日日程", "Caption"))
         if not occurrences:
             self.day_view_layout.addWidget(
-                EmptyState("这一天没有日程", "点击右上角「新建日程」安排一天", "calendar")
+                EmptyState(
+                    "这一天没有日程", "直接在这一天安排点什么", "calendar",
+                    action_text="添加日程", on_action=self._add_schedule,
+                )
             )
         else:
             for occurrence in occurrences:
@@ -727,7 +741,10 @@ class CalendarPage(BasePage):
         occurrences = [o for o in self.services.schedule.day_occurrences(day) if o.status != "cancelled"]
         if not occurrences:
             self.side_schedules.addWidget(
-                EmptyState("这一天是空的", "可以添加日程，或写一篇日记", "calendar")
+                EmptyState(
+                    "这一天是空的", "写篇日记，把今天记下来", "calendar",
+                    action_text="写日记", on_action=lambda: self.context.open_diary(self.selected),
+                )
             )
         else:
             for occurrence in occurrences:
