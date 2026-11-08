@@ -10,6 +10,7 @@ build/
 dist/
 *.spec
 !LifeTrack.spec
+/*.zip
 
 # 本地数据与预览
 demo_data/
