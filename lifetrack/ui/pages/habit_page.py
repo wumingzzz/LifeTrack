@@ -245,7 +245,7 @@ class HabitPage(ScrollPage):
             habit.id, self.current_date - timedelta(days=29), self.current_date
         )
         rate_row = QHBoxLayout()
-        rate_row.addWidget(make_label("近 30 天完成率", "Muted"))
+        rate_row.addWidget(make_label("近 30 天完成率", "Caption"))
         rate_row.addStretch(1)
         rate_row.addWidget(make_label(f"{rate:.0f}%", size=12, weight=600, color=theme.TEXT))
         card.body.addLayout(rate_row)
@@ -266,7 +266,7 @@ class HabitPage(ScrollPage):
         heatmap.setMinimumHeight(132)
         card.body.addWidget(heatmap)
         footer = QHBoxLayout()
-        footer.addWidget(make_label("近 14 周打卡热力图", "Muted"))
+        footer.addWidget(make_label("近 14 周打卡热力图", "Caption"))
         footer.addStretch(1)
         footer.addWidget(make_label(f"最长连续 {self.services.habit.longest_streak(habit.id)} 天", "Muted"))
         card.body.addLayout(footer)

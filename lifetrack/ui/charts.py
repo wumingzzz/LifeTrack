@@ -120,7 +120,7 @@ class BarChart(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         plot = self._geometry()
-        painter.setFont(_font(10))
+        painter.setFont(_font(11))
         if not self._values or all(value <= 0 for _, value in self._values):
             painter.setPen(QColor(theme.MUTED))
             painter.setFont(_font(12))
@@ -152,7 +152,7 @@ class BarChart(QWidget):
                 painter.drawRoundedRect(QRectF(x, plot.bottom() - height, bar_width, height), 4, 4)
             if index % label_step == 0:
                 painter.setPen(QColor(theme.MUTED))
-                painter.setFont(_font(10))
+                painter.setFont(_font(11))
                 text_rect = QRectF(x - slot / 2 + bar_width / 2, plot.bottom() + 6, slot, 16)
                 painter.drawText(text_rect, Qt.AlignHCenter | Qt.AlignTop, label)
 
@@ -271,7 +271,7 @@ class TimelineBar(QWidget):
         bar = self._bar_rect()
         plan_bar = self._plan_rect()
 
-        painter.setFont(_font(10))
+        painter.setFont(_font(11))
         painter.setPen(QColor(theme.MUTED))
         painter.drawText(QRectF(0, 15, 40, 14), Qt.AlignRight | Qt.AlignVCenter, "计划")
         painter.drawText(QRectF(0, 40, 40, 14), Qt.AlignRight | Qt.AlignVCenter, "实际")
@@ -299,7 +299,7 @@ class TimelineBar(QWidget):
             painter.setBrush(QColor(color))
             painter.drawRoundedRect(QRectF(x1, bar.top(), width, bar.height()), 3, 3)
 
-        painter.setFont(_font(10))
+        painter.setFont(_font(11))
         painter.setPen(QColor(theme.MUTED))
         for hour in range(0, 25, 3):
             x = bar.left() + bar.width() * hour / 24
@@ -381,7 +381,7 @@ class HabitHeatmap(QWidget):
             if day.day <= 7:
                 month_labels[col] = f"{day.month} 月"
 
-        painter.setFont(_font(10))
+        painter.setFont(_font(11))
         for row, label in ((0, "一"), (2, "三"), (4, "五"), (6, "日")):
             painter.setPen(QColor(theme.MUTED))
             painter.drawText(QRectF(left - 22, top + row * (cell + gap), 18, cell), Qt.AlignCenter, label)
@@ -402,7 +402,7 @@ class HabitHeatmap(QWidget):
                 painter.setBrush(color)
                 painter.drawRoundedRect(QRectF(x, y, cell, cell), 3, 3)
 
-        painter.setFont(_font(10))
+        painter.setFont(_font(11))
         painter.setPen(QColor(theme.MUTED))
         for col, text in month_labels.items():
             painter.drawText(QPointF(left + col * (cell + gap), 11), text)

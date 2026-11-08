@@ -106,7 +106,7 @@ class DiaryPage(BasePage):
         )
         self.search_edit.textChanged.connect(lambda _text: self._search_timer.start())
         self.list_card.body.addWidget(self.search_edit)
-        self.list_caption = make_label("最近记录", "Muted")
+        self.list_caption = make_label("最近记录", "Caption")
         self.list_card.body.addWidget(self.list_caption)
         self.list_widget = QListWidget()
         self.list_widget.setSpacing(2)

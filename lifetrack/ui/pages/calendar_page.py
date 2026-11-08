@@ -366,7 +366,7 @@ class CalendarPage(BasePage):
         self.side_schedules.setSpacing(6)
         self.side_card.body.addLayout(self.side_schedules)
 
-        self.side_card.body.addWidget(make_label("当天记录", "Muted"))
+        self.side_card.body.addWidget(make_label("当天记录", "Caption"))
         self.side_diary = make_label("", "Secondary", wrap=True)
         self.side_card.body.addWidget(self.side_diary)
         self.side_habits = make_label("", "Secondary", wrap=True)
@@ -560,7 +560,7 @@ class CalendarPage(BasePage):
         clear_layout(self.day_view_layout)
         occurrences = self.services.schedule.day_occurrences(self.selected)
         occurrences = [o for o in occurrences if o.status != "cancelled"]
-        self.day_view_layout.addWidget(make_label("当日日程", "Muted"))
+        self.day_view_layout.addWidget(make_label("当日日程", "Caption"))
         if not occurrences:
             self.day_view_layout.addWidget(
                 EmptyState("这一天没有日程", "点击右上角「新建日程」安排一天", "calendar")

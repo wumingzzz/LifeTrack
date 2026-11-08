@@ -102,7 +102,7 @@ class TimePage(ScrollPage):
         week_panel = QVBoxLayout()
         week_panel.setContentsMargins(4, 4, 4, 4)
         week_panel.setSpacing(2)
-        self.week_title = make_label("近 7 天记录", "Muted")
+        self.week_title = make_label("近 7 天记录", "Caption")
         week_panel.addWidget(self.week_title)
         self.week_chart = BarChart(
             color=theme.PRIMARY, value_formatter=lambda value: format_minutes(int(value), compact=True)
@@ -159,7 +159,8 @@ class TimePage(ScrollPage):
 
         self.timer_display = QLabel("00:00:00")
         self.timer_display.setStyleSheet(
-            "font-size: 26px; font-weight: 700; color: {theme.TEXT}; letter-spacing: 1px;"
+            f'font-family: "Consolas", "Microsoft YaHei UI"; font-size: 26px; font-weight: 700;'
+            f" color: {theme.TEXT}; letter-spacing: 1px;"
         )
         self.timer_display.setAlignment(Qt.AlignCenter)
         self.timer_display.setMinimumWidth(130)
@@ -183,7 +184,7 @@ class TimePage(ScrollPage):
         # 常用活动模板：点一下直接开始计时
         template_row = QHBoxLayout()
         template_row.setSpacing(6)
-        template_row.addWidget(make_label("常用活动", "Muted"))
+        template_row.addWidget(make_label("常用活动", "Caption"))
         self.template_box = QHBoxLayout()
         self.template_box.setSpacing(6)
         template_row.addLayout(self.template_box)
@@ -379,7 +380,7 @@ class TimePage(ScrollPage):
         clear_layout(self.template_box)
         templates = self.services.templates.list()[:5]
         if not templates:
-            empty = make_button("新建常用活动，一键开始计时", "TinyGhost")
+            empty = make_button("新建常用活动，一键开始计时", "LinkAction", "plus", theme.PRIMARY_700)
             empty.clicked.connect(self._manage_templates)
             self.template_box.addWidget(empty)
             return

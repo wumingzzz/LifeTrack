@@ -103,7 +103,7 @@ class PaletteRow(QFrame):
         title = ElidedLabel(item.title)
         title.setStyleSheet(f"color: {theme.TEXT}; font-size: 13px; font-weight: 600;")
         subtitle = ElidedLabel(item.subtitle)
-        subtitle.setStyleSheet(f"color: {theme.MUTED}; font-size: 11px;")
+        subtitle.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
         if not item.subtitle:
             subtitle.setVisible(False)
         text_box.addWidget(title)

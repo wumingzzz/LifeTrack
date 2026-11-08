@@ -69,6 +69,7 @@ QLabel#H2 { font-size: 15px; font-weight: 600; color: $TEXT; }
 QLabel#H3 { font-size: 13px; font-weight: 600; color: $TEXT; }
 QLabel#Muted { color: $MUTED; font-size: 12px; }
 QLabel#Secondary { color: $TEXT_SECONDARY; font-size: 12px; }
+QLabel#Caption { color: $TEXT_SECONDARY; font-size: 13px; font-weight: 600; }
 QLabel#StatValue { font-size: 23px; font-weight: 700; color: $TEXT; }
 QLabel#StatValueSmall { font-size: 17px; font-weight: 700; color: $TEXT; }
 QLabel#ErrorText { color: $DANGER_TEXT; font-size: 12px; }
@@ -100,7 +101,8 @@ QPushButton#NavButton {
     text-align: left;
     padding: 7px 12px;
     border-radius: 8px;
-    font-size: 12px;
+    font-size: 13px;
+    font-weight: 500;
 }
 QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }
 QPushButton#NavButton:checked {
@@ -211,7 +213,7 @@ QPushButton#Chip {
     border-radius: 9px;
     padding: 6px 10px;
     color: $TEXT_SECONDARY;
-    font-size: 12px;
+    font-size: 13px;
 }
 QPushButton#Chip:hover { border-color: #C9D6F5; background: #F7F9FE; }
 QPushButton#Chip:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_700; font-weight: 600; }
@@ -226,13 +228,23 @@ QPushButton#TinyGhost {
     text-align: right;
 }
 QPushButton#TinyGhost:hover { color: $PRIMARY_700; text-decoration: underline; }
+QPushButton#LinkAction {
+    background: transparent;
+    border: none;
+    color: $PRIMARY_700;
+    padding: 2px 6px;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+}
+QPushButton#LinkAction:hover { color: $PRIMARY_600; text-decoration: underline; }
 QPushButton#TemplateChip {
     background: $SURFACE_ALT;
     border: 1px solid $BORDER;
     border-radius: 12px;
     padding: 7px 12px;
     color: $TEXT;
-    font-size: 12px;
+    font-size: 13px;
     text-align: left;
 }
 QPushButton#TemplateChip:hover { border-color: $PRIMARY; background: $PRIMARY_SOFT; }
