@@ -95,6 +95,17 @@ def main(argv: list[str] | None = None) -> int:
     minimized = "--minimized" in args
     if "--no-tray" in args:
         os.environ["LIFETRACK_NO_TRAY"] = "1"
+    if sys.platform == "win32":
+        # Windows 用 AppUserModelID 关联任务栏/托盘图标；缺失时打包后的程序
+        # 托盘图标可能不显示。必须在 QApplication 创建之前调用。
+        try:
+            import ctypes
+
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                f"{config.APP_NAME}.TrayIcon.1.0"
+            )
+        except Exception:
+            pass
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QApplication(args)
