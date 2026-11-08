@@ -1,7 +1,7 @@
 """主窗口：侧边导航 + 页面栈 + 全局轻提示。"""
 from __future__ import annotations
 
-from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtCore import QByteArray, QSize, Qt
 from PyQt5.QtGui import QIcon, QCursor, QKeySequence
 from PyQt5.QtWidgets import (
     QApplication,
@@ -20,10 +20,11 @@ from PyQt5.QtWidgets import (
 
 from .. import config
 from ..services import Services
-from ..utils import human_date, today
+from ..utils import human_date, pd, today
 from . import icons, theme
 from .components import ConfirmDialog, Dot, Toast, UndoBar, make_label
 from .context import AppContext
+from .dialogs.command_palette import CommandPalette
 from .dialogs.quick_add import QuickAddDialog
 from .pages.calendar_page import CalendarPage
 from .pages.dashboard import DashboardPage
@@ -34,6 +35,7 @@ from .pages.settings_page import SettingsPage
 from .pages.stats_page import StatsPage
 from .pages.time_page import TimePage
 from .tray import ReminderBanner, TrayController
+from .window_state import decode_geometry, encode_geometry
 
 NAV_ITEMS = [
     ("dashboard", "今日概览", "home", "日常"),
@@ -75,6 +77,8 @@ class MainWindow(QMainWindow):
         self.current_key = ""
         self._force_quit = False
         self._last_trash_id: int | None = None
+        self._restored_geometry = False
+        self._start_maximized = False
 
         self.setWindowTitle(f"{config.APP_NAME} · {config.APP_NAME_CN}")
         self.setWindowIcon(QIcon(icons.make_logo(64)))
@@ -84,7 +88,8 @@ class MainWindow(QMainWindow):
         self._connect()
         self._install_shortcuts()
         self.tray = TrayController(self)
-        self.navigate("dashboard")
+        self._restore_window_state()
+        self.navigate(self._initial_page())
         if self.tray.available:
             self.tray.start()
 
@@ -153,7 +158,32 @@ class MainWindow(QMainWindow):
         text_box.addWidget(make_label("生活轨迹 · 个人管理", "SidebarTagline"))
         brand.addLayout(text_box, 1)
         layout.addLayout(brand)
-        layout.addSpacing(20)
+        layout.addSpacing(16)
+
+        search_btn = QPushButton()
+        search_btn.setObjectName("SidebarSearch")
+        search_btn.setFixedHeight(34)
+        search_btn.setCursor(QCursor(Qt.PointingHandCursor))
+        search_btn.setToolTip("全局搜索（Ctrl+K）")
+        search_layout = QHBoxLayout(search_btn)
+        search_layout.setContentsMargins(9, 0, 8, 0)
+        search_layout.setSpacing(7)
+        search_icon = QLabel()
+        search_icon.setPixmap(icons.icon_pixmap("search", theme.SIDEBAR_TEXT, 14))
+        search_icon.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        search_layout.addWidget(search_icon)
+        search_text = QLabel("搜索记录")
+        search_text.setStyleSheet(f"color: {theme.SIDEBAR_TEXT}; font-size: 12px; background: transparent;")
+        search_text.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        search_layout.addWidget(search_text)
+        search_layout.addStretch(1)
+        search_hint = QLabel("Ctrl K")
+        search_hint.setStyleSheet(f"color: {theme.SIDEBAR_MUTED}; font-size: 10px; background: transparent;")
+        search_hint.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        search_layout.addWidget(search_hint)
+        search_btn.clicked.connect(self.open_search)
+        layout.addWidget(search_btn)
+        layout.addSpacing(12)
 
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
@@ -203,6 +233,8 @@ class MainWindow(QMainWindow):
 
         quick = QShortcut(QKeySequence("Ctrl+Shift+A"), self)
         quick.activated.connect(self.quick_add)
+        search = QShortcut(QKeySequence("Ctrl+K"), self)
+        search.activated.connect(self.open_search)
         undo = QShortcut(QKeySequence("Ctrl+Shift+Z"), self)
         undo.activated.connect(self.undo_last_delete)
         trash = QShortcut(QKeySequence("Ctrl+Shift+Backspace"), self)
@@ -247,6 +279,58 @@ class MainWindow(QMainWindow):
         if dialog.restored:
             self.context.notify()
 
+    # ------------------------------------------------------------ 全局搜索
+    def open_search(self) -> None:
+        dialog = CommandPalette(self.services, self)
+        dialog.exec_()
+        item = dialog.result_item
+        if item is None:
+            return
+        if item.hit is not None:
+            self._jump_to_hit(item.hit)
+        elif item.action:
+            self._run_palette_action(item.action)
+
+    def _run_palette_action(self, action: str) -> None:
+        if action.startswith("page:"):
+            self.navigate(action.split(":", 1)[1])
+        elif action == "quick_expense":
+            self.quick_add("expense")
+        elif action == "quick_timer":
+            self.quick_add("timer")
+        elif action == "quick_schedule":
+            self.quick_add("schedule")
+        elif action == "open_trash":
+            self.open_trash()
+
+    def _jump_to_hit(self, hit) -> None:
+        day = pd(hit.day) if hit.day else today()
+        if hit.kind == "time":
+            self.pages["time"].set_date(day)
+            self.navigate("time")
+        elif hit.kind == "expense":
+            self.pages["expense"].focus_keyword(day, hit.keyword)
+            self.navigate("expense")
+        elif hit.kind == "schedule":
+            page = self.pages["calendar"]
+            occurrence = next(
+                (
+                    item
+                    for item in self.services.schedule.day_occurrences(day)
+                    if item.schedule.id == hit.ref_id
+                ),
+                None,
+            )
+            if occurrence is not None:
+                page.open_occurrence(occurrence)
+            else:
+                page.focus_date(day)
+            self.navigate("calendar")
+        elif hit.kind == "diary":
+            self.open_diary(day)
+        elif hit.kind == "habit":
+            self.navigate("habit")
+
     def show_reminder(self, reminder) -> None:
         self.banner.show_reminder(reminder)
 
@@ -279,6 +363,71 @@ class MainWindow(QMainWindow):
     def show_toast(self, message: str, kind: str = "success") -> None:
         self.toast.show_message(message, kind)
 
+    # ------------------------------------------------------------ 窗口状态
+    def _initial_page(self) -> str:
+        last = self.services.preferences.last_page
+        return last if last in self.pages else "dashboard"
+
+    def _restore_window_state(self) -> None:
+        raw = decode_geometry(self.services.preferences.window_geometry)
+        if raw:
+            try:
+                restored = self.restoreGeometry(QByteArray(raw))
+            except Exception:
+                restored = False
+            if restored:
+                frame = self.frameGeometry()
+                visible = any(
+                    screen.availableGeometry().intersects(frame)
+                    for screen in QApplication.screens()
+                )
+                if visible:
+                    self._restored_geometry = True
+                    self._start_maximized = self.services.preferences.window_maximized
+                else:
+                    self._center_default()
+        if not self._restored_geometry:
+            self._start_maximized = False
+
+    def _center_default(self) -> None:
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            return
+        available = screen.availableGeometry()
+        width = min(1380, max(1080, available.width() - 80))
+        height = min(900, max(700, available.height() - 100))
+        self.resize(width, height)
+        self.move(
+            available.x() + max(0, (available.width() - width) // 2),
+            available.y() + max(0, (available.height() - height) // 2),
+        )
+
+    def present(self) -> None:
+        """显示窗口：有保存的几何就恢复，否则按屏幕大小居中。"""
+        if not self._restored_geometry:
+            self._center_default()
+        if self._start_maximized:
+            self.showMaximized()
+        else:
+            self.show()
+
+    def _save_window_state(self) -> None:
+        try:
+            self.services.preferences.window_geometry = encode_geometry(
+                bytes(self.saveGeometry())
+            )
+            self.services.preferences.window_maximized = self.isMaximized()
+        except Exception:
+            pass
+
+    def activate_from_second_instance(self) -> None:
+        """第二个实例启动时把已有窗口唤到前台，而不是再开一个。"""
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     # ------------------------------------------------------------ 导航
     def navigate(self, key: str) -> None:
         page = self.pages.get(key)
@@ -289,6 +438,10 @@ class MainWindow(QMainWindow):
         if button and not button.isChecked():
             button.setChecked(True)
         self.current_key = key
+        try:
+            self.services.preferences.last_page = key
+        except Exception:
+            pass
         try:
             if hasattr(page, "on_show"):
                 page.on_show()
@@ -321,8 +474,10 @@ class MainWindow(QMainWindow):
         self._force_quit = True
         self.close()
 
-    def shutdown(self) -> bool:
+    def shutdown(self, save_state: bool = True) -> bool:
         """保存日记、暂停计时、关闭数据库。返回是否可以退出。"""
+        if save_state:
+            self._save_window_state()
         diary = self.pages.get("diary")
         try:
             saved = diary.flush() if diary is not None else True

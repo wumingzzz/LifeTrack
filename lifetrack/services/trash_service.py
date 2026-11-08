@@ -33,3 +33,8 @@ class TrashService:
 
     def purge_restored(self) -> int:
         return self.repo.purge_restored()
+
+    def purge_expired(self, days: int) -> int:
+        """启动时清理过期条目；已恢复的墓碑也一并清掉。"""
+        self.repo.purge_restored()
+        return self.repo.purge_expired(days)

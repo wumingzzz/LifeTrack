@@ -68,3 +68,29 @@ class PreferencesService:
     @property
     def trash_retention_days(self) -> int:
         return max(1, self.repo.get_int("trash_retention_days", 30))
+
+    # ------------------------------------------------------------ 窗口状态
+    @property
+    def window_geometry(self) -> str:
+        """Base64 编码的 QMainWindow.saveGeometry()；空串表示没有保存过。"""
+        return self.repo.get("window_geometry", "")
+
+    @window_geometry.setter
+    def window_geometry(self, value: str) -> None:
+        self.repo.set("window_geometry", value or "")
+
+    @property
+    def window_maximized(self) -> bool:
+        return self.repo.get_bool("window_maximized", False)
+
+    @window_maximized.setter
+    def window_maximized(self, value: bool) -> None:
+        self.repo.set("window_maximized", bool(value))
+
+    @property
+    def last_page(self) -> str:
+        return self.repo.get("last_page", "")
+
+    @last_page.setter
+    def last_page(self, value: str) -> None:
+        self.repo.set("last_page", value or "")

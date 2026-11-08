@@ -324,6 +324,11 @@ class TimePage(ScrollPage):
             self.timer_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
 
     # ------------------------------------------------------------ 页面交互
+    def set_date(self, day: date) -> None:
+        """供全局搜索跳转使用：只改状态，由 navigate 统一刷新。"""
+        self.current_date = day
+        self.date_nav.set_date(day)
+
     def _on_date_changed(self, value: date) -> None:
         self.current_date = value
         self.refresh()

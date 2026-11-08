@@ -42,7 +42,7 @@ class BackupService:
             self._prune(keep=20)
         return target
 
-    def maybe_auto_backup(self, interval_hours: int = 72) -> Path | None:
+    def maybe_auto_backup(self, interval_hours: int = 24) -> Path | None:
         backups = self.managed_backups()
         if backups:
             newest = backups[0]

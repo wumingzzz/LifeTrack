@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
+    QSizePolicy,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -50,6 +51,8 @@ class SettingsPage(ScrollPage):
         data_card.body.addWidget(SectionHeader("数据与备份", "运行中勿直接复制 .db，请用内置备份"))
         path_label = make_label(str(config.DATA_DIR), "Secondary", wrap=True)
         path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        path_label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        path_label.setMinimumHeight(38)
         path_label.setStyleSheet(
             f"background: #F7F9FD; border: 1px solid {theme.BORDER_SOFT}; border-radius: 8px;"
             f"padding: 9px 12px; color: {theme.TEXT_SECONDARY}; font-size: 12px;"
@@ -122,6 +125,20 @@ class SettingsPage(ScrollPage):
         self.reminder_check.setChecked(self.services.preferences.reminders_enabled)
         self.reminder_check.toggled.connect(self._toggle_reminders)
         reminder_card.body.addWidget(self.reminder_check)
+
+        self.autostart_check = CheckBox("开机时自动启动（最小化到托盘）")
+        self.autostart_check.setVisible(self.services.autostart.supported())
+        if self.services.autostart.supported():
+            self.autostart_check.setChecked(self.services.autostart.is_enabled())
+            self.autostart_check.toggled.connect(self._toggle_autostart)
+            reminder_card.body.addWidget(self.autostart_check)
+            reminder_card.body.addWidget(
+                make_label(
+                    "开启后 Windows 登录时自动在托盘运行，日程提醒不再依赖手动打开。",
+                    "Muted",
+                    wrap=True,
+                )
+            )
 
         lead_row = QHBoxLayout()
         lead_row.setSpacing(8)
@@ -306,6 +323,19 @@ class SettingsPage(ScrollPage):
             if checked
             else "关闭窗口将直接退出程序，期间不会触发提醒"
         )
+
+    def _toggle_autostart(self, checked: bool) -> None:
+        try:
+            self.services.autostart.set_enabled(checked)
+        except Exception as exc:
+            self.context.toast(str(exc), "error")
+            self.autostart_check.blockSignals(True)
+            self.autostart_check.setChecked(not checked)
+            self.autostart_check.blockSignals(False)
+            return
+        if checked and not self.services.preferences.minimize_to_tray:
+            self.tray_check.setChecked(True)
+        self.context.notify("已开启开机自启" if checked else "已关闭开机自启")
 
     def _toggle_reminders(self, checked: bool) -> None:
         self.services.preferences.reminders_enabled = checked

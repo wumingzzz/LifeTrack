@@ -438,6 +438,14 @@ class CalendarPage(BasePage):
         self.context.notify("已标记完成" if status == "done" else "已恢复待完成")
         self.refresh()
 
+    def focus_date(self, day: date) -> None:
+        """供全局搜索跳转使用：选中当天并进入日视图。"""
+        self.selected = day
+        self.year, self.month = day.year, day.month
+        self.view_mode = "day"
+        for button in self.segments.buttons():
+            button.setChecked(button.property("mode") == "day")
+
     def open_occurrence(self, occurrence: Occurrence) -> None:
         """从提醒/托盘跳转到某次日程：进入日视图并选中当天。"""
         self.selected = occurrence.date_obj

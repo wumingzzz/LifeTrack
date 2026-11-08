@@ -31,7 +31,11 @@ class TrashDialog(QDialog):
         outer.setContentsMargins(24, 22, 24, 18)
         outer.setSpacing(12)
 
-        header = PageHeader("回收站", "删除的记录会先放在这里；恢复后统计会立即重新计算。")
+        header = PageHeader(
+            "回收站",
+            f"删除的记录先放在这里，保留 {services.preferences.trash_retention_days} 天后自动清理；"
+            "恢复后统计会立即重新计算。",
+        )
         self.count_label = make_label("", "Muted")
         header.actions.addWidget(self.count_label)
         outer.addWidget(header)

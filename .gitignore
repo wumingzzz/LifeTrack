@@ -16,6 +16,7 @@ demo_data/
 /screenshots/
 *.db
 *.db-wal
+startup_error.log
 *.db-shm
 
 # 编辑器

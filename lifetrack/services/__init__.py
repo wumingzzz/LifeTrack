@@ -10,17 +10,20 @@ from ..repo.expenses import BudgetRepo, ExpenseRepo
 from ..repo.habits import HabitRepo
 from ..repo.reminders import ReminderRepo
 from ..repo.schedules import ScheduleRepo
+from ..repo.search import SearchRepo
 from ..repo.settings import SettingsRepo
 from ..repo.templates import TemplateRepo
 from ..repo.time_entries import TimeEntryRepo
 from ..repo.trash import TrashRepo
 from .backup_service import BackupService
+from .autostart import AutostartService
 from .diary_service import DiaryService
 from .expense_service import ExpenseService
 from .habit_service import HabitService
 from .preferences import PreferencesService
 from .reminder_service import ReminderService
 from .schedule_service import ScheduleService
+from .search_service import SearchService
 from .stats_service import StatsService
 from .template_service import TemplateService
 from .time_service import TimeService
@@ -41,6 +44,7 @@ class Services:
     template_repo: TemplateRepo
     trash_repo: TrashRepo
     reminder_repo: ReminderRepo
+    search_repo: SearchRepo
     time: TimeService
     expense: ExpenseService
     schedule: ScheduleService
@@ -52,6 +56,8 @@ class Services:
     templates: TemplateService
     trash: TrashService
     reminders: ReminderService
+    search: SearchService
+    autostart: AutostartService
 
     @classmethod
     def create(cls, db_path=None) -> "Services":
@@ -67,6 +73,7 @@ class Services:
         template_repo = TemplateRepo(db)
         trash_repo = TrashRepo(db)
         reminder_repo = ReminderRepo(db)
+        search_repo = SearchRepo(db)
         preferences = PreferencesService(settings_repo)
 
         time_service = TimeService(time_repo, categories)
@@ -83,6 +90,8 @@ class Services:
         trash_service = TrashService(trash_repo)
         template_service = TemplateService(template_repo, categories)
         reminder_service = ReminderService(schedule_service, reminder_repo, preferences)
+        search_service = SearchService(search_repo)
+        autostart_service = AutostartService()
 
         # 删除统一进回收站（测试里也走同一条路径）
         for service in (time_service, expense_service, schedule_service, habit_service,
@@ -102,6 +111,7 @@ class Services:
             template_repo=template_repo,
             trash_repo=trash_repo,
             reminder_repo=reminder_repo,
+            search_repo=search_repo,
             time=time_service,
             expense=expense_service,
             schedule=schedule_service,
@@ -113,6 +123,8 @@ class Services:
             templates=template_service,
             trash=trash_service,
             reminders=reminder_service,
+            search=search_service,
+            autostart=autostart_service,
         )
 
     def close(self) -> None:

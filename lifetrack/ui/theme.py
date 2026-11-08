@@ -95,13 +95,23 @@ QPushButton#NavButton {
     border-radius: 8px;
     font-size: 12px;
 }
-QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }
-QPushButton#NavButton:checked {
+QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }QPushButton#NavButton:checked {
     background: #22314F;
     color: #FFFFFF;
     font-weight: 600;
     border-left: 3px solid $PRIMARY;
     padding-left: 9px;
+}
+QPushButton#SidebarSearch {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 9px;
+    text-align: left;
+    padding: 0 2px;
+}
+QPushButton#SidebarSearch:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.16);
 }
 
 /* ---------------- 按钮 ---------------- */

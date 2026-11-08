@@ -248,6 +248,12 @@ class ExpensePage(ScrollPage):
         if index >= 0:
             combo.setCurrentIndex(index)
 
+    def focus_keyword(self, day: date, keyword: str) -> None:
+        """供全局搜索跳转使用：切到对应月份并带上关键词过滤。"""
+        self.year, self.month = day.year, day.month
+        self.month_nav.set_month(day.year, day.month)
+        self.search_edit.setText(keyword or "")
+
     def _on_month_changed(self, year: int, month: int) -> None:
         self.year, self.month = year, month
         selected = self.quick_date.date().toPyDate()

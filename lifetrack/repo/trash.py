@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 from typing import Any
 
 from ..db import Database
@@ -230,4 +231,15 @@ class TrashRepo:
         """清理已经恢复过的墓碑记录（保留未恢复的）。"""
         with self.db.transaction() as conn:
             cursor = conn.execute("DELETE FROM trash WHERE restored_at IS NOT NULL")
+            return int(cursor.rowcount or 0)
+
+    def purge_expired(self, days: int) -> int:
+        """删除超过保留期的回收站条目；只动已删除数据的墓碑，不碰在用记录。"""
+        days = max(1, int(days))
+        cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+        with self.db.transaction() as conn:
+            cursor = conn.execute(
+                "DELETE FROM trash WHERE restored_at IS NULL AND deleted_at < ?",
+                (cutoff,),
+            )
             return int(cursor.rowcount or 0)
