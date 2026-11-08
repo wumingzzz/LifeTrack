@@ -11,20 +11,27 @@ BORDER = "#E4E9F2"
 BORDER_SOFT = "#F0F3F9"
 TEXT = "#18212F"
 TEXT_SECONDARY = "#4E5B6D"
-MUTED = "#7D899B"
-PRIMARY = "#4B7BF0"
-PRIMARY_DARK = "#3963D8"
+MUTED = "#636F85"  # 5.07:1 on white / 4.73:1 on BG，弱化文字的唯一定义
+PRIMARY = "#4B7BF0"  # 填充/选中/图表：亮蓝只用于面
+PRIMARY_600 = "#3D6BE0"  # 主按钮底色，白字 4.80:1
+PRIMARY_700 = "#3563D6"  # 浅底上的蓝色文字，4.79:1 on PRIMARY_SOFT
+PRIMARY_DARK = "#2C55C2"  # 按下态，比 PRIMARY_600 再暗一档
 PRIMARY_SOFT = "#EDF2FE"
-SUCCESS = "#3FB984"
+SUCCESS = "#3FB984"  # 填充/图标：保持鲜亮
+SUCCESS_TEXT = "#1E7A54"  # 浅底上的成功文字，4.80:1 on SUCCESS_SOFT
+SUCCESS_SOLID = "#1E7A54"  # 完成态实心控件底色：白勾 5.29:1，且与 SUCCESS_TEXT 同色
 SUCCESS_SOFT = "#E9F7F0"
-WARNING = "#EFA43C"
+WARNING = "#EFA43C"  # 填充/图标
+WARNING_TEXT = "#8A5A12"  # 浅底上的警示文字，6.31:1 on WARNING_SOFT
 WARNING_SOFT = "#FEF4E6"
-DANGER = "#E86A6A"
+DANGER = "#E86A6A"  # 填充/图标
+DANGER_TEXT = "#B23C36"  # 浅底上的危险文字，5.12:1 on DANGER_SOFT
 DANGER_SOFT = "#FDECEC"
 PURPLE = "#7C5CFC"
 SIDEBAR_BG = "#141E33"
-SIDEBAR_TEXT = "#93A0B8"
-SIDEBAR_MUTED = "#6C7A93"
+SIDEBAR_ACTIVE = "#22314F"
+SIDEBAR_TEXT = "#A9B5C9"  # 8.03:1 on SIDEBAR_BG
+SIDEBAR_MUTED = "#8F9BB1"  # 5.93:1 on SIDEBAR_BG，4.62:1 在选中底上也达标
 
 CHART_COLORS = [
     "#4B7BF0",
@@ -64,7 +71,7 @@ QLabel#Muted { color: $MUTED; font-size: 11px; }
 QLabel#Secondary { color: $TEXT_SECONDARY; font-size: 12px; }
 QLabel#StatValue { font-size: 23px; font-weight: 700; color: $TEXT; }
 QLabel#StatValueSmall { font-size: 17px; font-weight: 700; color: $TEXT; }
-QLabel#ErrorText { color: $DANGER; font-size: 12px; }
+QLabel#ErrorText { color: $DANGER_TEXT; font-size: 12px; }
 QLabel#SidebarBrand { color: #FFFFFF; font-size: 16px; font-weight: 700; }
 QLabel#SidebarTagline { color: $SIDEBAR_MUTED; font-size: 11px; }
 QLabel#SidebarSection { color: $SIDEBAR_MUTED; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
@@ -95,8 +102,9 @@ QPushButton#NavButton {
     border-radius: 8px;
     font-size: 12px;
 }
-QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }QPushButton#NavButton:checked {
-    background: #22314F;
+QPushButton#NavButton:hover { background: rgba(255, 255, 255, 0.06); color: #E9EEF8; }
+QPushButton#NavButton:checked {
+    background: $SIDEBAR_ACTIVE;
     color: #FFFFFF;
     font-weight: 600;
     border-left: 3px solid $PRIMARY;
@@ -121,14 +129,14 @@ QPushButton {
     color: $TEXT;
 }
 QPushButton#Primary {
-    background: $PRIMARY;
+    background: $PRIMARY_600;
     color: #FFFFFF;
     border: none;
     border-radius: 10px;
     padding: 7px 14px;
     font-weight: 600;
 }
-QPushButton#Primary:hover { background: #4272E4; }
+QPushButton#Primary:hover { background: #3562D6; }
 QPushButton#Primary:pressed { background: $PRIMARY_DARK; }
 QPushButton#Primary:disabled { background: #C7D4F3; color: #F4F7FF; }
 QPushButton#Secondary {
@@ -139,8 +147,8 @@ QPushButton#Secondary {
     color: #2C3748;
     font-weight: 500;
 }
-QPushButton#Secondary:hover { border-color: $PRIMARY; color: $PRIMARY; }
-QPushButton#Secondary:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY; font-weight: 600; }
+QPushButton#Secondary:hover { border-color: $PRIMARY; color: $PRIMARY_700; }
+QPushButton#Secondary:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_700; font-weight: 600; }
 QPushButton#Ghost {
     background: transparent;
     border: none;
@@ -149,10 +157,10 @@ QPushButton#Ghost {
     border-radius: 8px;
     font-weight: 500;
 }
-QPushButton#Ghost:hover { background: #EFF3FB; color: $PRIMARY; }
+QPushButton#Ghost:hover { background: #EFF3FB; color: $PRIMARY_700; }
 QPushButton#Danger {
     background: $DANGER_SOFT;
-    color: #D34F4F;
+    color: $DANGER_TEXT;
     border: none;
     border-radius: 10px;
     padding: 7px 14px;
@@ -176,7 +184,7 @@ QPushButton#Segment {
     font-weight: 500;
 }
 QPushButton#Segment:hover { color: $TEXT; }
-QPushButton#Segment:checked { background: $SURFACE; color: $PRIMARY; font-weight: 600; }
+QPushButton#Segment:checked { background: $SURFACE; color: $PRIMARY_700; font-weight: 600; }
 QPushButton#MoodButton {
     background: $SURFACE_ALT;
     border: 1px solid $BORDER;
@@ -186,7 +194,7 @@ QPushButton#MoodButton {
     font-size: 14px;
 }
 QPushButton#MoodButton:hover { border-color: #C9D6F5; }
-QPushButton#MoodButton:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY; font-weight: 600; }
+QPushButton#MoodButton:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_700; font-weight: 600; }
 QPushButton#Chip {
     background: $SURFACE_ALT;
     border: 1px solid $BORDER;
@@ -196,7 +204,7 @@ QPushButton#Chip {
     font-size: 12px;
 }
 QPushButton#Chip:hover { border-color: #C9D6F5; background: #F7F9FE; }
-QPushButton#Chip:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_DARK; font-weight: 600; }
+QPushButton#Chip:checked { background: $PRIMARY_SOFT; border-color: $PRIMARY; color: $PRIMARY_700; font-weight: 600; }
 QPushButton#Chip:disabled { color: #B6BFCE; background: #F7F8FB; }
 QPushButton#TinyGhost {
     background: transparent;
@@ -206,7 +214,7 @@ QPushButton#TinyGhost {
     font-size: 12px;
     text-align: right;
 }
-QPushButton#TinyGhost:hover { color: $PRIMARY; text-decoration: underline; }
+QPushButton#TinyGhost:hover { color: $PRIMARY_700; text-decoration: underline; }
 QPushButton#TemplateChip {
     background: $SURFACE_ALT;
     border: 1px solid $BORDER;
@@ -265,7 +273,7 @@ QComboBox QAbstractItemView {
     border-radius: 10px;
     padding: 6px;
     selection-background-color: $PRIMARY_SOFT;
-    selection-color: $PRIMARY;
+    selection-color: $PRIMARY_700;
     outline: none;
 }
 QDateEdit::drop-down {
@@ -370,7 +378,7 @@ QMenu::item {
     border-radius: 8px;
     color: $TEXT;
 }
-QMenu::item:selected { background: $PRIMARY_SOFT; color: $PRIMARY; }
+QMenu::item:selected { background: $PRIMARY_SOFT; color: $PRIMARY_700; }
 QMenu::separator { height: 1px; background: $BORDER_SOFT; margin: 6px 10px; }
 QToolTip {
     background: #1E293B;
@@ -433,12 +441,17 @@ def qss() -> str:
         TEXT_SECONDARY=TEXT_SECONDARY,
         MUTED=MUTED,
         PRIMARY=PRIMARY,
+        PRIMARY_600=PRIMARY_600,
+        PRIMARY_700=PRIMARY_700,
         PRIMARY_DARK=PRIMARY_DARK,
         PRIMARY_SOFT=PRIMARY_SOFT,
         SUCCESS=SUCCESS,
+        SUCCESS_TEXT=SUCCESS_TEXT,
         DANGER=DANGER,
+        DANGER_TEXT=DANGER_TEXT,
         DANGER_SOFT=DANGER_SOFT,
         SIDEBAR_BG=SIDEBAR_BG,
+        SIDEBAR_ACTIVE=SIDEBAR_ACTIVE,
         SIDEBAR_TEXT=SIDEBAR_TEXT,
         SIDEBAR_MUTED=SIDEBAR_MUTED,
     )

@@ -121,7 +121,7 @@ class DayCell(QFrame):
         schedules = int(getattr(markers, "schedules", 0))
         self.diary_mark.setPixmap(icons.icon_pixmap("book", theme.PRIMARY, 11) if has_diary else QPixmap())
         self.diary_mark.setVisible(has_diary)
-        self.habit_mark.setPixmap(icons.icon_pixmap("check", theme.SUCCESS, 11) if habits_done else QPixmap())
+        self.habit_mark.setPixmap(icons.icon_pixmap("check", theme.SUCCESS_TEXT, 11) if habits_done else QPixmap())
         self.habit_mark.setVisible(habits_done > 0)
         self.more_label.setText(f"+{schedules - 3}" if schedules > 3 else "")
 
@@ -641,7 +641,7 @@ class CalendarPage(BasePage):
         if done:
             status_btn.setIcon(icons.make_icon("check", "#FFFFFF", 14))
             status_btn.setStyleSheet(
-                f"QPushButton {{ background: {theme.SUCCESS}; border: none; border-radius: 11px; }}"
+                f"QPushButton {{ background: {theme.SUCCESS_SOLID}; border: none; border-radius: 11px; }}"
             )
         else:
             status_btn.setStyleSheet(

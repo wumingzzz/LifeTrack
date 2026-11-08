@@ -109,12 +109,12 @@ class TrashDialog(QDialog):
             self.services.trash.restore(item.id)
         except ValueError as exc:
             self.status.setText(str(exc))
-            self.status.setStyleSheet(f"color: {theme.DANGER}; font-size: 12px;")
+            self.status.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
             self.status.setWordWrap(True)
             return
         self.restored = True
         self.status.setText(f"已恢复「{item.label or item.entity_name}」，相关统计已更新。")
-        self.status.setStyleSheet(f"color: {theme.SUCCESS}; font-size: 12px;")
+        self.status.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         self._refresh()
 
     def _purge(self, item) -> None:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 APP_NAME = "LifeTrack"
 APP_NAME_CN = "生活轨迹"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 APP_TAGLINE = "个人生活管理与分析系统"
 
 

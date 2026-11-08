@@ -174,7 +174,7 @@ class HabitPage(ScrollPage):
         if habit.done_today:
             check.setIcon(icons.make_icon("check", "#FFFFFF", 17))
             check.setStyleSheet(
-                f"QPushButton {{ background: {theme.SUCCESS}; border: none; border-radius: 15px; }}"
+                f"QPushButton {{ background: {theme.SUCCESS_SOLID}; border: none; border-radius: 15px; }}"
             )
         else:
             check.setStyleSheet(
@@ -234,7 +234,7 @@ class HabitPage(ScrollPage):
         total_layout = QHBoxLayout(total)
         total_layout.setContentsMargins(10, 7, 10, 7)
         check_icon = QLabel()
-        check_icon.setPixmap(icons.icon_pixmap("check", theme.SUCCESS, 16))
+        check_icon.setPixmap(icons.icon_pixmap("check", theme.SUCCESS_TEXT, 16))
         total_layout.addWidget(check_icon)
         total_layout.addWidget(make_label(f"累计 {habit.total_done} 天", "Secondary", weight=600))
         stats.addWidget(total)

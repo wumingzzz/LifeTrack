@@ -201,7 +201,7 @@ class DiaryPage(BasePage):
             self.content_edit.setPlainText(entry.content)
             self._mood = entry.mood
             self.status_label.setText(f"已保存 {entry.updated_at[11:16]}" if entry.updated_at else "已保存")
-            self.status_label.setStyleSheet(f"color: {theme.SUCCESS}; font-size: 12px;")
+            self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         else:
             self.title_edit.clear()
             self.content_edit.clear()
@@ -235,7 +235,7 @@ class DiaryPage(BasePage):
             return
         self._dirty = True
         self.status_label.setText("未保存")
-        self.status_label.setStyleSheet(f"color: {theme.WARNING}; font-size: 12px;")
+        self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._update_word_count()
         self._autosave.start()
 
@@ -249,7 +249,7 @@ class DiaryPage(BasePage):
         self._sync_mood_buttons()
         self._dirty = True
         self.status_label.setText("未保存")
-        self.status_label.setStyleSheet(f"color: {theme.WARNING}; font-size: 12px;")
+        self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._autosave.start()
 
     def _sync_mood_buttons(self) -> None:
@@ -280,12 +280,12 @@ class DiaryPage(BasePage):
             )
         except Exception as exc:  # 磁盘异常等
             self.status_label.setText(f"保存失败：{exc}")
-            self.status_label.setStyleSheet(f"color: {theme.DANGER}; font-size: 12px;")
+            self.status_label.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
             self._dirty = True
             return False
         self._dirty = False
         self.status_label.setText(f"已保存 {datetime.now().strftime('%H:%M')}" if kept else "已清空")
-        self.status_label.setStyleSheet(f"color: {theme.SUCCESS}; font-size: 12px;")
+        self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         self.delete_btn.setEnabled(bool(kept))
         self._refresh_list()
         self.context.notify()

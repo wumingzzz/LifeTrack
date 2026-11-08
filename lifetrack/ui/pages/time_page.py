@@ -159,7 +159,7 @@ class TimePage(ScrollPage):
 
         self.timer_display = QLabel("00:00:00")
         self.timer_display.setStyleSheet(
-            "font-size: 26px; font-weight: 700; color: #18212F; letter-spacing: 1px;"
+            "font-size: 26px; font-weight: 700; color: {theme.TEXT}; letter-spacing: 1px;"
         )
         self.timer_display.setAlignment(Qt.AlignCenter)
         self.timer_display.setMinimumWidth(130)
@@ -315,10 +315,10 @@ class TimePage(ScrollPage):
             self.timer_status.setText("")
         elif elapsed > limit:
             self.timer_status.setText("已超过 24 小时，结束时按 24 小时保存")
-            self.timer_status.setStyleSheet(f"color: {theme.DANGER}; font-size: 12px;")
+            self.timer_status.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
         elif state.running:
             self.timer_status.setText("● 计时中")
-            self.timer_status.setStyleSheet(f"color: {theme.SUCCESS}; font-size: 12px; font-weight: 600;")
+            self.timer_status.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px; font-weight: 600;")
         else:
             self.timer_status.setText("已暂停")
             self.timer_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")

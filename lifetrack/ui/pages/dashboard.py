@@ -512,7 +512,7 @@ class DashboardPage(ScrollPage):
         if done:
             status_btn.setIcon(icons.make_icon("check", "#FFFFFF", 15))
             status_btn.setStyleSheet(
-                f"QPushButton {{ background: {theme.SUCCESS}; border: none; border-radius: 12px; }}"
+                f"QPushButton {{ background: {theme.SUCCESS_SOLID}; border: none; border-radius: 12px; }}"
             )
         else:
             status_btn.setStyleSheet(
@@ -590,12 +590,12 @@ class DashboardPage(ScrollPage):
             check.setMinimumWidth(64)
             if habit.done_today:
                 check.setStyleSheet(
-                    f"QPushButton {{ background: {theme.SUCCESS_SOFT}; color: #2E9468; border: none;"
+                    f"QPushButton {{ background: {theme.SUCCESS_SOFT}; color: {theme.SUCCESS_TEXT}; border: none;"
                     " border-radius: 8px; font-size: 12px; font-weight: 600; padding: 0 10px; }}"
                 )
             else:
                 check.setStyleSheet(
-                    f"QPushButton {{ background: #FFFFFF; color: {theme.PRIMARY}; border: 1px solid #D7E1F8;"
+                    f"QPushButton {{ background: #FFFFFF; color: {theme.PRIMARY_700}; border: 1px solid #D7E1F8;"
                     " border-radius: 8px; font-size: 12px; font-weight: 600; padding: 0 10px; }}"
                     "QPushButton:hover { border-color: #4B7BF0; background: #F5F8FF; }"
                 )

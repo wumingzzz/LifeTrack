@@ -196,10 +196,10 @@ class StatCard(Card):
 
     def set_delta(self, text: str, tone: str = "muted") -> None:
         colors = {
-            "up": theme.SUCCESS,
-            "down": theme.DANGER,
+            "up": theme.SUCCESS_TEXT,
+            "down": theme.DANGER_TEXT,
             "muted": theme.MUTED,
-            "primary": theme.PRIMARY,
+            "primary": theme.PRIMARY_700,
         }
         self.delta_label.setStyleSheet(f"color: {colors.get(tone, theme.MUTED)}; font-size: 12px; font-weight: 600;")
         self.delta_label.setText(text)
