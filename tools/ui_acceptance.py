@@ -778,6 +778,47 @@ def main() -> int:
         len(exports) >= 2,
     )
 
+    # ---------------- 图表提示：不能点的不要给「点击查看明细」的假承诺
+    from lifetrack.ui.charts import _click_hint, _has_click_handler  # noqa: E402
+
+    passive_charts = [
+        time_page.donut,
+        time_page.week_chart,
+        expense_page.trend_chart,
+        expense_page.category_donut,
+    ]
+    no_fake_hint = all(
+        not _has_click_handler(chart)
+        and _click_hint(chart) == ""
+        and chart.cursor().shape() == Qt.ArrowCursor
+        for chart in passive_charts
+    )
+    check(
+        "不可下钻图表无假提示",
+        "时间页/花销页 4 个图表未接点击 → 无「点击查看明细」、无手型光标",
+        f"已检查 {len(passive_charts)} 个图表，无假提示={no_fake_hint}",
+        no_fake_hint,
+    )
+
+    active_charts = [
+        stats_page.daily_time_chart,
+        stats_page.daily_money_chart,
+        stats_page.monthly_chart,
+        stats_page.expense_donut,
+        stats_page.time_hbar,
+        dashboard.donut,
+    ]
+    real_hint = all(
+        _has_click_handler(chart) and "点击查看明细" in _click_hint(chart)
+        for chart in active_charts
+    )
+    check(
+        "可下钻图表保留提示",
+        "统计页与仪表盘已接下钻的图表仍显示「点击查看明细」",
+        f"保留提示 {sum(1 for c in active_charts if '点击查看明细' in _click_hint(c))}/{len(active_charts)} 个",
+        real_hint,
+    )
+
     window.go_today()
     app.processEvents()
 

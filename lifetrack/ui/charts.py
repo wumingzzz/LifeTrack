@@ -22,6 +22,31 @@ def _font(size: int = 11, weight: int = QFont.Normal) -> QFont:
     return font
 
 
+def _has_click_handler(widget) -> bool:
+    """只有外部真正连接了 clicked，图表才算「可下钻」。
+
+    时间页、花销页里的图表只是展示数据，并没有接下钻处理；过去统一写死
+    「点击查看明细」，用户点了却什么都不会发生。以信号接收者为准，避免
+    以后新增图表时再次出现这种假承诺。
+    """
+    try:
+        return widget.receivers(widget.clicked) > 0
+    except (AttributeError, TypeError):
+        return False
+
+
+def _click_hint(widget) -> str:
+    """不能点的图表不显示「点击查看明细」。"""
+    return "（点击查看明细）" if _has_click_handler(widget) else ""
+
+
+def _sync_cursor(widget, over_target: bool) -> None:
+    """命中区域且确实能下钻时才显示手型光标。"""
+    shape = Qt.PointingHandCursor if over_target and _has_click_handler(widget) else Qt.ArrowCursor
+    if widget.cursor().shape() != shape:
+        widget.setCursor(QCursor(shape))
+
+
 class DonutChart(QWidget):
     """环形图：点击某个扇区可下钻到对应分类的明细。"""
 
@@ -37,7 +62,6 @@ class DonutChart(QWidget):
         self.setMinimumHeight(190)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMouseTracking(True)
-        self.setCursor(QCursor(Qt.PointingHandCursor))
 
     def set_data(
         self,
@@ -79,21 +103,27 @@ class DonutChart(QWidget):
 
     def mouseMoveEvent(self, event):
         name = self._slice_at(event.pos())
+        _sync_cursor(self, bool(name))
         if name:
             value = next((v for n, v, _ in self._items if n == name), 0)
             QToolTip.showText(
-                event.globalPos(), html.escape(f"{name}：{value:g}（点击查看明细）"), self
+                event.globalPos(), html.escape(f"{name}：{value:g}{_click_hint(self)}"), self
             )
         else:
             QToolTip.hideText()
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.LeftButton and _has_click_handler(self):
             name = self._slice_at(event.pos())
             if name:
                 self.clicked.emit(name)
         super().mouseReleaseEvent(event)
+
+    def leaveEvent(self, event):
+        self.unsetCursor()
+        QToolTip.hideText()
+        super().leaveEvent(event)
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -150,7 +180,6 @@ class BarChart(QWidget):
         self._max_override: float | None = None
         self.setMinimumHeight(170)
         self.setMouseTracking(True)
-        self.setCursor(QCursor(Qt.PointingHandCursor))
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
     def set_data(
@@ -216,10 +245,13 @@ class BarChart(QWidget):
     def mouseMoveEvent(self, event):
         plot = self._geometry()
         if not self._values:
+            _sync_cursor(self, False)
             return
         slot = plot.width() / len(self._values)
         index = int((event.pos().x() - plot.left()) // slot) if slot > 0 else -1
-        if 0 <= index < len(self._values):
+        over_bar = 0 <= index < len(self._values)
+        _sync_cursor(self, over_bar)
+        if over_bar:
             if index != self._hover:
                 self._hover = index
                 self.update()
@@ -227,7 +259,7 @@ class BarChart(QWidget):
             tip = self._labels[index] if index < len(self._labels) and self._labels[index] else label
             QToolTip.showText(
                 event.globalPos(),
-                html.escape(f"{tip}：{self._formatter(value)}（点击查看明细）"),
+                html.escape(f"{tip}：{self._formatter(value)}{_click_hint(self)}"),
                 self,
             )
         else:
@@ -246,7 +278,7 @@ class BarChart(QWidget):
         return index if 0 <= index < len(self._values) else -1
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.LeftButton and _has_click_handler(self):
             index = self._index_at(event.pos())
             if index >= 0:
                 self.clicked.emit(index)
@@ -254,6 +286,8 @@ class BarChart(QWidget):
 
     def leaveEvent(self, event):
         self._hover = -1
+        self.unsetCursor()
+        QToolTip.hideText()
         self.update()
         super().leaveEvent(event)
 
@@ -268,11 +302,16 @@ class HBarChart(QWidget):
         self._rows: list[tuple[str, float, str]] = []
         self._formatter = value_formatter or (lambda value: f"{value:g}")
         self._label_width = label_width
-        self.setCursor(QCursor(Qt.PointingHandCursor))
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
+    def enterEvent(self, event):
+        # 光标也跟着「是否真的能点」走，不再无条件伪装成链接
+        shape = Qt.PointingHandCursor if _has_click_handler(self) else Qt.ArrowCursor
+        self.setCursor(QCursor(shape))
+        super().enterEvent(event)
+
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.LeftButton and _has_click_handler(self):
             index = int(event.pos().y() // 34)
             if 0 <= index < len(self._rows):
                 self.clicked.emit(index)
