@@ -117,9 +117,10 @@ def seed(services: Services) -> None:
         habit_id = services.habit.create(name, icon, color, "")
         services.db.execute(
             "UPDATE habits SET created_at = ? WHERE id = ?",
-            (str(today - timedelta(days=30)), habit_id),
+            (str(today - timedelta(days=120)), habit_id),
         )
-        for offset in range(0, 26):
+        # 回填满一整块热力图（14 周 = 98 天），演示"一天一格"的连续性
+        for offset in range(0, 98):
             day = today - timedelta(days=offset)
             if rng.random() < probability:
                 services.habit_repo.set_done(habit_id, day, True)

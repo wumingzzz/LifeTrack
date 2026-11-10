@@ -64,7 +64,7 @@ class HabitPage(ScrollPage):
         self.today_card.body.addStretch(1)
         self.content.addWidget(self.today_card)
 
-        grid_head = SectionHeader("我的习惯", "每张卡片展示近 30 天完成率与热力图")
+        grid_head = SectionHeader("我的习惯", "每张卡片展示近 30 天完成率与 14 周打卡热力图")
         self.content.addWidget(grid_head)
         self.grid_host = QWidget()
         self.grid = QGridLayout(self.grid_host)
@@ -278,7 +278,6 @@ class HabitPage(ScrollPage):
             habit.color,
             created,
         )
-        heatmap.setMinimumHeight(132)
         card.body.addWidget(heatmap)
         footer = QHBoxLayout()
         footer.addWidget(make_label("近 14 周打卡热力图", "Caption"))

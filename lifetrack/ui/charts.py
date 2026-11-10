@@ -472,6 +472,14 @@ class TimelineBar(QWidget):
 
 
 class HabitHeatmap(QWidget):
+    """习惯打卡热力图：一行 14 格 = 连续 14 天，7 行共 98 天。
+
+    按天从左到右、从上到下连续铺开，最后一行最右一格是窗口的最后一天，
+    不再按「周一到周日」对齐，所以左侧标签换成时间轴两端的日期。
+    """
+
+    COLS = 14
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._days: list[tuple[date, bool]] = []
@@ -481,7 +489,7 @@ class HabitHeatmap(QWidget):
         self._gap = 4
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setMinimumHeight(152)
+        self.setMinimumHeight(176)
 
     def set_data(
         self, days: list[tuple[date, bool]], color: str = theme.PRIMARY, start_date: date | None = None
@@ -491,9 +499,19 @@ class HabitHeatmap(QWidget):
         self._start = start_date
         self.update()
 
-    def _grid_left(self, columns: int) -> float:
-        width = columns * (self._cell + self._gap) - self._gap
-        return max(26.0, (self.width() - width) / 2)
+    def _layout(self) -> tuple[float, float]:
+        """网格左上角坐标，水平居中。"""
+        width = self.COLS * (self._cell + self._gap) - self._gap
+        left = max(2.0, (self.width() - width) / 2)
+        return left, 18.0
+
+    def _cell_color(self, day: date, done: bool) -> QColor:
+        today = date.today()
+        if self._start and day < self._start:
+            return QColor("#FAFBFE")
+        if day > today:
+            return QColor("#F5F7FC")
+        return QColor(self._color) if done else QColor("#E7ECF5")
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -503,59 +521,48 @@ class HabitHeatmap(QWidget):
             painter.setFont(_font(12))
             painter.drawText(self.rect(), Qt.AlignCenter, "暂无打卡记录")
             return
-        rows = [self._days[index::7] for index in range(7)]
-        columns = len(rows[0])
-        cell, gap = self._cell, self._gap
-        left = self._grid_left(columns)
-        top = 18
+        cell, gap, cols = self._cell, self._gap, self.COLS
+        left, top = self._layout()
+        grid_width = cols * (cell + gap) - gap
+        rows = math.ceil(len(self._days) / cols)
+        grid_bottom = top + rows * (cell + gap) - gap
         today = date.today()
-        month_labels: dict[int, str] = {}
-        for col, (day, _done) in enumerate(rows[0]):
-            if day.day <= 7:
-                month_labels[col] = f"{day.month} 月"
 
-        painter.setFont(_font(11))
-        for row, label in ((0, "一"), (2, "三"), (4, "五"), (6, "日")):
-            painter.setPen(QColor(theme.MUTED))
-            painter.drawText(QRectF(left - 22, top + row * (cell + gap), 18, cell), Qt.AlignCenter, label)
-
-        for row, column in enumerate(rows):
-            for col, (day, done) in enumerate(column):
-                x = left + col * (cell + gap)
-                y = top + row * (cell + gap)
-                if self._start and day < self._start:
-                    color = QColor("#FAFBFE")
-                elif day > today:
-                    color = QColor("#F5F7FC")
-                elif done:
-                    color = QColor(self._color)
-                else:
-                    color = QColor("#E7ECF5")
-                painter.setPen(Qt.NoPen)
-                painter.setBrush(color)
-                painter.drawRoundedRect(QRectF(x, y, cell, cell), 3, 3)
-
+        # 时间轴顺着阅读方向标：左上起点、右下终点（正好是今天时标「今天」）。
         painter.setFont(_font(11))
         painter.setPen(QColor(theme.MUTED))
-        for col, text in month_labels.items():
-            painter.drawText(QPointF(left + col * (cell + gap), 11), text)
+        first = self._days[0][0]
+        last = self._days[-1][0]
+        painter.drawText(QPointF(left, 11), f"{first.month} 月 {first.day} 日")
+        painter.drawText(
+            QRectF(left, grid_bottom + 4, grid_width, 15),
+            int(Qt.AlignRight | Qt.AlignTop),
+            "今天" if last == today else f"{last.month} 月 {last.day} 日",
+        )
+
+        for index, (day, done) in enumerate(self._days):
+            x = left + (index % cols) * (cell + gap)
+            y = top + (index // cols) * (cell + gap)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(self._cell_color(day, done))
+            painter.drawRoundedRect(QRectF(x, y, cell, cell), 3, 3)
 
     def mouseMoveEvent(self, event):
         if not self._days:
             return
-        rows = [self._days[index::7] for index in range(7)]
-        columns = len(rows[0])
-        cell, gap, top = self._cell, self._gap, 18
-        left = self._grid_left(columns)
+        cell, gap = self._cell, self._gap
+        left, top = self._layout()
         col = int((event.pos().x() - left) // (cell + gap))
         row = int((event.pos().y() - top) // (cell + gap))
-        if col < 0 or row < 0:
+        if not 0 <= col < self.COLS or row < 0:
             return
-        index = col * 7 + row
+        index = row * self.COLS + col
         if 0 <= index < len(self._days):
             day, done = self._days[index]
             if self._start and day < self._start:
                 text = f"{day.month} 月 {day.day} 日 · 尚未开始"
+            elif day > date.today():
+                text = f"{day.month} 月 {day.day} 日 · 尚未到来"
             else:
                 text = f"{day.month} 月 {day.day} 日 · {'已完成' if done else '未完成'}"
             QToolTip.showText(event.globalPos(), text, self)

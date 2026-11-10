@@ -77,15 +77,17 @@ class HabitService:
         return self.repo.done_count(habit_id)
 
     def heatmap(self, habit_id: int, weeks: int = 18, end: date | None = None) -> list[tuple[date, bool]]:
-        """返回按周对齐的日期列表（从最早到最晚），每项为 (日期, 是否完成)。
+        """返回连续 ``weeks × 7`` 天的 (日期, 是否完成)，按天从早到晚排列。
 
-        热力图从周一开始排列，最后一个日期所在周会补齐到周日（未来日期也返回，界面画成浅色）。
+        每天恰好一格，格子总数固定；窗口以 ``end``（默认今天）结尾、往前推
+        ``weeks × 7`` 天，不再按周一补齐到周日，界面按行从左到右、从上到下
+        一天挨一天铺开。
         """
+        total = max(1, weeks) * 7
         end = end or today()
-        end_of_week = end + timedelta(days=(6 - end.weekday()))
-        start = end_of_week - timedelta(days=weeks * 7 - 1)
+        start = end - timedelta(days=total - 1)
         done = self.repo.done_dates(habit_id)
-        return [(day, ds(day) in done) for day in daterange(start, end_of_week)]
+        return [(day, ds(day) in done) for day in daterange(start, end)]
 
     def any_data(self) -> bool:
         return bool(self.repo.list(include_inactive=True))

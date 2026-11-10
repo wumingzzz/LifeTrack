@@ -1,5 +1,5 @@
 """习惯模块测试：连续天数、完成率、取消打卡、跨月、停用。"""
-from datetime import date
+from datetime import date, timedelta
 import unittest
 
 from tests.base import ServiceTestCase
@@ -79,6 +79,26 @@ class HabitTest(ServiceTestCase):
     def test_invalid_habit_color_rejected(self):
         with self.assertRaises(ValueError):
             self.svc.habit.create("坏颜色", "✅", "red")
+
+    def test_heatmap_is_consecutive_days(self):
+        """热力图按天一格连续排：98 格、终点是给定日期、中间不断档、不对齐周一。"""
+        habit_id = self.make_habit(created_at="2026-08-01")
+        end = date(2026, 11, 10)
+        days = self.svc.habit.heatmap(habit_id, weeks=14, end=end)
+        self.assertEqual(len(days), 98)
+        self.assertEqual(days[0][0], date(2026, 8, 5))
+        self.assertEqual(days[-1][0], end)
+        self.assertTrue(
+            all(day[0] - prev[0] == timedelta(days=1) for prev, day in zip(days, days[1:]))
+        )
+
+    def test_heatmap_marks_done_days(self):
+        habit_id = self.make_habit(created_at="2026-08-01")
+        self.svc.habit.toggle(habit_id, date(2026, 11, 9))
+        days = dict(self.svc.habit.heatmap(habit_id, weeks=2, end=date(2026, 11, 10)))
+        self.assertEqual(len(days), 14)
+        self.assertTrue(days[date(2026, 11, 9)])
+        self.assertFalse(days[date(2026, 11, 10)])
 
 
 if __name__ == "__main__":
