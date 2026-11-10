@@ -343,6 +343,7 @@ QTableWidget::item {
     border-bottom: 1px solid #F2F5FA;
     padding: 4px 6px;
 }
+QTableWidget::item:hover { background: #F4F7FD; }
 QTableWidget::item:selected { background: $PRIMARY_SOFT; color: $TEXT; }
 QHeaderView::section {
     background: $SURFACE;
@@ -455,6 +456,20 @@ QCalendarWidget QMenu { background: $SURFACE; }
 QCalendarWidget QSpinBox { background: $SURFACE; }
 
 QSplitter::handle { background: transparent; width: 1px; }
+
+/* ---------------- 键盘焦点 ----------------
+   WCAG 2.4.7 / 1.4.11：键盘导航时给焦点控件一圈 2px 高对比环。
+   Qt 没有 :focus-visible，用 KeyboardFocus 打的 [kbFocus] 属性区分键鼠，
+   鼠标点击后不留环。outline 不占布局，也不会改变控件尺寸。 */
+*[kbFocus="true"]:focus {
+    outline: 2px solid $PRIMARY_700;
+    outline-offset: 2px;
+    outline-radius: 10px;
+}
+/* 蓝底主按钮用白环、深色侧栏用浅蓝环，保证对相邻色至少 3:1 */
+QPushButton#Primary[kbFocus="true"]:focus { outline-color: #FFFFFF; }
+QPushButton#NavButton[kbFocus="true"]:focus,
+QPushButton#SidebarSearch[kbFocus="true"]:focus { outline-color: #9FC0FF; }
 """
 )
 

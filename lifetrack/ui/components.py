@@ -3,7 +3,18 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from PyQt5.QtCore import QDate, QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import (
+    QDate,
+    QEasingCurve,
+    QEvent,
+    QObject,
+    QPropertyAnimation,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    pyqtSignal,
+)
 from PyQt5.QtGui import QColor, QCursor, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import (
     QButtonGroup,
@@ -30,6 +41,59 @@ from . import icons, theme
 def rgba(hex_color: str, alpha: float) -> str:
     color = QColor(hex_color)
     return f"rgba({color.red()}, {color.green()}, {color.blue()}, {alpha:.2f})"
+
+
+class KeyboardFocus(QObject):
+    """Qt 没有 :focus-visible：只在键盘导航时给焦点控件打标记。
+
+    QSS 用 ``[kbFocus="true"]:focus`` 画焦点环；鼠标点击后立即清除标记，
+    避免点完按钮留一圈蓝框。这里只维护标记，不改控件行为。
+    """
+
+    NAV_KEYS = {
+        Qt.Key_Tab,
+        Qt.Key_Backtab,
+        Qt.Key_Up,
+        Qt.Key_Down,
+        Qt.Key_Left,
+        Qt.Key_Right,
+        Qt.Key_Home,
+        Qt.Key_End,
+    }
+
+    def __init__(self, app):
+        super().__init__(app)
+        self._keyboard = False
+        self._current = None
+        app.installEventFilter(self)
+        app.focusChanged.connect(self._on_focus_changed)
+
+    def eventFilter(self, obj, event):
+        kind = event.type()
+        if kind == QEvent.KeyPress and event.key() in self.NAV_KEYS:
+            self._keyboard = True
+        elif kind in (QEvent.MouseButtonPress, QEvent.Wheel):
+            self._keyboard = False
+            self._mark(self._current, False)
+        return False
+
+    def _on_focus_changed(self, old, new):
+        self._mark(old, False)
+        self._current = new
+        self._mark(new, self._keyboard)
+
+    @staticmethod
+    def _mark(widget, visible: bool) -> None:
+        if widget is None:
+            return
+        value = "true" if visible else "false"
+        if widget.property("kbFocus") == value:
+            return
+        widget.setProperty("kbFocus", value)
+        # 动态属性变化要重新抛光，属性选择器才会重新匹配
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+        widget.update()
 
 
 def make_label(
@@ -154,11 +218,19 @@ class ClickableCard(Card):
     def __init__(self, parent=None, **kwargs):
         super().__init__(parent, **kwargs)
         self.setCursor(QCursor(Qt.PointingHandCursor))
+        # 卡片是 QFrame，默认不进 Tab 链；可点就得能用键盘激活
+        self.setFocusPolicy(Qt.TabFocus)
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.LeftButton and self.rect().contains(event.pos()):
             self.clicked.emit()
         super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
+            self.clicked.emit()
+            return
+        super().keyPressEvent(event)
 
 
 class StatCard(Card):
@@ -180,6 +252,7 @@ class StatCard(Card):
         if clickable:
             self.setCursor(QCursor(Qt.PointingHandCursor))
             self.setToolTip("点击查看对应模块的明细")
+            self.setFocusPolicy(Qt.TabFocus)
         # 顶部品牌色细条：让同类统计卡在视觉上有色彩层次
         self.setStyleSheet(f"QFrame#Card {{ border-top: 2px solid {accent}; }}")
         top = QHBoxLayout()
@@ -234,6 +307,12 @@ class StatCard(Card):
         if self._clickable and event.button() == Qt.LeftButton:
             self.clicked.emit()
         super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if self._clickable and event.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
+            self.clicked.emit()
+            return
+        super().keyPressEvent(event)
 
 
 class SectionHeader(QWidget):

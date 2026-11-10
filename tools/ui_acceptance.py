@@ -19,12 +19,14 @@ TEMP_DIR = Path(tempfile.mkdtemp(prefix="lifetrack_accept_"))
 os.environ["LIFETRACK_DATA_DIR"] = str(TEMP_DIR)
 os.environ["LIFETRACK_NO_TRAY"] = "1"
 
-from PyQt5.QtCore import QDate, QTime, Qt  # noqa: E402
-from PyQt5.QtWidgets import QApplication  # noqa: E402
+from PyQt5.QtCore import QDate, QEvent, QTime, Qt  # noqa: E402
+from PyQt5.QtGui import QKeyEvent  # noqa: E402
+from PyQt5.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from lifetrack.services import Services  # noqa: E402
 from lifetrack.services.preferences import CLOSE_TRAY  # noqa: E402
 from lifetrack.ui import components, theme  # noqa: E402
+from lifetrack.ui.components import ClickableCard, KeyboardFocus, StatCard  # noqa: E402
 from lifetrack.ui.dialogs.expense_dialog import ExpenseDialog  # noqa: E402
 from lifetrack.ui.dialogs.habit_dialog import HabitDialog  # noqa: E402
 from lifetrack.ui.dialogs.quick_add import QuickAddDialog  # noqa: E402
@@ -60,6 +62,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setStyleSheet(theme.qss())
+    focus_guard = KeyboardFocus(app)  # 与 app.main() 的真实启动路径一致
     services = Services.create()
 
     from lifetrack.ui.main_window import MainWindow
@@ -824,6 +827,49 @@ def main() -> int:
         f"左栏项数={left_layout.count()}，第二项=分类管理",
         left_layout.count() >= 3
         and left_layout.itemAt(1).widget() is settings_target.categories_card,
+    )
+
+    # ---------------- 键盘可达性：焦点环、可点卡片、行反馈
+    qss = theme.qss()
+    check(
+        "键盘焦点环",
+        "键盘导航时出现 2px 环，鼠标点击不留痕；表格行有 hover 反馈",
+        f"焦点环={'[kbFocus=\"true\"]:focus' in qss}，行 hover={'QTableWidget::item:hover' in qss}",
+        '[kbFocus="true"]:focus' in qss and "QTableWidget::item:hover" in qss,
+    )
+    probe_card = ClickableCard()
+    probe_stat = StatCard("验收", clickable=True)
+    fired = []
+    probe_card.clicked.connect(lambda: fired.append("card"))
+    probe_stat.clicked.connect(lambda: fired.append("stat"))
+    app.sendEvent(probe_card, QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+    app.sendEvent(probe_stat, QKeyEvent(QEvent.KeyPress, Qt.Key_Space, Qt.NoModifier))
+    # offscreen 平台不发 focusChanged，直接驱动焦点变化槽验证键鼠两态
+    focus_target = settings_target.font_render_combo
+    focus_guard._keyboard = True
+    focus_guard._on_focus_changed(None, focus_target)
+    marked_on = focus_target.property("kbFocus") == "true"
+    focus_guard._keyboard = False
+    focus_guard._on_focus_changed(None, focus_target)
+    marked_off = focus_target.property("kbFocus") == "false"
+    check(
+        "卡片键盘可达",
+        "可点卡片进 Tab 链，回车/空格激活，只有键盘态才打焦点标记",
+        f"TabFocus={probe_card.focusPolicy() == Qt.TabFocus}/{probe_stat.focusPolicy() == Qt.TabFocus}，"
+        f"触发={fired}，键盘态={marked_on}，鼠标态清除={marked_off}",
+        probe_card.focusPolicy() == Qt.TabFocus
+        and probe_stat.focusPolicy() == Qt.TabFocus
+        and fired == ["card", "stat"]
+        and marked_on
+        and marked_off,
+    )
+    diary_head = window.pages["dashboard"].diary_card_body.body.itemAt(0).widget()
+    diary_btn = diary_head.actions.itemAt(0).widget() if diary_head.actions.count() else None
+    check(
+        "卡片入口一致",
+        "概览页日记入口是可点按钮，与其他卡片的跳转入口同款",
+        f"入口类型={type(diary_btn).__name__}，文字={getattr(diary_btn, 'text', lambda: '')()}",
+        isinstance(diary_btn, QPushButton),
     )
 
     stats_target = window.pages["stats"]

@@ -22,6 +22,7 @@ from .services.preferences import (
 )
 from .single_instance import SingleInstance, instance_name
 from .ui import theme
+from .ui.components import KeyboardFocus
 
 
 def _log_startup_error() -> Path | None:
@@ -200,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setStyle("Fusion")
     _apply_ui_font(app, grayscale)
     app.setStyleSheet(theme.qss())
+    # 只在键盘导航时画焦点环；挂在 app 上保持 Python 引用，避免事件过滤器被回收
+    app._keyboard_focus = KeyboardFocus(app)
 
     # 单实例：第二个进程只唤醒已有窗口，不碰数据库
     guard = None
