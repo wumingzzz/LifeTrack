@@ -8,7 +8,7 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
@@ -271,7 +271,10 @@ def main(argv: list[str] | None = None) -> int:
         window.show()
         app.processEvents()
         window.shutdown(save_state=False)
-        return 0
+        # 自检也走一次完整的事件循环退出：直接 return 会让 Qt 对象树在
+        # Py_Finalize 阶段按随机顺序析构，打包版偶发 access violation。
+        QTimer.singleShot(0, app.quit)
+        return app.exec_()
 
     if minimized and tray_available:
         # 开机自启：只驻留托盘，不打断用户当前工作

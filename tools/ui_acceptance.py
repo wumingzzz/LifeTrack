@@ -19,8 +19,8 @@ TEMP_DIR = Path(tempfile.mkdtemp(prefix="lifetrack_accept_"))
 os.environ["LIFETRACK_DATA_DIR"] = str(TEMP_DIR)
 os.environ["LIFETRACK_NO_TRAY"] = "1"
 
-from PyQt5.QtCore import QDate, QEvent, QTime, Qt  # noqa: E402
-from PyQt5.QtGui import QKeyEvent  # noqa: E402
+from PyQt5.QtCore import QDate, QEvent, QPoint, QPointF, QTime, Qt  # noqa: E402
+from PyQt5.QtGui import QKeyEvent, QMouseEvent  # noqa: E402
 from PyQt5.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from lifetrack.services import Services  # noqa: E402
@@ -33,6 +33,7 @@ from lifetrack.ui.dialogs.quick_add import QuickAddDialog  # noqa: E402
 from lifetrack.ui.dialogs.schedule_dialog import ScheduleDialog  # noqa: E402
 from lifetrack.ui.dialogs.settings_dialogs import BudgetDialog  # noqa: E402
 from lifetrack.ui.dialogs.time_dialog import TimeEntryDialog  # noqa: E402
+from lifetrack.ui.time_range import clock_text  # noqa: E402
 from lifetrack.utils import format_hours, format_money  # noqa: E402
 
 RESULTS: list[tuple[str, str, str, bool]] = []
@@ -153,6 +154,138 @@ def main() -> int:
     time_page._delete_entry(edited)
     remaining = len(services.time_repo.list_for_day(day))
     check("删除时间记录", "删除后该日剩余 1 条", f"{remaining} 条", remaining == 1)
+
+    # ---------------- 拖选快速记录
+    # 用独立日期，避免影响末尾「重启后数据保留」对 11/10 的 90 分钟统计
+    quick_day = date(2026, 11, 9)
+    time_page.current_date = quick_day
+    time_page.refresh()
+    app.processEvents()
+    bar = time_page.range_bar
+    bar_y = int(bar._track_rect().center().y())
+
+    def bar_x(minute: int) -> int:
+        return int(bar._x_of(minute))
+
+    def bar_event(kind, minute: int, button, buttons) -> None:
+        # offscreen 平台下 QTest.mouse* 不派发给自绘控件，还会在退出时留下
+        # mouse grabber 导致段错误；统一直接送进 Qt 事件管线。
+        point = QPointF(bar_x(minute), bar_y)
+        QApplication.sendEvent(
+            bar, QMouseEvent(kind, point, point, point, button, buttons, Qt.NoModifier)
+        )
+        app.processEvents()
+
+    def bar_press(minute: int) -> None:
+        bar_event(QEvent.MouseButtonPress, minute, Qt.LeftButton, Qt.LeftButton)
+
+    def bar_move(minute: int) -> None:
+        bar_event(QEvent.MouseMove, minute, Qt.NoButton, Qt.LeftButton)
+
+    def bar_release(minute: int) -> None:
+        bar_event(QEvent.MouseButtonRelease, minute, Qt.LeftButton, Qt.NoButton)
+
+    bar_press(8 * 60)
+    bar_move(10 * 60 + 30)
+    bar_release(10 * 60 + 30)
+    dragged = bar.range()
+    check(
+        "拖动条框选时间段",
+        "08:00 拖到 10:30 → 480–630 分钟，吸附 15 分钟",
+        f"{dragged} · {clock_text(dragged[0])}–{clock_text(dragged[1])}",
+        dragged == (480, 630),
+    )
+
+    bar_press(630)
+    bar_move(660)
+    bar_release(660)
+    check("拖动条拉伸端点", "右端拖到 11:00，起点不动", f"{bar.range()}", bar.range() == (480, 660))
+
+    bar.setFocus()
+    app.processEvents()
+    QApplication.sendEvent(bar, QKeyEvent(QEvent.KeyPress, Qt.Key_Right, Qt.NoModifier))
+    check("拖动条键盘微调", "右方向键整体平移 15 分钟", f"{bar.range()}", bar.range() == (495, 675))
+
+    combo = time_page.quick_event
+    groups = [combo.itemText(i) for i in range(combo.count())]
+    has_group = any(g.startswith("── ") for g in groups)
+    has_choice = any(not g.startswith("── ") for g in groups)
+    check(
+        "事件下拉结构",
+        "可编辑、按来源分组、含可选项（今日日程 / 常用活动 / 最近记录）",
+        f"{len(groups)} 项 · {' / '.join(groups[:3])}",
+        combo.isEditable() and has_group and has_choice,
+    )
+
+    choice_index = next(
+        (i for i in range(combo.count()) if not combo.itemText(i).startswith("── ")), -1
+    )
+    combo.setCurrentIndex(choice_index)
+    app.processEvents()
+    picked_title, picked_data = time_page._selected_event()
+    check(
+        "选事件带入标题与分类",
+        "选一条最近记录后标题、分类自动填好",
+        f"标题={picked_title} · 分类={time_page.quick_category.currentText()} · 有数据={picked_data is not None}",
+        picked_title == "验收科研"
+        and picked_data is not None
+        and time_page.quick_category.currentData() == category_id(services, "科研", "time"),
+    )
+
+    bar.set_range(6 * 60, 7 * 60)
+    time_page.quick_event.setEditText("拖选验收活动")
+    app.processEvents()
+    before_quick = len(services.time_repo.list_for_day(quick_day))
+    time_page.quick_add_btn.click()
+    app.processEvents()
+    saved = [e for e in services.time_repo.list_for_day(quick_day) if e.title == "拖选验收活动"]
+    check(
+        "拖选后添加记录",
+        "06:00–07:00 落库 1 条，选区顺移到 07:00–08:00 且不误报重叠",
+        f"新增 {len(saved)} 条 · 区间 {bar.range()} · 按钮可用={time_page.quick_add_btn.isEnabled()}",
+        len(saved) == 1
+        and len(services.time_repo.list_for_day(quick_day)) == before_quick + 1
+        and saved[0].start_at[11:] == "06:00"
+        and saved[0].end_at[11:] == "07:00"
+        and bar.range() == (420, 480)
+        and time_page.quick_add_btn.isEnabled(),
+    )
+
+    bar.set_range(6 * 60, 7 * 60)
+    app.processEvents()
+    check(
+        "拖选冲突预检",
+        "与已有记录重叠时标红并禁用添加按钮",
+        f"按钮可用={time_page.quick_add_btn.isEnabled()} · {time_page.quick_status.text()[:34]}",
+        not time_page.quick_add_btn.isEnabled()
+        and bar._conflict
+        and "重叠" in time_page.quick_status.text(),
+    )
+
+    # 日程事件自动带入计划时间：用不落库的临时项验证 UI 行为
+    time_page._range_touched = False
+    combo = time_page.quick_event
+    combo.blockSignals(True)
+    time_page._event_payloads.append(
+        {
+            "title": "验收计划事件",
+            "category_id": None,
+            "schedule_id": 10**9,
+            "occurrence_date": str(quick_day),
+            "start": 13 * 60 + 15,
+            "end": 14 * 60 + 45,
+        }
+    )
+    combo.addItem("13:15 – 14:45  验收计划事件", len(time_page._event_payloads) - 1)
+    combo.setCurrentIndex(combo.count() - 1)
+    combo.blockSignals(False)
+    time_page._on_event_changed(combo.currentIndex())
+    check(
+        "选日程事件带入计划时间",
+        "13:15–14:45 自动填入拖动条（用户已拖过则不覆盖）",
+        f"{bar.range()} · {clock_text(bar.range()[0])}–{clock_text(bar.range()[1])}",
+        bar.range() == (795, 885),
+    )
 
     # 计时器
     # 计时总是落在「现在」。先临时挪开与当前时刻重叠的既有记录——否则那条
@@ -636,7 +769,8 @@ def main() -> int:
     )
 
     # ---------------- 跨页联动与便捷操作
-    from PyQt5.QtCore import QPoint  # noqa: E402
+    # QPoint 已在模块顶部导入；这里再做一次局部 import 会让 main() 把 QPoint
+    # 判为局部变量，前面嵌套函数里对它的引用会变成未绑定的闭包变量。
     from lifetrack import config  # noqa: E402
     from lifetrack.ui.charts import BarChart, DonutChart  # noqa: E402
     from lifetrack.ui.components import EmptyState  # noqa: E402
@@ -990,7 +1124,15 @@ def main() -> int:
         for name, expected, actual, ok in RESULTS:
             fh.write(f"| {name} | {expected} | {actual} | {'通过' if ok else '失败'} |\n")
     print(f"报告：{report}")
-    return 0 if passed == len(RESULTS) else 1
+    window.clearFocus()
+    app.processEvents()
+    code = 0 if passed == len(RESULTS) else 1
+    # 结果已全部输出并写入报告。offscreen 平台在解释器退出析构这一大堆
+    # Qt 对象时偶发 access violation，会把「全通过」误报成 rc=139；
+    # 验收脚本不需要 Python 的退出清理，flush 后直接以真实结果结束进程。
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
 
 
 if __name__ == "__main__":

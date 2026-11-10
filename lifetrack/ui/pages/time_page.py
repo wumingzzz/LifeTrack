@@ -1,10 +1,11 @@
 """时间记录页：计时器、当日分布、24 小时时间轴与明细管理。"""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, time as dt_time, timedelta
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -19,6 +20,7 @@ from ...models import TimeEntry
 from ...utils import ds, format_minutes, parse_hhmm, today
 from .. import icons, theme
 from ..charts import BarChart, DonutChart, TimelineBar
+from ..time_range import TimeRangeBar, clock_text
 from ..components import (
     Card,
     ComboBox,
@@ -70,6 +72,7 @@ class TimePage(ScrollPage):
         self.content.addWidget(self.header)
 
         self._build_timer()
+        self._build_quick_add()
 
         stats = QHBoxLayout()
         stats.setSpacing(10)
@@ -199,6 +202,271 @@ class TimePage(ScrollPage):
         self._tick_timer.setInterval(1000)
         self._tick_timer.timeout.connect(self._update_clock)
         self._timer_running = False
+
+    def _build_quick_add(self) -> None:
+        """拖选时间段 + 选事件的快速录入（Toggl 日历视图的补记方式）。"""
+        self.quick_card = Card()
+        head = SectionHeader("快速记录", "在时间条上拖出起止时间，再选一个事件即可添加")
+        self.quick_date_label = make_label("", "Muted")
+        head.actions.addWidget(self.quick_date_label)
+        self.quick_card.body.addWidget(head)
+        self.quick_card.body.addWidget(
+            make_label(
+                "空白处按住拖动创建时间段；拖两端拉伸、拖中间平移；"
+                "方向键每次微调 15 分钟，Shift + 方向键调整结束时间",
+                "Muted",
+                wrap=True,
+            )
+        )
+
+        self.range_bar = TimeRangeBar()
+        self.range_bar.rangeChanged.connect(self._update_quick_status)
+        self.range_bar.userChanged.connect(self._on_range_touched)
+        self.quick_card.body.addWidget(self.range_bar)
+
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.quick_event = ComboBox()
+        self.quick_event.setEditable(True)
+        self.quick_event.setInsertPolicy(QComboBox.NoInsert)
+        self.quick_event.lineEdit().setPlaceholderText("选择事件，或直接输入新的活动名称")
+        self.quick_event.setMinimumHeight(36)
+        self.quick_event.currentIndexChanged.connect(self._on_event_changed)
+        self.quick_event.editTextChanged.connect(self._update_quick_status)
+        row.addWidget(self.quick_event, 3)
+
+        self.quick_category = ComboBox()
+        self.quick_category.setMinimumHeight(36)
+        self.quick_category.setFixedWidth(140)
+        row.addWidget(self.quick_category)
+
+        self.quick_add_btn = make_button("添加记录", "Primary", "plus", "#FFFFFF")
+        self.quick_add_btn.setFixedHeight(36)
+        self.quick_add_btn.clicked.connect(self._add_from_range)
+        row.addWidget(self.quick_add_btn)
+        self.quick_card.body.addLayout(row)
+
+        self.quick_status = make_label("", "Muted")
+        self.quick_card.body.addWidget(self.quick_status)
+        self.content.addWidget(self.quick_card)
+
+        self._range_touched = False
+        # 事件的标题/分类/日程信息放在 Python 列表里，下拉项只存整数索引。
+        # 不把 dict 塞进 QVariant：PyInstaller 打包版在退出析构 model 时，
+        # 释放这些 Python 对象会触发 access violation（源码运行不复现）。
+        self._event_payloads: list[dict] = []
+        self._reload_categories()
+        self._reload_events()
+
+    # ------------------------------------------------------------ 拖选快速记录
+    def _event_choices(self) -> list[tuple[str, list[tuple[str, dict]]]]:
+        """事件来源：今日日程、常用活动、最近记录；都不需要新增数据表。"""
+        day = self.current_date
+        schedules: list[tuple[str, dict]] = []
+        for occurrence in self.services.schedule.day_occurrences(day):
+            schedule = occurrence.schedule
+            if occurrence.status == "cancelled" or schedule.is_all_day:
+                continue
+            if not schedule.start_time or not schedule.end_time:
+                continue
+            try:
+                start_clock = parse_hhmm(schedule.start_time)
+                end_clock = parse_hhmm(schedule.end_time)
+            except ValueError:
+                continue
+            start_minute = start_clock.hour * 60 + start_clock.minute
+            end_minute = end_clock.hour * 60 + end_clock.minute
+            if end_minute <= start_minute:
+                end_minute += 1440
+            schedules.append(
+                (
+                    f"{schedule.time_text}  {schedule.title}",
+                    {
+                        "title": schedule.title,
+                        "category_id": schedule.category_id,
+                        "note": schedule.note,
+                        "schedule_id": schedule.id,
+                        "occurrence_date": occurrence.date,
+                        "start": start_minute,
+                        "end": min(1440, end_minute),
+                    },
+                )
+            )
+
+        templates = [
+            (
+                template.name,
+                {
+                    "title": template.title,
+                    "category_id": template.category_id,
+                    "note": template.note,
+                    "template_id": template.id,
+                },
+            )
+            for template in self.services.templates.list()[:8]
+        ]
+
+        recent: list[tuple[str, dict]] = []
+        seen: set[tuple[str, int | None]] = set()
+        for entry in self.services.time_repo.list_recent(60):
+            key = (entry.title, entry.category_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            recent.append(
+                (
+                    entry.title,
+                    {"title": entry.title, "category_id": entry.category_id, "note": entry.note},
+                )
+            )
+            if len(recent) >= 8:
+                break
+
+        return [("今日日程", schedules), ("常用活动", templates), ("最近记录", recent)]
+
+    def _reload_events(self) -> None:
+        combo = self.quick_event
+        previous = combo.currentText()
+        combo.blockSignals(True)
+        combo.clear()
+        self._event_payloads = []
+        for group_name, items in self._event_choices():
+            if not items:
+                continue
+            combo.addItem(f"── {group_name} ──")
+            model = combo.model()
+            header = model.item(combo.count() - 1) if hasattr(model, "item") else None
+            if header is not None:
+                header.setEnabled(False)
+            for label, data in items:
+                self._event_payloads.append(data)
+                combo.addItem(label, len(self._event_payloads) - 1)
+        index = combo.findText(previous)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+        else:
+            combo.setEditText(previous)
+        combo.blockSignals(False)
+        self._update_quick_status()
+
+    def _event_payload(self) -> dict | None:
+        data = self.quick_event.currentData()
+        if not isinstance(data, int) or not 0 <= data < len(self._event_payloads):
+            return None
+        return self._event_payloads[data]
+
+    def _on_event_changed(self, _index=None) -> None:
+        data = self._event_payload()
+        if not isinstance(data, dict):
+            return
+        select_combo_data(self.quick_category, data.get("category_id"))
+        if data.get("schedule_id") and not self._range_touched:
+            # 选日程事件时自动带入它的计划时间；用户已经拖过选区就不覆盖。
+            self.range_bar.set_range(data.get("start", 0), data.get("end", 1440))
+        self._update_quick_status()
+
+    def _on_range_touched(self, *_args) -> None:
+        self._range_touched = True
+
+    def _selected_event(self) -> tuple[str, dict | None]:
+        """可编辑下拉里手改过文字时，不再套用原事件的标题与分类。"""
+        combo = self.quick_event
+        text = combo.currentText().strip()
+        data = self._event_payload()
+        index = combo.currentIndex()
+        if isinstance(data, dict) and index >= 0 and text == combo.itemText(index).strip():
+            return str(data.get("title") or text), data
+        return text, None
+
+    def _update_quick_status(self, *_args) -> None:
+        if not hasattr(self, "quick_status"):
+            return
+        start, end = self.range_bar.range()
+        day = self.current_date
+        self.quick_date_label.setText(f"{day.month} 月 {day.day} 日")
+        base = datetime.combine(day, dt_time(0, 0))
+        title, _ = self._selected_event()
+        conflicts = (
+            self.services.time.check_conflicts(
+                base + timedelta(minutes=start), base + timedelta(minutes=end)
+            )
+            if title
+            else []
+        )
+        self.range_bar.set_conflict(bool(conflicts))
+        text = f"{clock_text(start)} – {clock_text(end)} · {format_minutes(end - start)}"
+        if conflicts:
+            first = conflicts[0]
+            self.quick_status.setText(
+                f"{text} · 与「{first.title} {first.start_at[11:]}–{first.end_at[11:]}」重叠，请调整时间段"
+            )
+            self.quick_status.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
+            self.quick_add_btn.setEnabled(False)
+            return
+        if not title:
+            self.quick_status.setText(f"{text} · 请选择或输入活动名称")
+            self.quick_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
+            self.quick_add_btn.setEnabled(False)
+            return
+        self.quick_status.setText(f"{text} · 将记录到 {day.year}/{day.month:02d}/{day.day:02d}")
+        self.quick_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
+        self.quick_add_btn.setEnabled(True)
+
+    def _add_from_range(self) -> None:
+        start, end = self.range_bar.range()
+        title, payload = self._selected_event()
+        if not title:
+            self.context.toast("请先选择或输入活动名称", "error")
+            return
+        day = self.current_date
+        base = datetime.combine(day, dt_time(0, 0))
+        schedule_id = payload.get("schedule_id") if payload else None
+        occurrence_date = payload.get("occurrence_date") if schedule_id else None
+        try:
+            self.services.time.save_entry(
+                base + timedelta(minutes=start),
+                base + timedelta(minutes=end),
+                title,
+                self.quick_category.currentData(),
+                payload.get("note", "") if payload else "",
+                schedule_id=schedule_id,
+                occurrence_date=occurrence_date,
+            )
+            if payload and payload.get("template_id"):
+                self.services.templates.touch(payload["template_id"])
+        except ValueError as exc:
+            self.context.toast(str(exc), "error")
+            return
+        except Exception as exc:
+            self.context.toast(f"添加失败：{exc}", "error")
+            return
+        self.context.notify(f"已添加「{title}」{clock_text(start)} – {clock_text(end)}")
+        # 补记往往是一段接一段：顺移到下一段等长的时间，避免刚保存就显示「与刚添加的记录重叠」。
+        span = end - start
+        if end + span <= 1440:
+            self.range_bar.set_range(end, end + span)
+        else:
+            self.range_bar.set_range(0, span)
+        self._range_touched = False
+        self.refresh()
+
+    def _refresh_range_busy(self, summary) -> None:
+        self.range_bar.set_busy(
+            [
+                (
+                    seg.start_minute,
+                    seg.end_minute,
+                    seg.entry.category_color,
+                    f"{seg.entry.title} · {format_minutes(seg.minutes)}",
+                )
+                for seg in summary.timeline
+            ]
+        )
+        now = datetime.now()
+        self.range_bar.set_now(
+            now.hour * 60 + now.minute if self.current_date == today() else None
+        )
+        self._update_quick_status()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -334,6 +602,9 @@ class TimePage(ScrollPage):
     def _on_date_changed(self, value: date) -> None:
         self.current_date = value
         self.context.set_date(value)
+        # 换一天后选日程事件，仍允许它自动带入当天的计划时间
+        if hasattr(self, "range_bar"):
+            self._range_touched = False
         self.refresh()
 
     def _add_entry(self) -> None:
@@ -367,13 +638,18 @@ class TimePage(ScrollPage):
 
     # ------------------------------------------------------------ 刷新
     def _reload_categories(self) -> None:
-        """设置页增删分类后，计时器的下拉框要同步刷新。"""
+        """设置页增删分类后，计时器与快速记录的下拉框要同步刷新。"""
+        categories = self.services.categories.list("time")
         current = self.timer_category.currentData()
-        fill_category_combo(
-            self.timer_category, self.services.categories.list("time"), "未分类"
-        )
+        fill_category_combo(self.timer_category, categories, "未分类")
         index = self.timer_category.findData(current)
         self.timer_category.setCurrentIndex(index if index >= 0 else 0)
+        if not hasattr(self, "quick_category"):
+            return
+        current_quick = self.quick_category.currentData()
+        fill_category_combo(self.quick_category, categories, "未分类")
+        index = self.quick_category.findData(current_quick)
+        self.quick_category.setCurrentIndex(index if index >= 0 else 0)
 
     # ------------------------------------------------------------ 模板
     def _refresh_templates(self) -> None:
@@ -414,6 +690,7 @@ class TimePage(ScrollPage):
     def refresh(self) -> None:
         day = self.current_date
         self._reload_categories()
+        self._reload_events()
         self._refresh_templates()
         summary = self.services.time.day_summary(day)
         self._refresh_timer()
@@ -457,6 +734,7 @@ class TimePage(ScrollPage):
         self.count_card.set_delta(f"{multi} 条跨天" if multi else "", "muted")
 
         self._refresh_distribution(summary)
+        self._refresh_range_busy(summary)
         self._refresh_entries(summary)
 
     def _refresh_distribution(self, summary) -> None:
