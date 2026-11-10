@@ -507,10 +507,10 @@ class HabitHeatmap(QWidget):
 
     def _cell_color(self, day: date, done: bool) -> QColor:
         today = date.today()
-        if self._start and day < self._start:
-            return QColor("#FAFBFE")
         if day > today:
             return QColor("#F5F7FC")
+        # 习惯建立之前的日子也画成普通底色：98 格始终铺满，不出现成片“空洞”，
+        # 想区分的话悬停会提示「尚未开始」。
         return QColor(self._color) if done else QColor("#E7ECF5")
 
     def paintEvent(self, event):
