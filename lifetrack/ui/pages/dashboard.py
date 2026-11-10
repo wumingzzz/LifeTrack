@@ -23,6 +23,7 @@ from ...utils import (
     format_minutes,
     format_money,
     human_date,
+    parse_hhmm,
     relative_day_label,
 )
 from .. import icons, theme
@@ -38,7 +39,7 @@ from ..components import (
     make_button,
     make_label,
 )
-from ..charts import DonutChart
+from ..charts import DonutChart, TimelineBar
 from ..dialogs.expense_dialog import ExpenseDialog
 from ..dialogs.habit_dialog import HabitDialog
 from ..dialogs.quick_add import QuickAddDialog
@@ -137,8 +138,8 @@ class DashboardPage(ScrollPage):
         time_body = QHBoxLayout()
         time_body.setSpacing(6)
         self.donut = DonutChart()
-        self.donut.setMinimumWidth(180)
-        self.donut.setMaximumWidth(210)
+        self.donut.setMinimumWidth(168)
+        self.donut.setMaximumWidth(190)
         self.donut.clicked.connect(lambda _name: self._open_module("time"))
         time_body.addWidget(self.donut)
         self.legend_box = QVBoxLayout()
@@ -146,6 +147,11 @@ class DashboardPage(ScrollPage):
         self.legend_box.setContentsMargins(0, 6, 0, 6)
         time_body.addLayout(self.legend_box, 1)
         self.time_card_body.body.addLayout(time_body)
+        self.time_card_body.body.addSpacing(2)
+        # 全站共享的 24 小时时刻尺：上方是日程计划，下方是实际记录
+        self.timeline = TimelineBar()
+        self.timeline.setMinimumHeight(96)
+        self.time_card_body.body.addWidget(self.timeline)
         self.time_hint = make_label("", "Muted", wrap=True)
         self.time_card_body.body.addWidget(self.time_hint)
         self.middle_grid.addWidget(self.time_card_body, 0, 0)
@@ -442,10 +448,8 @@ class DashboardPage(ScrollPage):
         else:
             greeting = f"{day.month} 月 {day.day} 日的记录"
         self.header.title_label.setText(greeting)
-        subtitle = f"{human_date(day)} · {weekday}"
-        if relative and day != today:
-            subtitle += f" · {relative}"
-        self.header.subtitle_label.setText(subtitle)
+        # 日期已经在右上角的日期控件里，副标题不再重复一遍
+        self.header.subtitle_label.setVisible(False)
 
         self._refresh_time(day)
         self._refresh_money(day)
@@ -468,6 +472,37 @@ class DashboardPage(ScrollPage):
             center_title=format_hours(total) if total else "0h",
             center_sub="已记录",
         )
+        segments = [
+            (
+                seg.start_minute,
+                seg.end_minute,
+                seg.entry.category_color,
+                f"{seg.entry.title} · {format_minutes(seg.minutes)}",
+            )
+            for seg in getattr(summary, "timeline", [])
+        ]
+        self.timeline.set_segments(segments, is_today=day == date.today())
+        planned = []
+        for occurrence in self.services.schedule.day_occurrences(day):
+            schedule = occurrence.schedule
+            if occurrence.status == "cancelled" or schedule.is_all_day:
+                continue
+            if not schedule.start_time or not schedule.end_time:
+                continue
+            try:
+                start_clock = parse_hhmm(schedule.start_time)
+                end_clock = parse_hhmm(schedule.end_time)
+            except ValueError:
+                continue
+            planned.append(
+                (
+                    start_clock.hour * 60 + start_clock.minute,
+                    end_clock.hour * 60 + end_clock.minute,
+                    schedule.category_color,
+                    f"计划：{schedule.title} · {schedule.time_text}",
+                )
+            )
+        self.timeline.set_planned(planned)
         clear_layout(self.legend_box)
         if not summary.by_category:
             hint = make_label("还没有时间记录。\n点击右上角「快速记录」开始。", "Muted", wrap=True)
@@ -620,7 +655,7 @@ class DashboardPage(ScrollPage):
             badge.setAlignment(Qt.AlignCenter)
             badge.setStyleSheet(
                 'font-family: "Segoe UI Emoji"; font-size: 17px;'
-                "background: rgba(75, 123, 240, 0.08); border-radius: 10px;"
+                "background: #F2F5FB; border-radius: 9px;"
             )
             layout.addWidget(badge)
             text_box = QVBoxLayout()

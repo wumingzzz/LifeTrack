@@ -56,7 +56,7 @@ class SettingsPage(ScrollPage):
         path_label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         path_label.setMinimumHeight(38)
         path_label.setStyleSheet(
-            f"background: #F7F9FD; border: 1px solid {theme.BORDER_SOFT}; border-radius: 8px;"
+            f"background: #FAFBFE; border: 1px solid {theme.BORDER_SOFT}; border-radius: 8px;"
             f"padding: 9px 12px; color: {theme.TEXT_SECONDARY}; font-size: 12px;"
         )
         data_card.body.addWidget(path_label)

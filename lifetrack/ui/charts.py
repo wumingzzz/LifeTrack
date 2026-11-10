@@ -302,7 +302,8 @@ class HBarChart(QWidget):
         self._rows: list[tuple[str, float, str]] = []
         self._formatter = value_formatter or (lambda value: f"{value:g}")
         self._label_width = label_width
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        # 允许纵向拉伸：卡片更高时行距自动摊开，而不是在底部留一片空白
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
     def enterEvent(self, event):
         # 光标也跟着「是否真的能点」走，不再无条件伪装成链接
@@ -312,15 +313,17 @@ class HBarChart(QWidget):
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.LeftButton and _has_click_handler(self):
-            index = int(event.pos().y() // 34)
+            index = int(event.pos().y() // self._row_height())
             if 0 <= index < len(self._rows):
                 self.clicked.emit(index)
         super().mouseReleaseEvent(event)
 
+    def _row_height(self) -> float:
+        return max(34.0, self.height() / max(1, len(self._rows)))
+
     def set_data(self, rows: list[tuple[str, float, str]]) -> None:
         self._rows = [(name, float(value), color) for name, value, color in rows]
-        row_height = 34
-        self.setMinimumHeight(max(74, len(self._rows) * row_height + 6))
+        self.setMinimumHeight(max(74, len(self._rows) * 34 + 6))
         self.update()
 
     def paintEvent(self, event):
@@ -332,7 +335,7 @@ class HBarChart(QWidget):
             painter.drawText(self.rect(), Qt.AlignCenter, "暂无数据")
             return
         max_value = max(value for _, value, _ in self._rows) or 1
-        row_height = 34
+        row_height = self._row_height()
         label_width = self._label_width
         value_width = 74
         bar_left = label_width + 8
@@ -347,7 +350,7 @@ class HBarChart(QWidget):
             painter.drawText(QRectF(0, y - 10, label_width, 20), Qt.AlignLeft | Qt.AlignVCenter, elided)
 
             painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor("#F1F4FA"))
+            painter.setBrush(QColor("#F0F3F9"))
             painter.drawRoundedRect(QRectF(bar_left, y - 5, bar_width, 10), 5, 5)
             filled = max(6.0, bar_width * value / max_value)
             painter.setBrush(QColor(color))
@@ -413,9 +416,9 @@ class TimelineBar(QWidget):
             x2 = plan_bar.left() + plan_bar.width() * min(1440, end) / 1440
             width = max(2.0, x2 - x1)
             fill = QColor(color)
-            fill.setAlpha(70)
+            fill.setAlpha(60)
+            painter.setPen(Qt.NoPen)
             painter.setBrush(fill)
-            painter.setPen(QPen(QColor(color), 1, Qt.DashLine))
             painter.drawRoundedRect(QRectF(x1, plan_bar.top(), width, plan_bar.height()), 3, 3)
         painter.setPen(Qt.NoPen)
 

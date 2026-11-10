@@ -220,9 +220,60 @@ def _upgrade_v2(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA_V2_TABLES)
 
 
+# 旧版默认色 → 新版「纸墨松朱」色谱。只迁移仍然等于旧默认值的记录，
+# 用户自定义过的颜色（若有）保持原样。
+LEGACY_CATEGORY_COLORS = {
+    "#4C7DF0": "#2E564B",
+    "#4B7BF0": "#2E564B",
+    "#7C5CFC": "#6B5B7B",
+    "#2FA8A0": "#4E6E6A",
+    "#56C596": "#3F7A5E",
+    "#F5A623": "#A9822F",
+    "#F2716B": "#A8432F",
+    "#8B94A7": "#8B8779",
+}
+
+
+def _upgrade_v3(conn: sqlite3.Connection) -> None:
+    """把早期版本存下的默认分类色换成新色谱，避免图表继续出现亮蓝紫。"""
+    for old, new in LEGACY_CATEGORY_COLORS.items():
+        conn.execute(
+            "UPDATE categories SET color = ? WHERE UPPER(TRIM(color)) = ?", (new, old.upper())
+        )
+        conn.execute(
+            "UPDATE habits SET color = ? WHERE UPPER(TRIM(color)) = ?", (new, old.upper())
+        )
+
+
+# 迁移 3 曾把默认分类色改成「纸墨松朱」，实测观感不如原配色，迁移 4 改回。
+# 结构上不能删改已发布的迁移，只能新增一条反向迁移。
+REVERT_CATEGORY_COLORS = {
+    "#2E564B": "#4C7DF0",
+    "#6B5B7B": "#7C5CFC",
+    "#4E6E6A": "#2FA8A0",
+    "#3F7A5E": "#56C596",
+    "#A9822F": "#F5A623",
+    "#A8432F": "#F2716B",
+    "#8B8779": "#8B94A7",
+}
+
+
+def _upgrade_v4(conn: sqlite3.Connection) -> None:
+    """把迁移 3 换成的新色谱还原，图表回到原来的蓝紫系。"""
+    for old, new in REVERT_CATEGORY_COLORS.items():
+        conn.execute(
+            "UPDATE categories SET color = ? WHERE UPPER(TRIM(color)) = ?", (new, old.upper())
+        )
+        conn.execute(
+            "UPDATE habits SET color = ? WHERE UPPER(TRIM(color)) = ?", (new, old.upper())
+        )
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "initial schema", _create_v1),
     Migration(2, "v1.1.0 schedule linkage, templates, trash, reminders", _upgrade_v2),
+    Migration(3, "editorial palette for category colors", _upgrade_v3),
+    Migration(4, "restore original category colors", _upgrade_v4),
 ]
 
 REQUIRED_BACKUP_COLUMNS: dict[str, set[str]] = {    "categories": {"id", "name", "color", "kind", "sort_order", "is_active"},

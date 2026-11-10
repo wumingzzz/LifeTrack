@@ -192,8 +192,7 @@ class StatsPage(ScrollPage):
         time_cat_card = Card()
         time_cat_card.body.addWidget(SectionHeader("时间投向", "按活动类别汇总"))
         self.time_hbar = HBarChart(value_formatter=lambda value: format_minutes(int(value), compact=True))
-        time_cat_card.body.addWidget(self.time_hbar)
-        time_cat_card.body.addStretch(1)
+        time_cat_card.body.addWidget(self.time_hbar, 1)
         row1.addWidget(time_cat_card, 1)
 
         expense_cat_card = Card()

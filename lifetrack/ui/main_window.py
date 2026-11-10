@@ -198,7 +198,7 @@ class MainWindow(QMainWindow):
         section = "日常"
         for key, text, icon_name, group in NAV_ITEMS:
             if group != section:
-                layout.addSpacing(14)
+                layout.addSpacing(16)
                 layout.addWidget(make_label(group.upper(), "SidebarSection"))
                 layout.addSpacing(2)
                 section = group

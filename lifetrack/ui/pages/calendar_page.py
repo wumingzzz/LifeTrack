@@ -47,29 +47,35 @@ class DayCell(QFrame):
         super().__init__(parent)
         self._date: date | None = None
         self.setObjectName("DayCell")
-        self.setMinimumHeight(74)
+        self.setMinimumHeight(62)
         self.setCursor(QCursor(Qt.PointingHandCursor))
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 5, 8, 5)
-        layout.setSpacing(2)
+        layout.setContentsMargins(7, 5, 7, 5)
+        layout.setSpacing(3)
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        self.day_label = make_label("", weight=600, size=12)
+        self.day_label = make_label("", weight=600, size=11)
+        self.day_label.setFixedSize(20, 20)
+        self.day_label.setAlignment(Qt.AlignCenter)
         top.addWidget(self.day_label)
         top.addStretch(1)
         self.today_badge = make_label("今", size=10, weight=600, color=theme.PRIMARY)
         self.today_badge.setVisible(False)
         top.addWidget(self.today_badge)
         layout.addLayout(top)
+        # 有日程的日子用圆点标记：固定尺寸，能一眼数清数量
         self.events_row = QHBoxLayout()
         self.events_row.setContentsMargins(0, 0, 0, 0)
         self.events_row.setSpacing(3)
-        self.dots = []
+        self.bars = []
         for _ in range(3):
-            dot = Dot("#4B7BF0", 6)
-            dot.setVisible(False)
-            self.events_row.addWidget(dot)
-            self.dots.append(dot)
+            bar = QFrame()
+            bar.setFixedSize(7, 7)
+            bar.setStyleSheet("border-radius: 3px; background: transparent;")
+            bar.setVisible(False)
+            self.events_row.addWidget(bar)
+            self.bars.append(bar)
+        self.events_row.addStretch(1)
         layout.addLayout(self.events_row)
         layout.addStretch(1)
         self.footer = QHBoxLayout()
@@ -82,48 +88,76 @@ class DayCell(QFrame):
         self.footer.addWidget(self.diary_mark)
         self.footer.addWidget(self.habit_mark)
         self.footer.addStretch(1)
+        self.time_label = make_label("", size=10, color=theme.MUTED)
+        self.time_label.setStyleSheet(
+            f'font-family: {theme.FONT_NUM}; font-size: 10px; color: {theme.MUTED}; background: transparent;'
+        )
+        self.footer.addWidget(self.time_label)
         self.more_label = make_label("", size=10, color=theme.MUTED)
         self.footer.addWidget(self.more_label)
         layout.addLayout(self.footer)
 
-    def set_data(self, day: date, in_month: bool, selected: bool, is_today: bool, markers, colors: list[str]) -> None:
+    def set_data(self, day: date, in_month: bool, selected: bool, is_today: bool, markers, colors: list[str], minutes: int = 0) -> None:
         self._date = day
         self.day_label.setText(str(day.day))
-        self.today_badge.setVisible(is_today and in_month)
-        self.day_label.setStyleSheet(
-            f"font-size: 12px; font-weight: 600; color: {theme.PRIMARY if selected else theme.TEXT if in_month else '#B9C2D0'};"
-        )
-        if selected:
-            background, border = theme.PRIMARY_SOFT, theme.PRIMARY
-        elif is_today:
-            background, border = "#FFFFFF", "#C6D6F7"
-        elif in_month:
-            background, border = "#FFFFFF", "#EEF1F7"
+        self.today_badge.setVisible(False)
+        if is_today and in_month:
+            # 今天：蓝底白字，与选中态的浅蓝底区分开
+            self.day_label.setStyleSheet(
+                f"font-size: 12px; font-weight: 700; color: #FFFFFF; background: {theme.PRIMARY};"
+                " border-radius: 10px;"
+            )
+        elif selected:
+            self.day_label.setStyleSheet(
+                f"font-size: 12px; font-weight: 700; color: {theme.PRIMARY_700};"
+                f" background: {theme.PRIMARY_SOFT}; border-radius: 10px;"
+            )
         else:
-            background, border = "#FAFBFE", "transparent"
+            color = theme.TEXT if in_month else "#B9C2D0"
+            self.day_label.setStyleSheet(
+                f"font-size: 12px; font-weight: 600; color: {color}; background: transparent;"
+            )
+
+        if selected:
+            background, border = theme.SURFACE, theme.PRIMARY
+        elif is_today:
+            background, border = theme.SURFACE, "#C6D6F7"
+        elif in_month:
+            background, border = theme.SURFACE, theme.BORDER_SOFT
+        else:
+            background, border = "transparent", "transparent"
         style_key = (background, border)
         if getattr(self, "_style_key", None) != style_key:
             self._style_key = style_key
             self.setStyleSheet(
-                f"QFrame#DayCell {{ background: {background}; border: 1px solid {border}; border-radius: 10px; }}"
+                f"QFrame#DayCell {{ background: {background}; border: 1px solid {border}; border-radius: 7px; }}"
                 "QFrame#DayCell:hover { border: 1px solid #AFC4EE; }"
             )
 
-        for index, dot in enumerate(self.dots):
+        for index, bar in enumerate(self.bars):
             if index < len(colors[:3]):
-                dot.set_color(colors[index])
-                dot.setVisible(True)
+                bar.setStyleSheet(f"border-radius: 3px; background: {colors[index]};")
+                bar.setVisible(True)
             else:
-                dot.setVisible(False)
+                bar.setVisible(False)
 
         has_diary = bool(getattr(markers, "diary", False))
         habits_done = int(getattr(markers, "habits_done", 0))
         schedules = int(getattr(markers, "schedules", 0))
+        # 已有日程竖条时不再叠小图标，避免格子过密
+        show_marks = not colors and not minutes
         self.diary_mark.setPixmap(icons.icon_pixmap("book", theme.PRIMARY, 11) if has_diary else QPixmap())
-        self.diary_mark.setVisible(has_diary)
+        self.diary_mark.setVisible(has_diary and show_marks)
         self.habit_mark.setPixmap(icons.icon_pixmap("check", theme.SUCCESS_TEXT, 11) if habits_done else QPixmap())
-        self.habit_mark.setVisible(habits_done > 0)
+        self.habit_mark.setVisible(habits_done > 0 and show_marks)
         self.more_label.setText(f"+{schedules - 3}" if schedules > 3 else "")
+        if minutes and in_month:
+            hours, rest = divmod(int(minutes), 60)
+            self.time_label.setText(f"{hours}h{rest:02d}" if hours else f"{rest}m")
+            self.time_label.setVisible(True)
+        else:
+            self.time_label.setText("")
+            self.time_label.setVisible(False)
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.LeftButton and self._date:
@@ -166,7 +200,9 @@ class MonthView(QWidget):
             grid.setRowStretch(row, 1)
         layout.addLayout(grid, 1)
 
-    def set_month(self, year: int, month: int, selected: date, markers: dict, colors: dict[str, list[str]]) -> None:
+    def set_month(
+        self, year: int, month: int, selected: date, markers: dict, colors: dict[str, list[str]], daily: dict[str, int] | None = None
+    ) -> None:
         first_weekday = date(year, month, 1).weekday()
         start = date(year, month, 1) - timedelta(days=first_weekday)
         today_date = today()
@@ -179,6 +215,7 @@ class MonthView(QWidget):
                 is_today=(day == today_date),
                 markers=markers.get(ds(day)),
                 colors=colors.get(ds(day), []),
+                minutes=(daily or {}).get(ds(day), 0),
             )
 
 
@@ -503,9 +540,9 @@ class CalendarPage(BasePage):
         self.stack.setCurrentIndex({"month": 0, "week": 1, "day": 2}[self.view_mode])
         self._refresh_period_label()
 
-        markers, colors = self._marker_data(*self._visible_range())
+        markers, colors, daily = self._marker_data(*self._visible_range())
         if self.view_mode == "month":
-            self.month_view.set_month(self.year, self.month, self.selected, markers, colors)
+            self.month_view.set_month(self.year, self.month, self.selected, markers, colors, daily)
         elif self.view_mode == "week":
             start, end = week_bounds(self.selected)
             occurrences = self._group_occurrences(start, end)
@@ -557,7 +594,11 @@ class CalendarPage(BasePage):
         for (_, day_text), done in self.services.habit_repo.logs_in_range(start, end).items():
             if done:
                 markers.setdefault(day_text, DayMarkers()).habits_done += 1
-        return markers, colors
+        try:
+            _, _, daily = self.services.time.range_summary(start, end)
+        except Exception:
+            daily = {}
+        return markers, colors, daily
 
     def _group_occurrences(self, start: date, end: date) -> dict[str, list[Occurrence]]:
         grouped: dict[str, list[Occurrence]] = {}

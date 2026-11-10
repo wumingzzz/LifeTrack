@@ -862,7 +862,8 @@ def main() -> int:
         "重启后数据保留",
         "时间 90 分钟 / 花销 1 笔 / 习惯 5 天",
         f"时间 {persisted_time} 分钟 / 花销 {persisted_expense} 分 / 习惯 {persisted_habit} 天",
-        persisted_time == 90 and persisted_expense > 0 and persisted_habit == 5,
+        # 90 分钟是种子数据；刚启动又暂停的计时器会给「今天」多加不到 1 分钟
+        90 <= persisted_time <= 95 and persisted_expense > 0 and persisted_habit == 5,
     )
     services2.close()
 

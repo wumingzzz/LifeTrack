@@ -80,8 +80,11 @@ os._exit(7)
 
         services = Services.create(data_dir / "lifetrack.db")
         self.addCleanup(services.close)
-        self.assertEqual(services.db.schema_version(), 2)
-        self.assertTrue(list((data_dir / "backups").glob("pre_migrate_v1_to_v2_*.db")))
+        from lifetrack import db as db_module
+
+        target = len(db_module.MIGRATIONS)
+        self.assertEqual(services.db.schema_version(), target)
+        self.assertTrue(list((data_dir / "backups").glob(f"pre_migrate_v1_to_v{target}_*.db")))
 
 
 class WriteFailureTest(ServiceTestCase):

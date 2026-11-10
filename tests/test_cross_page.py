@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from lifetrack.services import Services
 from lifetrack.ui.context import AppContext
@@ -39,7 +39,8 @@ class GlobalDateTests(ServiceTestCase):
     def test_set_date_emits_only_on_change(self) -> None:
         seen: list = []
         self.ctx.dateChanged.connect(seen.append)
-        day = date(2026, 11, 10)
+        # 不能写死日期：正好等于「今天」时 set_date 会按「未变化」跳过
+        day = today() + timedelta(days=5)
         self.ctx.set_date(day)
         self.ctx.set_date(day)
         self.assertEqual(seen, [day])

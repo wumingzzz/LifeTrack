@@ -45,6 +45,8 @@ CHART_COLORS = [
 ]
 
 FONT_FAMILY = '"Microsoft YaHei UI", "Segoe UI", "PingFang SC", sans-serif'
+# 等宽一族只给「时刻 / 金额」这类需要对齐的数字，不用于正文
+FONT_NUM = '"Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace'
 
 _QSS = Template(
     """

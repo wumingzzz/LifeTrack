@@ -50,11 +50,13 @@ class MigrationTest(unittest.TestCase):
         entries = services.time_repo.list_for_day(date(2026, 11, 1))
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0].title, "旧数据")
-        backups = list(config.BACKUP_DIR.glob("pre_migrate_v1_to_v2_*.db"))
+        backups = list(
+            config.BACKUP_DIR.glob(f"pre_migrate_v1_to_v{len(db_module.MIGRATIONS)}_*.db")
+        )
         self.assertEqual(len(backups), 1)
         # 迁移记录可追踪
         versions = [int(row["version"]) for row in services.db.migration_history()]
-        self.assertEqual(versions, [1, 2])
+        self.assertEqual(versions, [m.version for m in db_module.MIGRATIONS])
         # 新表已经可用
         self.assertEqual(services.trash.count(), 0)
         self.assertEqual(services.templates.list(), [])
