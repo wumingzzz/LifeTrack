@@ -764,6 +764,24 @@ def main() -> int:
         sync_off and ctx.sync_dates,
     )
 
+    # 字体渲染选项：三档齐全，切换后写进偏好（引擎在启动时定，重启才生效）
+    combo = settings_target.font_render_combo
+    options = [combo.itemData(i) for i in range(combo.count())]
+    before = services.preferences.font_render
+    combo.setCurrentIndex(combo.findData("gray"))
+    app.processEvents()
+    stored = services.preferences.font_render
+    combo.setCurrentIndex(combo.findData(before or "auto"))
+    app.processEvents()
+    check(
+        "字体渲染设置",
+        "auto/gray/system 三档，改后落库并恢复",
+        f"选项={options}，切换后={stored}，恢复后={services.preferences.font_render}",
+        options == ["auto", "gray", "system"]
+        and stored == "gray"
+        and services.preferences.font_render == (before or "auto"),
+    )
+
     stats_target = window.pages["stats"]
     stats_target.mode = "month"
     stats_target.offset = 0

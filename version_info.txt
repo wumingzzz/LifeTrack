@@ -17,12 +17,12 @@ VSVersionInfo(
           '080404B0',
           [StringStruct('CompanyName', 'LifeTrack'),
            StringStruct('FileDescription', '生活轨迹 LifeTrack - 个人生活管理与分析系统'),
-           StringStruct('FileVersion', '1.4.0'),
+           StringStruct('FileVersion', '1.4.1'),
            StringStruct('InternalName', 'LifeTrack'),
            StringStruct('LegalCopyright', 'Copyright (C) 2026'),
            StringStruct('OriginalFilename', 'LifeTrack.exe'),
            StringStruct('ProductName', 'LifeTrack'),
-           StringStruct('ProductVersion', '1.4.0')]
+           StringStruct('ProductVersion', '1.4.1')]
         )
       ]
     ),

@@ -17,7 +17,14 @@ from PyQt5.QtWidgets import (
 
 from ... import config
 from ...models import Category
-from ...services.preferences import CLOSE_ASK, CLOSE_QUIT, CLOSE_TRAY
+from ...services.preferences import (
+    CLOSE_ASK,
+    CLOSE_QUIT,
+    CLOSE_TRAY,
+    FONT_RENDER_AUTO,
+    FONT_RENDER_GRAY,
+    FONT_RENDER_SYSTEM,
+)
 from ...utils import format_money, today
 from .. import theme
 from ..components import (
@@ -112,6 +119,32 @@ class SettingsPage(ScrollPage):
         self.budget_card.body.addWidget(self.budget_bar)
         right.addWidget(self.budget_card)
 
+        appearance_card = Card(padding=(20, 16, 20, 16), spacing=8)
+        appearance_card.body.addWidget(make_label("外观", "H2"))
+        font_row = QHBoxLayout()
+        font_row.setSpacing(8)
+        font_row.addWidget(make_label("字体渲染", "Secondary"))
+        self.font_render_combo = ComboBox()
+        self.font_render_combo.addItem("自动", FONT_RENDER_AUTO)
+        self.font_render_combo.addItem("灰度抗锯齿", FONT_RENDER_GRAY)
+        self.font_render_combo.addItem("系统 ClearType", FONT_RENDER_SYSTEM)
+        index = self.font_render_combo.findData(self.services.preferences.font_render)
+        self.font_render_combo.setCurrentIndex(index if index >= 0 else 0)
+        self.font_render_combo.currentIndexChanged.connect(self._on_font_render_changed)
+        font_row.addWidget(self.font_render_combo)
+        font_row.addStretch(1)
+        appearance_card.body.addLayout(font_row)
+        appearance_card.body.addWidget(
+            make_label(
+                "ClearType 用 RGB 子像素拼字形，笔画边缘会有红蓝彩边，中文小字看着发毛；"
+                "灰度抗锯齿边缘中性，但 emoji 会变成黑白线稿。「自动」= 125% 以上缩放用灰度。"
+                "切换后重启软件生效。",
+                "Muted",
+                wrap=True,
+            )
+        )
+        right.addWidget(appearance_card)
+
         reminder_card = Card(padding=(20, 16, 20, 16), spacing=8)
         reminder_head = QHBoxLayout()
         reminder_head.addWidget(make_label("提醒与托盘", "H2"))
@@ -201,6 +234,7 @@ class SettingsPage(ScrollPage):
         tools_row.addWidget(template_btn)
         reminder_card.body.addLayout(tools_row)
         right.addWidget(reminder_card)
+
 
         about_card = Card(padding=(20, 16, 20, 16), spacing=6)
         about_card.body.addWidget(make_label("关于 LifeTrack", "H2"))
@@ -364,6 +398,12 @@ class SettingsPage(ScrollPage):
         self.services.preferences.sync_page_dates = checked
         self.context.sync_dates = checked
         self.context.toast("已开启跨页日期联动" if checked else "各页面将各自记住日期")
+
+    def _on_font_render_changed(self) -> None:
+        value = self.font_render_combo.currentData()
+        self.services.preferences.font_render = value
+        # 字体引擎在 QApplication 之前就已确定，改设置必须重启才生效
+        self.context.notify("字体渲染已保存，重启软件后生效")
 
     def _toggle_autostart(self, checked: bool) -> None:
         try:

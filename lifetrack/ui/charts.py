@@ -10,13 +10,16 @@ from datetime import date, datetime
 
 from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetrics, QPainter, QPen
-from PyQt5.QtWidgets import QSizePolicy, QToolTip, QWidget
+from PyQt5.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
 
 from . import theme
 
 
 def _font(size: int = 11, weight: int = QFont.Normal) -> QFont:
-    font = QFont(theme.FONT_FAMILY.split(",")[0].strip('"'))
+    # 以应用级字体为底：家族、抗锯齿策略（高分屏关次像素）都要跟着走，
+    # 否则图表里的文字会偷偷退回 ClearType，同一屏出现两种渲染。
+    font = QFont(QApplication.font())
+    font.setFamily(theme.FONT_FAMILY.split(",")[0].strip('"'))
     font.setPixelSize(size)
     font.setWeight(weight)
     return font

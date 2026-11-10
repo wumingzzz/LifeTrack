@@ -15,6 +15,11 @@ from PyQt5.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 from . import config
 from .db import MigrationError
 from .services import Services
+from .services.preferences import (
+    FONT_RENDER_AUTO,
+    FONT_RENDER_CHOICES,
+    FONT_RENDER_GRAY,
+)
 from .single_instance import SingleInstance, instance_name
 from .ui import theme
 
@@ -89,6 +94,84 @@ def _migrate_legacy_data() -> None:
             pass
 
 
+def _system_scale() -> float:
+    """系统缩放比例（1.25 表示 125%）。不依赖 Qt，可在建 QApplication 前调用。"""
+    if sys.platform != "win32":
+        return 1.0
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop\WindowMetrics"
+        ) as key:
+            dpi, _ = winreg.QueryValueEx(key, "AppliedDPI")
+        return float(dpi) / 96.0 if dpi else 1.0
+    except Exception:
+        return 1.0
+
+
+def _read_font_render() -> str:
+    """读取字体渲染偏好。
+
+    字体引擎只能在创建 QApplication 之前决定，所以这里直接只读查一次
+    settings 表，不复用 Services（那会触发迁移、可能弹窗）。
+    """
+    env = os.environ.get("LIFETRACK_FONT_AA", "").strip().lower()
+    if env in FONT_RENDER_CHOICES:
+        return env
+    try:
+        import sqlite3
+
+        uri = f"file:{config.DB_PATH.as_posix()}?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=0.5)
+        try:
+            row = conn.execute("SELECT value FROM settings WHERE key = 'font_render'").fetchone()
+        finally:
+            conn.close()
+        value = str(row[0]).strip().lower() if row else ""
+        return value if value in FONT_RENDER_CHOICES else FONT_RENDER_AUTO
+    except Exception:
+        return FONT_RENDER_AUTO
+
+
+def _prefer_grayscale(mode: str) -> bool:
+    """是否改用灰度抗锯齿：auto 跟随系统缩放，gray 强制，system 保持系统 ClearType。"""
+    if mode == FONT_RENDER_GRAY:
+        return True
+    if mode == FONT_RENDER_AUTO:
+        return _system_scale() >= 1.25
+    return False
+
+
+def _select_font_engine(grayscale: bool) -> None:
+    """高分屏改用 FreeType 字体引擎。
+
+    Windows 上 Qt 5 高 DPI 时走 DirectWrite，而 DirectWrite 只提供
+    3x1 次像素纹理，没有灰度抗锯齿；QFont.NoSubpixelAntialias 在那条路径上
+    被忽略。FreeType 引擎才有干净的灰度抗锯齿（代价是彩色 emoji 变单色）。
+    """
+    if not grayscale or sys.platform != "win32":
+        return
+    platform = os.environ.get("QT_QPA_PLATFORM", "").strip()
+    if platform and not platform.startswith("windows"):
+        return
+    if "fontengine=" in platform:
+        return
+    os.environ["QT_QPA_PLATFORM"] = f"{platform or 'windows'}:fontengine=freetype"
+
+
+def _apply_ui_font(app: QApplication, grayscale: bool) -> None:
+    """统一界面字体，并在高缩放屏上关掉 ClearType 次像素抗锯齿。
+
+    ClearType 把竖笔画拆成 RGB 三个子像素分别取覆盖率，笔画两侧会留下橙/蓝
+    彩边；字号越小、笔画越细越明显，中文密排笔画看起来就是「毛刺」。
+    """
+    font = QFont("Microsoft YaHei UI", 10)
+    if grayscale:
+        font.setStyleStrategy(QFont.PreferAntialias | QFont.NoSubpixelAntialias)
+    app.setFont(font)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv
     smoke_test = "--smoke-test" in args
@@ -108,12 +191,14 @@ def main(argv: list[str] | None = None) -> int:
             pass
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+    grayscale = _prefer_grayscale(_read_font_render())
+    _select_font_engine(grayscale)
     app = QApplication(args)
     app.setApplicationName(config.APP_NAME)
     app.setApplicationDisplayName(f"{config.APP_NAME} · {config.APP_NAME_CN}")
     app.setOrganizationName(config.APP_NAME)
     app.setStyle("Fusion")
-    app.setFont(QFont("Microsoft YaHei UI", 10))
+    _apply_ui_font(app, grayscale)
     app.setStyleSheet(theme.qss())
 
     # 单实例：第二个进程只唤醒已有窗口，不碰数据库

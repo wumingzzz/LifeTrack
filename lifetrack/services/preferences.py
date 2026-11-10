@@ -16,6 +16,12 @@ CLOSE_QUIT = "quit"    # 直接退出
 CLOSE_TRAY = "tray"    # 最小化到托盘
 CLOSE_BEHAVIORS = (CLOSE_ASK, CLOSE_QUIT, CLOSE_TRAY)
 
+# 字体渲染：auto 跟随屏幕缩放，gray 强制灰度抗锯齿，system 沿用系统 ClearType
+FONT_RENDER_AUTO = "auto"
+FONT_RENDER_GRAY = "gray"
+FONT_RENDER_SYSTEM = "system"
+FONT_RENDER_CHOICES = (FONT_RENDER_AUTO, FONT_RENDER_GRAY, FONT_RENDER_SYSTEM)
+
 
 class PreferencesService:
     def __init__(self, repo: SettingsRepo) -> None:
@@ -100,6 +106,19 @@ class PreferencesService:
     @sync_page_dates.setter
     def sync_page_dates(self, value: bool) -> None:
         self.repo.set("sync_page_dates", bool(value))
+
+    # ------------------------------------------------------------ 外观
+    @property
+    def font_render(self) -> str:
+        """字体渲染方式：auto（高分屏用灰度抗锯齿）/ gray / system。"""
+        raw = self.repo.get("font_render", "")
+        return raw if raw in FONT_RENDER_CHOICES else FONT_RENDER_AUTO
+
+    @font_render.setter
+    def font_render(self, value: str) -> None:
+        if value not in FONT_RENDER_CHOICES:
+            value = FONT_RENDER_AUTO
+        self.repo.set("font_render", value)
 
     # ------------------------------------------------------------ 窗口状态
     @property
