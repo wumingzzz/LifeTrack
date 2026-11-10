@@ -55,8 +55,14 @@ class SettingsPage(ScrollPage):
         top.setSpacing(10)
         self.content.addLayout(top)
 
+        # 左栏自己吸收多余高度，避免 QHBoxLayout 把卡片拉到和右栏等高后，
+        # 卡片内的 QVBoxLayout 又把这些高度均分给每一行的元素。
+        left = QVBoxLayout()
+        left.setSpacing(10)
+
         # 数据与备份
         data_card = Card(padding=(22, 18, 22, 18), spacing=10)
+        self.data_card = data_card
         data_card.body.addWidget(SectionHeader("数据与备份", "运行中勿直接复制 .db，请用内置备份"))
         path_label = make_label(str(config.DATA_DIR), "Secondary", wrap=True)
         path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -99,7 +105,9 @@ class SettingsPage(ScrollPage):
                 wrap=True,
             )
         )
-        top.addWidget(data_card, 5)
+        data_card.body.addStretch(1)
+        left.addWidget(data_card)
+        top.addLayout(left, 5)
 
         right = QVBoxLayout()
         right.setSpacing(10)
@@ -264,7 +272,9 @@ class SettingsPage(ScrollPage):
         columns.addLayout(self._category_column("时间分类", "time", self.time_cat_box), 1)
         columns.addLayout(self._category_column("花销分类", "expense", self.expense_cat_box), 1)
         self.categories_card.body.addLayout(columns)
-        self.content.addWidget(self.categories_card)
+        # 放到左栏数据卡片下方，填掉右栏较长时左栏留下的大片空白
+        left.addWidget(self.categories_card)
+        left.addStretch(1)
         self.content.addStretch(1)
 
     def _category_column(self, title: str, kind: str, box: QVBoxLayout) -> QVBoxLayout:

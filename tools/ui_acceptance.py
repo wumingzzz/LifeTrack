@@ -806,6 +806,26 @@ def main() -> int:
         and services.preferences.font_render == (before or "auto"),
     )
 
+    # 设置页布局：左栏不能因为右栏更高而被拉长，否则卡片内元素会被均分撑开
+    data_card = settings_target.data_card
+    header_item = data_card.body.itemAt(0)
+    card_h, card_hint = data_card.height(), data_card.sizeHint().height()
+    head_h, head_hint = header_item.geometry().height(), header_item.sizeHint().height()
+    check(
+        "设置页数据卡片紧凑",
+        "卡片内元素按自身高度排列，不被右栏高度撑出大片空白",
+        f"卡片={card_h}/{card_hint}，标题区={head_h}/{head_hint}",
+        card_h <= card_hint + 4 and head_h <= head_hint + 4,
+    )
+    left_layout = settings_target.content.itemAt(1).itemAt(0).layout()
+    check(
+        "设置页左栏填充",
+        "分类管理放在左栏数据卡片下方，填掉右栏较长时的空白",
+        f"左栏项数={left_layout.count()}，第二项=分类管理",
+        left_layout.count() >= 3
+        and left_layout.itemAt(1).widget() is settings_target.categories_card,
+    )
+
     stats_target = window.pages["stats"]
     stats_target.mode = "month"
     stats_target.offset = 0
