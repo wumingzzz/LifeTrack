@@ -152,6 +152,16 @@ def main() -> int:
     check("删除时间记录", "删除后该日剩余 1 条", f"{remaining} 条", remaining == 1)
 
     # 计时器
+    # 计时总是落在「现在」。先临时挪开与当前时刻重叠的既有记录——否则那条
+    # 1 分钟的计时会被裁剪成 0 而不落库，断言随运行时刻漂移——测完原样还回去。
+    now = datetime.now()
+    held = [
+        entry
+        for entry in services.time_repo.list_for_day(now.date())
+        if entry.start_dt <= now <= entry.end_dt
+    ]
+    for entry in held:
+        services.time_repo.delete(entry.id)
     time_page.current_date = date.today()
     time_page.timer_title.setText("验收计时")
     time_page._start_timer()
@@ -167,6 +177,20 @@ def main() -> int:
         f"运行={running} 暂停={paused} 落库={len(timer_entries)}",
         running and paused and len(timer_entries) == 1,
     )
+    # 不把这条 1 分钟计时带进后面的「重启后数据保留」断言，并还原让位的记录。
+    for entry in services.time_repo.list_for_day(date.today()):
+        if entry.title == "验收计时" and entry.minutes <= 2:
+            services.time_repo.delete(entry.id)
+    for entry in held:
+        services.time_repo.create(
+            entry.start_dt,
+            entry.end_dt,
+            entry.title,
+            entry.category_id,
+            entry.note,
+            entry.schedule_id,
+            entry.occurrence_date,
+        )
 
     # ---------------- 花销
     expense_day = date(2026, 11, 5)

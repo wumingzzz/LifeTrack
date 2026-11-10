@@ -80,14 +80,17 @@ class HabitTest(ServiceTestCase):
         with self.assertRaises(ValueError):
             self.svc.habit.create("坏颜色", "✅", "red")
 
-    def test_heatmap_is_consecutive_days(self):
-        """热力图按天一格连续排：98 格、终点是给定日期、中间不断档、不对齐周一。"""
+    def test_heatmap_is_week_aligned(self):
+        """热力图按周列排：98 格、周一开头、本周周日结尾、中间不断档。"""
         habit_id = self.make_habit(created_at="2026-08-01")
-        end = date(2026, 11, 10)
+        end = date(2026, 11, 10)  # 周二
         days = self.svc.habit.heatmap(habit_id, weeks=14, end=end)
         self.assertEqual(len(days), 98)
-        self.assertEqual(days[0][0], date(2026, 8, 5))
-        self.assertEqual(days[-1][0], end)
+        self.assertEqual(days[0][0].weekday(), 0)  # 周一
+        self.assertEqual(days[-1][0].weekday(), 6)  # 周日
+        self.assertEqual(days[0][0], date(2026, 8, 10))
+        self.assertEqual(days[-1][0], date(2026, 11, 15))
+        self.assertIn(end, [day[0] for day in days])  # 今天在窗口内
         self.assertTrue(
             all(day[0] - prev[0] == timedelta(days=1) for prev, day in zip(days, days[1:]))
         )

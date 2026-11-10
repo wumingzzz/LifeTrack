@@ -76,18 +76,21 @@ class HabitService:
     def total_done(self, habit_id: int) -> int:
         return self.repo.done_count(habit_id)
 
-    def heatmap(self, habit_id: int, weeks: int = 18, end: date | None = None) -> list[tuple[date, bool]]:
-        """返回连续 ``weeks × 7`` 天的 (日期, 是否完成)，按天从早到晚排列。
+    def heatmap(
+        self, habit_id: int, weeks: int = 18, end: date | None = None
+    ) -> list[tuple[date, bool]]:
+        """返回按周对齐的 ``weeks × 7`` 天，每列一周、每行固定一个星期几。
 
-        每天恰好一格，格子总数固定；窗口以 ``end``（默认今天）结尾、往前推
-        ``weeks × 7`` 天，不再按周一补齐到周日，界面按行从左到右、从上到下
-        一天挨一天铺开。
+        列表按日期从早到晚排列，界面用 ``index // 7`` 取列、``index % 7`` 取行，
+        就是 GitHub / flomo 那种贡献图的排法：越靠右越新，最右一列是本周。
+        窗口终点补到本周周日，因此未来几天也会返回（界面画成浅色格子）。
         """
         total = max(1, weeks) * 7
         end = end or today()
-        start = end - timedelta(days=total - 1)
+        week_end = end + timedelta(days=6 - end.weekday())
+        start = week_end - timedelta(days=total - 1)
         done = self.repo.done_dates(habit_id)
-        return [(day, ds(day) in done) for day in daterange(start, end)]
+        return [(day, ds(day) in done) for day in daterange(start, week_end)]
 
     def any_data(self) -> bool:
         return bool(self.repo.list(include_inactive=True))
