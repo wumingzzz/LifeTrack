@@ -293,6 +293,73 @@ class DiaryEntry:
 
 
 @dataclass
+class MemoryMedia:
+    """记忆点里的一项媒体：图片或视频，只存 data/media 下的相对路径。"""
+
+    id: int
+    memory_id: int
+    kind: str
+    rel_path: str
+    caption: str = ""
+    sort_order: int = 0
+    created_at: str = ""
+
+    @property
+    def is_video(self) -> bool:
+        return self.kind == "video"
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "MemoryMedia":
+        return cls(
+            id=int(row["id"]),
+            memory_id=int(row["memory_id"]),
+            kind=row["kind"],
+            rel_path=row["rel_path"],
+            caption=_get(row, "caption", ""),
+            sort_order=int(_get(row, "sort_order", 0)),
+            created_at=_get(row, "created_at", ""),
+        )
+
+
+@dataclass
+class Memory:
+    """一天一条的「记忆点」：值得记住的日子，带照片/视频与感受。"""
+
+    id: int
+    date: str
+    title: str = ""
+    feeling: str = ""
+    mood: str = ""
+    created_at: str = ""
+    updated_at: str = ""
+    media: list[MemoryMedia] = field(default_factory=list)
+
+    @property
+    def is_empty(self) -> bool:
+        return not (self.title.strip() or self.feeling.strip() or self.mood or self.media)
+
+    @property
+    def image_count(self) -> int:
+        return sum(1 for item in self.media if not item.is_video)
+
+    @property
+    def video_count(self) -> int:
+        return sum(1 for item in self.media if item.is_video)
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "Memory":
+        return cls(
+            id=int(row["id"]),
+            date=row["date"],
+            title=_get(row, "title", ""),
+            feeling=_get(row, "feeling", ""),
+            mood=_get(row, "mood", ""),
+            created_at=_get(row, "created_at", ""),
+            updated_at=_get(row, "updated_at", ""),
+        )
+
+
+@dataclass
 class Habit:
     id: int
     name: str

@@ -602,7 +602,9 @@ class DateNav(QWidget):
         self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
-        self.date_edit.setFixedWidth(172)
+        # 文本实测 171px + 左右内边距 20 + 下拉区 26 + 边框，236 才不会把「日」压在图标下
+        self.date_edit.setFixedWidth(236)
+        self.date_edit.setMinimumWidth(236)
         self.date_edit.setAlignment(Qt.AlignCenter)
         self.weekday_label = make_label("", "Muted")
         self.weekday_label.setFixedWidth(32)

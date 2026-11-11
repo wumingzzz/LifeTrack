@@ -7,7 +7,7 @@ from pathlib import Path
 
 APP_NAME = "LifeTrack"
 APP_NAME_CN = "生活轨迹"
-APP_VERSION = "1.4.5"
+APP_VERSION = "1.4.6"
 APP_TAGLINE = "个人生活管理与分析系统"
 
 
@@ -36,6 +36,8 @@ DATA_DIR = _default_data_dir()
 DB_PATH = DATA_DIR / "lifetrack.db"
 BACKUP_DIR = DATA_DIR / "backups"
 EXPORT_DIR = DATA_DIR / "exports"
+# 记忆点的照片/视频：与数据库同目录，整个 data 目录拷走即可完整迁移
+MEDIA_DIR = DATA_DIR / "media"
 
 WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 WEEKDAY_SHORT = ["一", "二", "三", "四", "五", "六", "日"]

@@ -32,6 +32,7 @@ from .pages.dashboard import DashboardPage
 from .pages.diary_page import DiaryPage
 from .pages.expense_page import ExpensePage
 from .pages.habit_page import HabitPage
+from .pages.memory_page import MemoryPage
 from .pages.settings_page import SettingsPage
 from .pages.stats_page import StatsPage
 from .pages.time_page import TimePage
@@ -45,6 +46,7 @@ NAV_ITEMS = [
     ("expense", "花销管理", "wallet", "日常"),
     ("calendar", "日程日历", "calendar", "日常"),
     ("diary", "日记", "book", "日常"),
+    ("memory", "记忆点", "star", "日常"),
     ("habit", "习惯打卡", "check", "日常"),
     ("stats", "数据统计", "chart", "回顾"),
     ("settings", "设置", "settings", "系统"),
@@ -135,6 +137,7 @@ class MainWindow(QMainWindow):
             "expense": ExpensePage(self.services, self.context),
             "calendar": CalendarPage(self.services, self.context),
             "diary": DiaryPage(self.services, self.context),
+            "memory": MemoryPage(self.services, self.context),
             "habit": HabitPage(self.services, self.context),
             "stats": StatsPage(self.services, self.context),
             "settings": SettingsPage(self.services, self.context),
@@ -508,7 +511,7 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     # ------------------------------------------------------------ 导航
-    DATE_PAGES = frozenset({"dashboard", "time", "expense", "calendar", "diary", "habit"})
+    DATE_PAGES = frozenset({"dashboard", "time", "expense", "calendar", "diary", "memory", "habit"})
 
     def navigate(self, key: str, record: bool = True) -> None:
         page = self.pages.get(key)

@@ -196,7 +196,7 @@ def main() -> int:
 
     from lifetrack.ui.main_window import MainWindow
 
-    window = measure("构建主窗口（8 个页面）", lambda: MainWindow(services))
+    window = measure("构建主窗口（9 个页面）", lambda: MainWindow(services))
     window.setAttribute(Qt.WA_DontShowOnScreen, True)
     window.resize(1360, 880)
     window.show()

@@ -32,6 +32,7 @@ from ..components import (
     make_button,
     make_label,
 )
+from ..month_calendar import MonthCalendar
 from .base import BasePage
 
 
@@ -70,6 +71,8 @@ class DiaryPage(BasePage):
         self._dirty = False
         self._loading = False
         self._mood_buttons: dict[str, QPushButton] = {}
+        self._cal_year = date.today().year
+        self._cal_month = date.today().month
         self._search_timer = QTimer()
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(260)
@@ -96,7 +99,32 @@ class DiaryPage(BasePage):
         body = QHBoxLayout()
         body.setSpacing(10)
 
-        self.list_card = Card(padding=(14, 14, 14, 14), spacing=10)
+        self.list_card = Card(padding=(14, 12, 14, 12), spacing=8)
+
+        cal_head = QHBoxLayout()
+        cal_head.setSpacing(4)
+        self.cal_prev = make_button("‹", "Ghost")
+        self.cal_prev.setFixedSize(24, 24)
+        self.cal_prev.setToolTip("上一个月")
+        self.cal_prev.clicked.connect(lambda: self._change_month(-1))
+        cal_head.addWidget(self.cal_prev)
+        self.cal_month_label = make_label("", "Caption")
+        self.cal_month_label.setAlignment(Qt.AlignCenter)
+        cal_head.addWidget(self.cal_month_label, 1)
+        self.cal_next = make_button("›", "Ghost")
+        self.cal_next.setFixedSize(24, 24)
+        self.cal_next.setToolTip("下一个月")
+        self.cal_next.clicked.connect(lambda: self._change_month(1))
+        cal_head.addWidget(self.cal_next)
+        self.list_card.body.addLayout(cal_head)
+
+        self.diary_calendar = MonthCalendar(cell_height=24)
+        self.diary_calendar.clicked.connect(self._on_calendar_click)
+        self.list_card.body.addWidget(self.diary_calendar)
+        self.list_card.body.addWidget(
+            make_label("有小圆点的日子写过日记，点日期直接翻到那天", "Muted", wrap=True)
+        )
+
         self.search_edit = CompositionLineEdit(lambda: self._search_timer.start())
         self.search_edit.setObjectName("SearchBox")
         self.search_edit.setPlaceholderText("搜索日记内容…")
@@ -124,6 +152,11 @@ class DiaryPage(BasePage):
         top.addWidget(self.date_title)
         self.weekday_label = make_label("", "Muted")
         top.addWidget(self.weekday_label)
+        self.memory_btn = make_button("这天有记忆点", "TinyGhost", "star")
+        self.memory_btn.setToolTip("打开记忆点页看这天的照片和感受")
+        self.memory_btn.clicked.connect(self._open_memory)
+        self.memory_btn.hide()
+        top.addWidget(self.memory_btn)
         top.addStretch(1)
         self.status_label = make_label("", "Muted")
         top.addWidget(self.status_label)
@@ -213,6 +246,7 @@ class DiaryPage(BasePage):
         self._loading = False
         self._update_word_count()
         self.delete_btn.setEnabled(bool(entry and (entry.title or entry.content or entry.mood)))
+        self._sync_memory_link(day)
         self._refresh_list()
         self._select_current_in_list()
 
@@ -335,7 +369,49 @@ class DiaryPage(BasePage):
             self.list_caption.setText("最近记录")
         total = self.services.diary.count()
         self.list_count.setText(f"共 {total} 篇日记")
+        self._refresh_calendar()
         self._select_current_in_list()
+
+    # ------------------------------------------------------------ 月历
+    def _refresh_calendar(self) -> None:
+        self.cal_month_label.setText(f"{self._cal_year} 年 {self._cal_month} 月")
+        self.diary_calendar.set_month(self._cal_year, self._cal_month)
+        self.diary_calendar.set_marks(
+            self.services.diary.dates_in_month(self._cal_year, self._cal_month)
+        )
+        self.diary_calendar.set_selected(self.current_date)
+
+    def _change_month(self, delta: int) -> None:
+        year, month = self._cal_year, self._cal_month + delta
+        if month < 1:
+            year, month = year - 1, 12
+        elif month > 12:
+            year, month = year + 1, 1
+        self._cal_year, self._cal_month = year, month
+        self._refresh_calendar()
+
+    def _on_calendar_click(self, day: date) -> None:
+        if (day.year, day.month) != (self._cal_year, self._cal_month):
+            self._cal_year, self._cal_month = day.year, day.month
+            self._refresh_calendar()
+        if day != self.current_date:
+            self.flush()
+            self.load_date(day)
+
+    def _sync_memory_link(self, day: date) -> None:
+        """当天有记忆点才显示入口；没有时什么都不显示，不强调「这天没记」。"""
+        memory_service = getattr(self.services, "memory", None)
+        memory = memory_service.load(day) if memory_service is not None else None
+        has_memory = bool(memory and not memory.is_empty)
+        self.memory_btn.setVisible(has_memory)
+        if has_memory:
+            count = len(memory.media)
+            self.memory_btn.setText(f"这天有记忆点 · {count} 项" if count else "这天有记忆点")
+
+    def _open_memory(self) -> None:
+        if not self.flush():
+            return
+        self.context.open_memory(self.current_date)
 
     def _select_current_in_list(self) -> None:
         for index in range(self.list_widget.count()):

@@ -8,6 +8,7 @@ from ..repo.categories import CategoryRepo
 from ..repo.diary import DiaryRepo
 from ..repo.expenses import BudgetRepo, ExpenseRepo
 from ..repo.habits import HabitRepo
+from ..repo.memories import MemoryRepo
 from ..repo.reminders import ReminderRepo
 from ..repo.schedules import ScheduleRepo
 from ..repo.search import SearchRepo
@@ -20,6 +21,7 @@ from .autostart import AutostartService
 from .diary_service import DiaryService
 from .expense_service import ExpenseService
 from .habit_service import HabitService
+from .memory_service import MemoryService
 from .preferences import PreferencesService
 from .reminder_service import ReminderService
 from .schedule_service import ScheduleService
@@ -40,6 +42,7 @@ class Services:
     budget_repo: BudgetRepo
     schedule_repo: ScheduleRepo
     diary_repo: DiaryRepo
+    memory_repo: MemoryRepo
     habit_repo: HabitRepo
     template_repo: TemplateRepo
     trash_repo: TrashRepo
@@ -50,6 +53,7 @@ class Services:
     schedule: ScheduleService
     habit: HabitService
     diary: DiaryService
+    memory: MemoryService
     stats: StatsService
     backup: BackupService
     preferences: PreferencesService
@@ -69,6 +73,7 @@ class Services:
         budget_repo = BudgetRepo(db)
         schedule_repo = ScheduleRepo(db)
         diary_repo = DiaryRepo(db)
+        memory_repo = MemoryRepo(db)
         habit_repo = HabitRepo(db)
         template_repo = TemplateRepo(db)
         trash_repo = TrashRepo(db)
@@ -83,6 +88,7 @@ class Services:
         )
         habit_service = HabitService(habit_repo)
         diary_service = DiaryService(diary_repo)
+        memory_service = MemoryService(memory_repo)
         stats_service = StatsService(
             time_service, schedule_service, habit_service, expense_repo, habit_repo, diary_repo
         )
@@ -107,6 +113,7 @@ class Services:
             budget_repo=budget_repo,
             schedule_repo=schedule_repo,
             diary_repo=diary_repo,
+            memory_repo=memory_repo,
             habit_repo=habit_repo,
             template_repo=template_repo,
             trash_repo=trash_repo,
@@ -117,6 +124,7 @@ class Services:
             schedule=schedule_service,
             habit=habit_service,
             diary=diary_service,
+            memory=memory_service,
             stats=stats_service,
             backup=backup_service,
             preferences=preferences,

@@ -58,5 +58,12 @@ class DiaryService:
     def count(self) -> int:
         return self.repo.count()
 
+    def dates_in_month(self, year: int, month: int) -> set[str]:
+        """这个月里真正写过内容的日子，供日记页月历标记。"""
+        from ..utils import month_bounds
+
+        start, end = month_bounds(year, month)
+        return self.repo.dates_with_content(start, end)
+
     def streak(self, as_of: date) -> int:
         return self.repo.streak_days(as_of)

@@ -73,6 +73,10 @@ class AppContext(QObject):
         if self.main:
             self.main.go_to("diary", day)
 
+    def open_memory(self, day: date) -> None:
+        if self.main:
+            self.main.go_to("memory", day)
+
     def open_habit(self, day: date) -> None:
         if self.main:
             self.main.go_to("habit", day)

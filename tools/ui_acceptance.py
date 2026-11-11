@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import base64
 import os
 import sys
 import tempfile
@@ -23,6 +24,7 @@ from PyQt5.QtCore import QDate, QEvent, QPoint, QPointF, QTime, Qt  # noqa: E402
 from PyQt5.QtGui import QKeyEvent, QMouseEvent  # noqa: E402
 from PyQt5.QtWidgets import QApplication, QPushButton  # noqa: E402
 
+from lifetrack import config  # noqa: E402
 from lifetrack.services import Services  # noqa: E402
 from lifetrack.services.preferences import CLOSE_TRAY  # noqa: E402
 from lifetrack.ui import components, theme  # noqa: E402
@@ -79,15 +81,15 @@ def main() -> int:
         "软件启动",
         "主窗口打开并进入今日概览",
         f"页面数={len(window.pages)}，当前={window.current_key}",
-        len(window.pages) == 8 and window.current_key == "dashboard",
+        len(window.pages) == 9 and window.current_key == "dashboard",
     )
     nav_ok = True
-    for key in ("time", "expense", "calendar", "diary", "habit", "stats", "settings", "dashboard"):
+    for key in ("time", "expense", "calendar", "diary", "memory", "habit", "stats", "settings", "dashboard"):
         window.navigate(key)
         app.processEvents()
         if window.stack.currentWidget() is not window.pages[key]:
             nav_ok = False
-    check("模块切换", "8 个页面均可切换", "全部切换成功" if nav_ok else "存在切换失败", nav_ok)
+    check("模块切换", "9 个页面均可切换", "全部切换成功" if nav_ok else "存在切换失败", nav_ok)
 
     # ---------------- 时间记录
     day = date(2026, 11, 10)
@@ -506,6 +508,143 @@ def main() -> int:
     diary_page._delete_entry()
     check("删除日记", "日记被删除", str(services.diary.load(diary_day)), services.diary.load(diary_day) is None)
 
+    # ---------------- 记忆点
+    memory_day = date(2026, 11, 8)
+    empty_day = date(2026, 11, 9)
+    memory_page = window.pages["memory"]
+    check(
+        "记忆点页可达",
+        "侧栏有独立页面，且能切换到该页",
+        f"存在={memory_page is not None}，导航键={'memory' in window.nav_buttons}",
+        memory_page is not None and "memory" in window.nav_buttons,
+    )
+
+    memory_page.load_date(memory_day, force=True)
+    memory_page.title_edit.setText("搬家第一天")
+    memory_page.feeling_edit.setPlainText("累但很踏实，晚上在新家吃了第一顿饭。")
+    memory_page._on_mood("great")
+    memory_page.save_now()
+    saved_memory = services.memory.load(memory_day)
+    check(
+        "记忆点保存",
+        "标题、感受、心情完整保存",
+        f"{saved_memory.title if saved_memory else '无'} / {saved_memory.mood if saved_memory else ''}",
+        bool(
+            saved_memory
+            and saved_memory.title == "搬家第一天"
+            and saved_memory.mood == "great"
+            and "第一顿饭" in saved_memory.feeling
+        ),
+    )
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    )
+    photo = TEMP_DIR / "accept_photo.png"
+    photo.write_bytes(png)
+    memory_page._add_paths([str(photo)])
+    app.processEvents()
+    memory_after_add = services.memory.load(memory_day)
+    stored_photo = (
+        config.MEDIA_DIR / memory_after_add.media[0].rel_path
+        if memory_after_add and memory_after_add.media
+        else None
+    )
+    check(
+        "记忆点添加图片",
+        "文件复制进 data/media，页面出现 1 个缩略图",
+        f"记录 {len(memory_page._media_tiles)} 个，文件存在={bool(stored_photo and stored_photo.is_file())}",
+        len(memory_page._media_tiles) == 1 and bool(stored_photo and stored_photo.is_file()),
+    )
+
+    memory_page._refresh_calendar()
+    memory_marks = memory_page.calendar.marks()
+    check(
+        "记忆点月历标记",
+        "只标记有记忆点的日期，相邻空白日不标记",
+        f"标记={sorted(memory_marks)}",
+        memory_day.isoformat() in memory_marks and empty_day.isoformat() not in memory_marks,
+    )
+
+    memory_page.load_date(empty_day, force=True)
+    check(
+        "空白日不显示内容",
+        "切到没有记忆点的日期：无缩略图、显示空状态引导",
+        f"缩略图={len(memory_page._media_tiles)}，空状态可见={not memory_page.media_empty.isHidden()}",
+        len(memory_page._media_tiles) == 0 and not memory_page.media_empty.isHidden(),
+    )
+
+    # 日记页：只标记真正写过的日期
+    diary_marks_day_a = date(2026, 11, 4)
+    diary_marks_day_b = date(2026, 11, 5)
+    services.diary.save(diary_marks_day_a, "", "验收标记 A")
+    services.diary.save(diary_marks_day_b, "", "验收标记 B")
+    diary_page.load_date(diary_marks_day_a, force=True)
+    diary_marks = diary_page.diary_calendar.marks()
+    check(
+        "日记月历标记",
+        "写过的日期有标记，已删除的日记不再标记",
+        f"标记={sorted(diary_marks)}",
+        diary_marks_day_a.isoformat() in diary_marks
+        and diary_marks_day_b.isoformat() in diary_marks
+        and diary_day.isoformat() not in diary_marks,
+    )
+
+    # 日记 ↔ 记忆点互跳
+    window.go_to("diary", memory_day)
+    diary_page.load_date(memory_day, force=True)
+    diary_page.title_edit.setText("有记忆点的一天")
+    diary_page.save_now()
+    diary_page.load_date(memory_day, force=True)
+    app.processEvents()
+    check(
+        "日记页记忆点入口",
+        "当天有记忆点时显示入口与媒体数量",
+        f"可见={diary_page.memory_btn.isVisible()}，文案={diary_page.memory_btn.text()}",
+        diary_page.memory_btn.isVisible() and "1 项" in diary_page.memory_btn.text(),
+    )
+    diary_page._open_memory()
+    app.processEvents()
+    check(
+        "日记跳到记忆点",
+        "跳转后停在记忆点页的当天",
+        f"{window.current_key} / {memory_page.current_date}",
+        window.current_key == "memory" and memory_page.current_date == memory_day,
+    )
+
+    memory_page._open_diary()
+    app.processEvents()
+    check(
+        "记忆点跳回日记",
+        "跳转后停在日记页的当天",
+        f"{window.current_key} / {diary_page.current_date}",
+        window.current_key == "diary" and diary_page.current_date == memory_day,
+    )
+
+    memory_page.load_date(memory_day, force=True)
+    media_id = services.memory.load(memory_day).media[0].id
+    memory_page._remove_media(media_id)
+    app.processEvents()
+    removed_files = list((config.MEDIA_DIR / "_removed").glob("*"))
+    check(
+        "移除记忆点媒体",
+        "记录删除、文件移到 _removed 可找回、正文保留",
+        f"剩余媒体={len(services.memory.load(memory_day).media)}，_removed={len(removed_files)} 个",
+        len(services.memory.load(memory_day).media) == 0 and len(removed_files) == 1,
+    )
+
+    memory_page._delete_memory()
+    app.processEvents()
+    memory_page._refresh_calendar()
+    check(
+        "删除记忆点",
+        "记忆点被删除，月历标记同步消失，日记仍在",
+        f"记忆点={services.memory.load(memory_day)}，日记={bool(services.diary.load(memory_day))}",
+        services.memory.load(memory_day) is None
+        and bool(services.diary.load(memory_day))
+        and memory_day.isoformat() not in memory_page.calendar.marks(),
+    )
+
     # ---------------- 习惯
     habit_dialog = HabitDialog(services, window)
     habit_dialog.name_edit.setText("验收阅读")
@@ -771,7 +910,7 @@ def main() -> int:
     # ---------------- 跨页联动与便捷操作
     # QPoint 已在模块顶部导入；这里再做一次局部 import 会让 main() 把 QPoint
     # 判为局部变量，前面嵌套函数里对它的引用会变成未绑定的闭包变量。
-    from lifetrack import config  # noqa: E402
+    # config 同理（曾因这里重复 import 导致前面的 config.MEDIA_DIR 变成局部变量）。
     from lifetrack.ui.charts import BarChart, DonutChart  # noqa: E402
     from lifetrack.ui.components import EmptyState  # noqa: E402
     from lifetrack.ui.dialogs.command_palette import CommandPalette  # noqa: E402

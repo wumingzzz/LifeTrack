@@ -181,6 +181,34 @@ CREATE TABLE IF NOT EXISTS reminder_log (
 """
 
 
+# ---------------------------------------------------------------- v5（1.4.6）
+# 记忆点：一天最多一条，媒体单独成表，文件放 data/media 下，库里只存相对路径。
+# 不把二进制塞进 SQLite：便携版备份/复制目录时行为可预期，数据库也不会被照片撑大。
+SCHEMA_V5_TABLES = """
+CREATE TABLE IF NOT EXISTS memories (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    date        TEXT    NOT NULL UNIQUE,
+    title       TEXT    NOT NULL DEFAULT '',
+    feeling     TEXT    NOT NULL DEFAULT '',
+    mood        TEXT    NOT NULL DEFAULT '',
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS memory_media (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    memory_id   INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+    kind        TEXT    NOT NULL CHECK (kind IN ('image', 'video')),
+    rel_path    TEXT    NOT NULL,
+    caption     TEXT    NOT NULL DEFAULT '',
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_memory_media_memory
+    ON memory_media(memory_id, sort_order, id);
+"""
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -269,11 +297,16 @@ def _upgrade_v4(conn: sqlite3.Connection) -> None:
         )
 
 
+def _upgrade_v5(conn: sqlite3.Connection) -> None:
+    conn.executescript(SCHEMA_V5_TABLES)
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "initial schema", _create_v1),
     Migration(2, "v1.1.0 schedule linkage, templates, trash, reminders", _upgrade_v2),
     Migration(3, "editorial palette for category colors", _upgrade_v3),
     Migration(4, "restore original category colors", _upgrade_v4),
+    Migration(5, "memories with local media attachments", _upgrade_v5),
 ]
 
 REQUIRED_BACKUP_COLUMNS: dict[str, set[str]] = {    "categories": {"id", "name", "color", "kind", "sort_order", "is_active"},

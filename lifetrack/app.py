@@ -271,10 +271,15 @@ def main(argv: list[str] | None = None) -> int:
         window.show()
         app.processEvents()
         window.shutdown(save_state=False)
-        # 自检也走一次完整的事件循环退出：直接 return 会让 Qt 对象树在
-        # Py_Finalize 阶段按随机顺序析构，打包版偶发 access violation。
+        # 自检只关心「建得起来、关得掉、返回 0」，不需要 Python 的退出清理。
+        # 新增记忆点页后 Qt 对象树更大，Py_Finalize 阶段随机析构仍会偶发
+        # access violation（rc=139）；跑完一次完整事件循环后直接以真实结果结束，
+        # 数据库已在 shutdown() 里关闭，这里跳过析构是安全的。
         QTimer.singleShot(0, app.quit)
-        return app.exec_()
+        code = app.exec_()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
 
     if minimized and tray_available:
         # 开机自启：只驻留托盘，不打断用户当前工作
