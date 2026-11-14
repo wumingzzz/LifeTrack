@@ -117,7 +117,7 @@ class StatsService:
             and current.schedule_total == 0
             and not any(done for _, _, done in current.habit_rates)
         ):
-            return ["本期还没有足够的数据，先记录几笔时间、花销或打卡，就能看到属于你的趋势分析。"]
+            return [f"{label}还没有足够的数据，先记录几笔时间、花销或打卡，就能看到属于你的趋势分析。"]
 
         # 时间
         if current.time_minutes > 0:
@@ -177,7 +177,7 @@ class StatsService:
             lines.append(f"{label}共写了 {diary_days} 篇日记。")
 
         if not lines:
-            lines.append("本期还没有产生可统计的记录。")
+            lines.append(f"{label}还没有产生可统计的记录。")
         return lines
 
     def daily_time_series(self, start: date, end: date) -> list[tuple[date, int]]:

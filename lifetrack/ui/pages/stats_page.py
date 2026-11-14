@@ -1,6 +1,7 @@
-"""数据统计页：周 / 月 / 近 30 天回顾，包含真实数据生成的结论。"""
+"""数据统计页：周 / 月 / 年 / 近 30 天回顾，包含真实数据生成的结论。"""
 from __future__ import annotations
 
+import calendar
 from datetime import date, timedelta
 
 from PyQt5.QtCore import Qt
@@ -77,10 +78,18 @@ class StatsPage(ScrollPage):
             self.context.open_habit(day)
 
     def _open_day(self, index: int, target: str) -> None:
-        series = self._time_series if target == "time" else self._money_series
-        if not 0 <= index < len(series):
-            return
-        day = series[index][0]
+        if self.mode == "year":
+            # 年视图的柱子是月份，点击落到该月 1 号
+            start, _end, _label, _prev = self._period()
+            month = index + 1
+            if not 1 <= month <= 12:
+                return
+            day = date(start.year, month, 1)
+        else:
+            series = self._time_series if target == "time" else self._money_series
+            if not 0 <= index < len(series):
+                return
+            day = series[index][0]
         if target == "time":
             self.context.open_time(day)
         else:
@@ -99,7 +108,7 @@ class StatsPage(ScrollPage):
         self.context.open_time(self._period_end)
 
     def build_content(self) -> None:
-        self.header = PageHeader("数据统计", "所有结论都由真实记录计算得出，不使用模拟数据。")
+        self.header = PageHeader("数据统计", "所有结论都由真实记录计算得出。")
         segment_frame = QFrame()
         segment_frame.setStyleSheet("QFrame { background: #EDF1F8; border-radius: 10px; }")
         segment_layout = QHBoxLayout(segment_frame)
@@ -107,7 +116,12 @@ class StatsPage(ScrollPage):
         segment_layout.setSpacing(2)
         group = QButtonGroup(self)
         group.setExclusive(True)
-        for key, text in (("week", "本周"), ("month", "本月"), ("days30", "近 30 天")):
+        for key, text in (
+            ("week", "本周"),
+            ("month", "本月"),
+            ("year", "本年"),
+            ("days30", "近 30 天"),
+        ):
             button = QPushButton(text)
             button.setObjectName("Segment")
             button.setCheckable(True)
@@ -119,6 +133,7 @@ class StatsPage(ScrollPage):
                 button.setChecked(True)
             segment_layout.addWidget(button)
         group.buttonClicked.connect(self._on_mode)
+        self.mode_group = group
         self.header.actions.addWidget(segment_frame)
         self.header.actions.addSpacing(6)
         self.prev_btn = make_icon_button("chevron-left", "上一个周期")
@@ -140,7 +155,8 @@ class StatsPage(ScrollPage):
         self.insight_card = Card(padding=(22, 18, 22, 18), spacing=8)
         insight_head = QHBoxLayout()
         insight_head.setSpacing(8)
-        insight_head.addWidget(make_label("本期回顾", "H2"))
+        self.insight_title = make_label("本期回顾", "H2")
+        insight_head.addWidget(self.insight_title)
         self.range_label = make_label("", "Muted")
         insight_head.addWidget(self.range_label)
         insight_head.addStretch(1)
@@ -214,7 +230,8 @@ class StatsPage(ScrollPage):
         row2 = QHBoxLayout()
         row2.setSpacing(10)
         daily_time_card = Card()
-        daily_time_card.body.addWidget(SectionHeader("每日时间", "单位：小时"))
+        self.daily_time_head = SectionHeader("每日时间", "单位：小时")
+        daily_time_card.body.addWidget(self.daily_time_head)
         self.daily_time_chart = BarChart(
             color=theme.PRIMARY, value_formatter=lambda value: format_minutes(int(value))
         )
@@ -222,7 +239,8 @@ class StatsPage(ScrollPage):
         row2.addWidget(daily_time_card, 1)
 
         daily_money_card = Card()
-        daily_money_card.body.addWidget(SectionHeader("每日支出", "单位：元"))
+        self.daily_money_head = SectionHeader("每日支出", "单位：元")
+        daily_money_card.body.addWidget(self.daily_money_head)
         self.daily_money_chart = BarChart(
             color="#F5A623", value_formatter=lambda value: format_money(int(value))
         )
@@ -237,6 +255,7 @@ class StatsPage(ScrollPage):
         )
         self.monthly_chart.setMinimumHeight(150)
         monthly_card.body.addWidget(self.monthly_chart)
+        self.monthly_card = monthly_card
         self.content.addWidget(monthly_card)
 
         row3 = QHBoxLayout()
@@ -289,10 +308,27 @@ class StatsPage(ScrollPage):
                 end = date(year, month + 1, 1) - timedelta(days=1)
             label = "本月" if self.offset == 0 else ("上月" if self.offset == -1 else f"{year} 年 {month} 月")
             return start, end, label, ("上月" if self.offset == 0 else "上一周期")
+        if self.mode == "year":
+            year = today().year + self.offset
+            start = date(year, 1, 1)
+            # 本年只统计到今天：未来月份不该被算成 0，否则月均会被稀释
+            end = today() if year == today().year else date(year, 12, 31)
+            label = "本年" if self.offset == 0 else f"{year} 年"
+            return start, end, label, ("去年同期" if self.offset == 0 else "上一年")
         end = today() + timedelta(days=30 * self.offset)
         start = end - timedelta(days=29)
         label = "近 30 天" if self.offset == 0 else "前 30 天"
         return start, end, label, ("前 30 天" if self.offset == 0 else "上一周期")
+
+    def open_mode(self, mode: str) -> None:
+        """从别的页面带周期跳进来（例如花销页的「本年支出」卡）。"""
+        if mode not in {"week", "month", "year", "days30"}:
+            return
+        self.mode = mode
+        self.offset = 0
+        for button in self.mode_group.buttons():
+            button.setChecked(button.property("mode") == mode)
+        self.refresh()
 
     def _on_mode(self, button) -> None:
         self.mode = button.property("mode")
@@ -323,11 +359,29 @@ class StatsPage(ScrollPage):
             # 月度对比使用完整的上一个自然月，而不是固定 30 天窗口
             prev_end = start - timedelta(days=1)
             prev_start = prev_end.replace(day=1)
+        elif self.mode == "year":
+            # 年对比用「去年同期」：本年 1/1–今天 vs 去年 1/1–同一天
+            prev_year = start.year - 1
+            prev_start = date(prev_year, 1, 1)
+            if start.year == today().year:
+                last_day = calendar.monthrange(prev_year, end.month)[1]
+                prev_end = date(prev_year, end.month, min(end.day, last_day))
+            else:
+                prev_end = date(prev_year, 12, 31)
         else:
             prev_start, prev_end = self.services.stats.previous_period(start, end)
         previous = self.services.stats.build(prev_start, prev_end, prev_label)
+        self._previous_range = (prev_start, prev_end)
 
         # 结论
+        self.insight_title.setText(
+            {
+                "week": "本周回顾",
+                "month": "本月回顾",
+                "year": "年度回顾" if self.offset == 0 else f"{start.year} 年回顾",
+                "days30": "近 30 天回顾",
+            }.get(self.mode, "本期回顾")
+        )
         clear_layout(self.insight_box)
         for line in self.services.stats.insights_from(current, previous, label, prev_label):
             row = QWidget()
@@ -358,8 +412,12 @@ class StatsPage(ScrollPage):
             self.time_stat.set_delta("", "muted")
 
         self.money_stat.set_value(format_money(current.expense_fen))
-        days = max(1, (end - start).days + 1)
-        self.money_stat.set_sub(f"日均 {format_money(int(current.expense_fen / days))}")
+        if self.mode == "year":
+            months = max(1, end.month if end.year == today().year else 12)
+            self.money_stat.set_sub(f"月均 {format_money(int(current.expense_fen / months))}")
+        else:
+            days = max(1, (end - start).days + 1)
+            self.money_stat.set_sub(f"日均 {format_money(int(current.expense_fen / days))}")
         if previous.expense_fen:
             diff = current.expense_fen - previous.expense_fen
             self.money_stat.set_delta(
@@ -405,7 +463,7 @@ class StatsPage(ScrollPage):
         note = (
             f"{plan.schedule_count} 项带时间的日程，其中 {plan.executed_count} 项已关联实际记录。"
             if plan.schedule_count
-            else "本期没有带具体时间的日程；可在日历中创建 09:00–11:00 这样的日程，再用「开始执行」计时。"
+            else f"{label}没有带具体时间的日程；可在日历中创建 09:00–11:00 这样的日程，再用「开始执行」计时。"
         )
         if plan.planned_minutes and plan.actual_minutes > plan.planned_minutes:
             note += " 实际用时超过计划，注意留出缓冲。"
@@ -435,13 +493,21 @@ class StatsPage(ScrollPage):
                 self.expense_legend.addLayout(row)
             self.expense_legend.addStretch(1)
 
-        self.daily_time_chart.set_data(
-            [(f"{day.month}/{day.day}", minutes) for day, minutes in time_series],
-            color=theme.PRIMARY,
-        )
-        self.daily_money_chart.set_data(
-            [(f"{day.month}/{day.day}", fen) for day, fen in money_series], color="#F5A623"
-        )
+        # 图表：本年按 12 个月聚合，其余周期保留逐日
+        if self.mode == "year":
+            chart_time = _monthly_series(time_series, end)
+            chart_money = _monthly_series(money_series, end)
+            self.daily_time_head.title_label.setText("每月时间")
+            self.daily_money_head.title_label.setText("每月支出")
+        else:
+            chart_time = [(f"{day.month}/{day.day}", minutes) for day, minutes in time_series]
+            chart_money = [(f"{day.month}/{day.day}", fen) for day, fen in money_series]
+            self.daily_time_head.title_label.setText("每日时间")
+            self.daily_money_head.title_label.setText("每日支出")
+        self.daily_time_chart.set_data(chart_time, color=theme.PRIMARY)
+        self.daily_money_chart.set_data(chart_money, color="#F5A623")
+        # 本年视图里「近 6 个月」与上面的每月图重复，先收起来
+        self.monthly_card.setVisible(self.mode != "year")
         monthly = self.services.expense.month_trend(6)
         self._month_keys = [key for key, _amount in monthly]
         self.monthly_chart.set_data(
@@ -481,3 +547,12 @@ class StatsPage(ScrollPage):
             f"已完成 {current.schedule_done} · 待完成 {current.schedule_pending} · "
             f"已取消 {current.schedule_cancelled}"
         )
+
+
+def _monthly_series(series: list[tuple[date, int]], end: date) -> list[tuple[str, int]]:
+    """把逐日序列聚合成月；本年只到当前月，避免右侧一排 0。"""
+    buckets = [0] * 12
+    for day, value in series:
+        buckets[day.month - 1] += value
+    months = end.month if end.year == today().year else 12
+    return [(f"{month} 月", buckets[month - 1]) for month in range(1, months + 1)]

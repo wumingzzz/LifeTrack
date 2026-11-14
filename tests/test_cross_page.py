@@ -25,6 +25,9 @@ class FakeMain:
     def go_today(self):
         self.calls.append(("go_today",))
 
+    def open_stats(self, mode=None):
+        self.calls.append(("open_stats", mode))
+
 
 class GlobalDateTests(ServiceTestCase):
     def setUp(self) -> None:
@@ -59,6 +62,7 @@ class GlobalDateTests(ServiceTestCase):
         self.ctx.open_diary(day)
         self.ctx.open_habit(day)
         self.ctx.open_stats()
+        self.ctx.open_stats("year")
         self.ctx.go_today()
         self.assertEqual(
             self.ctx.main.calls,
@@ -69,7 +73,8 @@ class GlobalDateTests(ServiceTestCase):
                 ("go_to", "calendar", day, ""),
                 ("go_to", "diary", day, ""),
                 ("go_to", "habit", day, ""),
-                ("navigate", "stats"),
+                ("open_stats", None),
+                ("open_stats", "year"),
                 ("go_today",),
             ],
         )

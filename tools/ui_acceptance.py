@@ -907,6 +907,84 @@ def main() -> int:
         stats_page.plan_planned.text() != "—" and "小时" in stats_page.plan_planned.text(),
     )
 
+    # ---------------- 本年统计
+    today_date = date.today()
+    expense_page.year, expense_page.month = today_date.year, today_date.month
+    expense_page.refresh()
+    year_data = services.expense.year_summary(today_date.year)
+    check(
+        "花销页本年支出卡",
+        "数值、月均与标题和年度汇总一致",
+        f"{expense_page.year_card.title_label.text()} / {expense_page.year_card.value_label.text()}"
+        f" / {expense_page.year_card.sub_label.text()}",
+        expense_page.year_card.title_label.text() == "本年支出"
+        and expense_page.year_card.value_label.text() == format_money(year_data.total_fen)
+        and "月均" in expense_page.year_card.sub_label.text(),
+    )
+
+    expense_page.year_card.clicked.emit()
+    app.processEvents()
+    year_start, year_end, year_label, year_prev = stats_page._period()
+    year_stats = services.stats.build(year_start, year_end, year_label)
+    check(
+        "年卡进入统计本年",
+        "跳转后统计页选中本年，范围为本年 1 月 1 日到今天",
+        f"{window.current_key} / {stats_page.mode} / {year_start} – {year_end}",
+        window.current_key == "stats"
+        and stats_page.mode == "year"
+        and year_start == date(today_date.year, 1, 1)
+        and year_end == today_date
+        and year_label == "本年"
+        and year_prev == "去年同期",
+    )
+    check(
+        "统计本年指标",
+        "总支出为年度汇总，副标题改为月均",
+        f"{stats_page.money_stat.value_label.text()} / {stats_page.money_stat.sub_label.text()}",
+        stats_page.money_stat.value_label.text() == format_money(year_stats.expense_fen)
+        and "月均" in stats_page.money_stat.sub_label.text(),
+    )
+    year_bars = stats_page.daily_money_chart._values
+    check(
+        "统计本年按月聚合",
+        "柱状图从每日改为每月，只到当前月",
+        f"{len(year_bars)} 根，首={year_bars[0][0] if year_bars else '无'}，末={year_bars[-1][0] if year_bars else '无'}",
+        len(year_bars) == today_date.month
+        and bool(year_bars)
+        and year_bars[0][0] == "1 月"
+        and year_bars[-1][0] == f"{today_date.month} 月",
+    )
+    check(
+        "统计本年标题与冗余卡",
+        "图表标题改为每月，近 6 个月卡片收起",
+        f"{stats_page.daily_money_head.title_label.text()} / 可见={stats_page.monthly_card.isVisible()}",
+        stats_page.daily_money_head.title_label.text() == "每月支出"
+        and not stats_page.monthly_card.isVisible(),
+    )
+    prev_start, prev_end = stats_page._previous_range
+    check(
+        "统计本年对比期",
+        "对比区间为去年 1 月 1 日到去年同一天",
+        f"{prev_start} – {prev_end}",
+        prev_start == date(today_date.year - 1, 1, 1)
+        and prev_end == date(today_date.year - 1, today_date.month, today_date.day)
+        and stats_page.insight_title.text() == "年度回顾",
+    )
+
+    # 往年：标题跟随年份，回到本月避免影响后续用例
+    expense_page.year, expense_page.month = today_date.year - 1, 12
+    expense_page.refresh()
+    check(
+        "往年支出卡标题",
+        "浏览往年时标题显示具体年份",
+        expense_page.year_card.title_label.text(),
+        expense_page.year_card.title_label.text() == f"{today_date.year - 1} 年支出",
+    )
+    stats_page.open_mode("month")
+    expense_page.year, expense_page.month = today_date.year, today_date.month
+    expense_page.refresh()
+    app.processEvents()
+
     # ---------------- 跨页联动与便捷操作
     # QPoint 已在模块顶部导入；这里再做一次局部 import 会让 main() 把 QPoint
     # 判为局部变量，前面嵌套函数里对它的引用会变成未绑定的闭包变量。

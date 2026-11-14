@@ -81,9 +81,10 @@ class AppContext(QObject):
         if self.main:
             self.main.go_to("habit", day)
 
-    def open_stats(self) -> None:
+    def open_stats(self, mode: str | None = None) -> None:
+        """打开统计页；mode 为空时保持页面上一次选的周期。"""
         if self.main:
-            self.main.navigate("stats")
+            self.main.open_stats(mode)
 
     def go_today(self) -> None:
         if self.main:

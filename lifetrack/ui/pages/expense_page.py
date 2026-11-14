@@ -124,15 +124,16 @@ class ExpensePage(ScrollPage):
         self.month_card = StatCard("本月支出", "wallet", "#F5A623", clickable=True)
         self.budget_card = StatCard("预算剩余", "target", theme.PRIMARY, clickable=True)
         self.today_card = StatCard("今日支出", "sun", "#2FA8A0", clickable=True)
-        self.count_card = StatCard("本月笔数", "chart", "#7C5CFC", clickable=True)
-        for card in (self.month_card, self.budget_card, self.today_card, self.count_card):
+        self.year_card = StatCard("本年支出", "chart", "#7C5CFC", clickable=True)
+        for card in (self.month_card, self.budget_card, self.today_card, self.year_card):
             stats.addWidget(card, 1)
         self.month_card.clicked.connect(self.context.open_stats)
         self.budget_card.clicked.connect(self._edit_budget)
         self.today_card.clicked.connect(
             lambda: self.context.open_dashboard(self.context.current_date)
         )
-        self.count_card.clicked.connect(self.context.open_stats)
+        # 从年卡进入统计页时直接切到「本年」，不要求用户再点一次周期
+        self.year_card.clicked.connect(lambda: self.context.open_stats("year"))
         self.content.addLayout(stats)
 
         # 快捷记账
@@ -409,9 +410,26 @@ class ExpensePage(ScrollPage):
         self.today_card.set_delta("今天", "muted")
 
         expenses = self.services.expense_repo.list_range(start, end)
-        self.count_card.set_value(str(len(expenses)))
-        self.count_card.set_sub(f"合计 {format_money(summary['total_fen'])}")
-        self.count_card.set_delta(f"{len(summary['by_category'])} 类", "muted")
+        year = self.services.expense.year_summary(self.year)
+        if year.is_current_year:
+            self.year_card.title_label.setText("本年支出")
+            compare_label = "较去年"
+        else:
+            self.year_card.title_label.setText(f"{year.year} 年支出")
+            compare_label = "较上年"
+        self.year_card.set_value(format_money(year.total_fen))
+        # 卡片在 1080 宽时只有约 250px，副标题和同比各占一行，必须短
+        self.year_card.set_sub(f"月均 {format_money(year.average_fen)}")
+        self.year_card.setToolTip(
+            f"共 {year.count} 笔，月均 {format_money(year.average_fen)}；点击查看年度统计"
+        )
+        if year.delta_percent is None:
+            self.year_card.set_delta("去年无记录" if year.prev_total_fen == 0 else "", "muted")
+        else:
+            diff = year.delta_percent
+            tone = "down" if diff > 0 else "up" if diff < 0 else "muted"
+            sign = "+" if diff > 0 else "−" if diff < 0 else ""
+            self.year_card.set_delta(f"{compare_label} {sign}{abs(diff):.0f}%", tone)
 
         # 趋势
         daily = summary["daily"]

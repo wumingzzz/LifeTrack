@@ -323,9 +323,12 @@ class SectionHeader(QWidget):
         layout.setSpacing(8)
         text_box = QVBoxLayout()
         text_box.setSpacing(2)
-        text_box.addWidget(make_label(title, "H2"))
+        self.title_label = make_label(title, "H2")
+        text_box.addWidget(self.title_label)
+        self.subtitle_label = None
         if subtitle:
-            text_box.addWidget(make_label(subtitle, "Muted"))
+            self.subtitle_label = make_label(subtitle, "Muted")
+            text_box.addWidget(self.subtitle_label)
         layout.addLayout(text_box)
         layout.addStretch(1)
         self.actions = QHBoxLayout()

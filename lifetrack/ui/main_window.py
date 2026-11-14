@@ -597,6 +597,12 @@ class MainWindow(QMainWindow):
             )
         self.navigate(key)
 
+    def open_stats(self, mode: str | None = None) -> None:
+        page = self.pages.get("stats")
+        if page is not None and mode:
+            page.open_mode(mode)
+        self.navigate("stats")
+
     def go_today(self) -> None:
         """一键回到今天：全局日期锚点 + 当前页同步 + 轻提示。"""
         day = today()

@@ -72,5 +72,69 @@ class ExpenseTest(ServiceTestCase):
         self.assertIsNone(self.svc.expense.budget_status(2026, 11).budget_fen)
 
 
+class ExpenseYearSummaryTest(ServiceTestCase):
+    def test_past_year_groups_by_month(self):
+        self.make_expense("2025-01-05", "100")
+        self.make_expense("2025-01-20", "50")
+        self.make_expense("2025-07-01", "200")
+        year = self.svc.expense.year_summary(2025)
+        self.assertEqual(year.total_fen, 35000)
+        self.assertEqual(year.count, 3)
+        self.assertEqual(year.months[0], 15000)
+        self.assertEqual(year.months[6], 20000)
+        self.assertEqual(sum(year.months), 35000)
+        self.assertEqual(year.elapsed_months, 12)
+        self.assertEqual(year.average_fen, 35000 // 12)
+        self.assertEqual(year.end, date(2025, 12, 31))
+
+    def test_current_year_stops_today(self):
+        today = date.today()
+        self.make_expense(f"{today.year}-01-10", "120")
+        self.make_expense(today.isoformat(), "30")
+        year = self.svc.expense.year_summary(today.year)
+        self.assertEqual(year.end, today)
+        self.assertEqual(year.elapsed_months, today.month)
+        self.assertEqual(year.total_fen, 15000)
+        self.assertEqual(year.average_fen, 15000 // today.month)
+        self.assertEqual(len(year.month_series()), today.month)
+        self.assertEqual(year.month_series()[-1][0], f"{today.month} 月")
+        self.assertEqual(year.month_series()[-1][1], 3000)
+
+    def test_compares_same_period_last_year(self):
+        today = date.today()
+        prev_year = today.year - 1
+        self.make_expense(f"{prev_year}-01-15", "100")
+        self.make_expense(f"{today.year}-02-10", "150")
+        year = self.svc.expense.year_summary(today.year)
+        self.assertEqual(year.prev_total_fen, 10000)
+        self.assertAlmostEqual(year.delta_percent, 50.0, places=2)
+        self.assertEqual(year.prev_start, date(prev_year, 1, 1))
+
+    def test_past_year_compares_full_previous_year(self):
+        self.make_expense("2024-12-31", "80")
+        self.make_expense("2025-12-31", "100")
+        year = self.svc.expense.year_summary(2025)
+        self.assertEqual(year.prev_total_fen, 8000)
+        self.assertAlmostEqual(year.delta_percent, 25.0, places=2)
+        self.assertEqual(year.prev_end, date(2024, 12, 31))
+
+    def test_empty_year(self):
+        year = self.svc.expense.year_summary(2023)
+        self.assertEqual(year.total_fen, 0)
+        self.assertEqual(year.count, 0)
+        self.assertEqual(year.average_fen, 0)
+        self.assertIsNone(year.delta_percent)
+        self.assertEqual(year.months, [0] * 12)
+        self.assertFalse(year.is_current_year)
+
+    def test_year_boundary_excludes_neighbour_years(self):
+        self.make_expense("2024-12-31", "10")
+        self.make_expense("2025-01-01", "20")
+        self.make_expense("2025-12-31", "30")
+        self.make_expense("2026-01-01", "40")
+        self.assertEqual(self.svc.expense.year_summary(2025).total_fen, 5000)
+        self.assertEqual(self.svc.expense.year_summary(2025).count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
