@@ -23,7 +23,6 @@ from PyQt5.QtGui import (
     QPixmap,
 )
 from PyQt5.QtWidgets import (
-    QButtonGroup,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -31,7 +30,6 @@ from PyQt5.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QScrollArea,
     QShortcut,
     QSizePolicy,
@@ -54,20 +52,24 @@ from ..components import (
 )
 from ..ime_widgets import CompositionLineEdit, CompositionTextEdit
 from ..month_calendar import MonthCalendar
+from ..mood_picker import MoodPicker
 from .base import BasePage
 
 _MAX_MEDIA_BYTES = 500 * 1024 * 1024
-_PREVIEW_CACHE: dict[tuple[str, float, int, int], QPixmap] = {}
-_PREVIEW_ORDER: list[tuple[str, float, int, int]] = []
+# 缩略图统一解码到不超过 480×360：卡片最宽约 300px，2 倍图足够清晰；
+# 按宽度做缓存键会让拖动窗口时每一像素都重新读盘解码，这里只按文件缓存一份。
+_PREVIEW_SIZE = QSize(480, 360)
+_PREVIEW_CACHE: dict[tuple[str, float], QPixmap] = {}
+_PREVIEW_ORDER: list[tuple[str, float]] = []
 
 
-def _preview_pixmap(path: Path, width: int, height: int) -> QPixmap:
-    """按目标尺寸解码，避免把 6000px 的原图整张读进内存。"""
+def _preview_pixmap(path: Path) -> QPixmap:
+    """按固定尺寸解码一次，绘制时再缩放，避免窗口宽度变化时反复读盘。"""
     try:
         mtime = path.stat().st_mtime
     except OSError:
         return QPixmap()
-    key = (str(path), mtime, width, height)
+    key = (str(path), mtime)
     cached = _PREVIEW_CACHE.get(key)
     if cached is not None:
         return cached
@@ -75,13 +77,10 @@ def _preview_pixmap(path: Path, width: int, height: int) -> QPixmap:
     reader.setAutoTransform(True)
     size = reader.size()
     if size.isValid() and size.width() > 0:
-        target = size.scaled(
-            QSize(max(1, width * 2), max(1, height * 2)), Qt.KeepAspectRatio
-        )
-        reader.setScaledSize(target)
+        reader.setScaledSize(size.scaled(_PREVIEW_SIZE, Qt.KeepAspectRatio))
     image = reader.read()
     pixmap = QPixmap.fromImage(image) if not image.isNull() else QPixmap()
-    if len(_PREVIEW_ORDER) > 64:
+    if len(_PREVIEW_ORDER) > 32:
         oldest = _PREVIEW_ORDER.pop(0)
         _PREVIEW_CACHE.pop(oldest, None)
     _PREVIEW_CACHE[key] = pixmap
@@ -105,12 +104,7 @@ class ThumbPreview(QWidget):
     def _load(self) -> None:
         if self._is_video or self._path is None:
             return
-        self._pixmap = _preview_pixmap(self._path, max(180, self.width()), 104)
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        if not self._is_video:
-            self._load()
+        self._pixmap = _preview_pixmap(self._path)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -272,10 +266,9 @@ class MemoryPage(BasePage):
     def __init__(self, services, context):
         self.current_date = date.today()
         self._mood = ""
-        self._dirty = False
         self._loading = False
+        self._dirty = False
         self._media_tiles: list[MediaTile] = []
-        self._mood_buttons: dict[str, QPushButton] = {}
         self._cal_year = date.today().year
         self._cal_month = date.today().month
         super().__init__(services, context)
@@ -349,24 +342,9 @@ class MemoryPage(BasePage):
         top.addWidget(self.status_label)
         self.editor_card.body.addLayout(top)
 
-        mood_row = QHBoxLayout()
-        mood_row.setSpacing(6)
-        mood_row.addWidget(make_label("心情", "Muted"))
-        self.mood_group = QButtonGroup(self)
-        self.mood_group.setExclusive(False)
-        for key, label, emoji, _color in config.MOODS:
-            button = QPushButton(f"{emoji} {label}")
-            button.setObjectName("MoodButton")
-            button.setCheckable(True)
-            button.setCursor(Qt.PointingHandCursor)
-            button.setFixedHeight(32)
-            button.setStyleSheet('font-family: "Segoe UI Emoji", "Microsoft YaHei UI";')
-            button.clicked.connect(lambda _checked=False, k=key: self._on_mood(k))
-            self.mood_group.addButton(button)
-            self._mood_buttons[key] = button
-            mood_row.addWidget(button)
-        mood_row.addStretch(1)
-        self.editor_card.body.addLayout(mood_row)
+        self.mood_picker = MoodPicker(self)
+        self.mood_picker.changed.connect(self._on_mood_changed)
+        self.editor_card.body.addWidget(self.mood_picker)
 
         self.title_edit = CompositionLineEdit(self._on_edit)
         self.title_edit.setObjectName("TitleInput")
@@ -466,7 +444,7 @@ class MemoryPage(BasePage):
             self._mood = ""
             self.status_label.setText("尚未记录")
             self.status_label.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
-        self._sync_mood_buttons()
+        self.mood_picker.set_mood(self._mood)
         self._rebuild_media(memory.media if memory is not None else [])
         self._dirty = False
         self._loading = False
@@ -548,7 +526,7 @@ class MemoryPage(BasePage):
             return
         added, errors = self.services.memory.add_files(self.current_date, accepted)
         if added:
-            self.context.notify(f"已添加 {len(added)} 个文件")
+            self.context.notify(f"已添加 {len(added)} 个文件", refresh_current=False)
         if oversized:
             errors.append(("、".join(oversized), "超过 500 MB"))
         if errors:
@@ -569,14 +547,14 @@ class MemoryPage(BasePage):
             self.context.toast("正文还在输入中，请稍后再试", "info")
             return
         if self.services.memory.remove_media(media_id):
-            self.context.notify("已移除")
+            self.context.notify("已移除", refresh_current=False)
             self.load_date(self.current_date, force=True)
         else:
             self.context.toast("这个文件已经不在了", "error")
 
     def _save_caption(self, media_id: int, text: str) -> None:
         self.services.memory.set_caption(media_id, text)
-        self.context.notify()
+        self.context.notify(refresh_current=False)
 
     # ------------------------------------------------------------ 保存
     def _on_edit(self) -> None:
@@ -588,19 +566,19 @@ class MemoryPage(BasePage):
         self._update_word_count()
         self._autosave.start()
 
-    def _on_mood(self, key: str) -> None:
+    def _on_mood_changed(self, key: str) -> None:
         if self._loading:
             return
-        self._mood = "" if self._mood == key else key
-        self._sync_mood_buttons()
+        self._mood = key
         self._dirty = True
         self.status_label.setText("未保存")
         self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._autosave.start()
 
-    def _sync_mood_buttons(self) -> None:
-        for key, button in self._mood_buttons.items():
-            button.setChecked(key == self._mood)
+    def _on_mood(self, key: str) -> None:
+        """兼容验收脚本与旧调用：直接选中某个心情。"""
+        self.mood_picker.set_mood(key)
+        self._on_mood_changed(self.mood_picker.mood())
 
     def _update_word_count(self) -> None:
         text = self.feeling_edit.toPlainText()
@@ -637,7 +615,7 @@ class MemoryPage(BasePage):
         )
         self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         self.delete_btn.setEnabled(bool(kept))
-        self.context.notify()
+        self.context.notify(refresh_current=False)
         self._refresh_calendar()
         self._refresh_recent()
         return True
@@ -659,7 +637,7 @@ class MemoryPage(BasePage):
         self.services.memory.delete(self.current_date)
         self._dirty = False
         self.load_date(self.current_date, force=True)
-        self.context.notify("已删除这天的记忆点")
+        self.context.notify("已删除这天的记忆点", refresh_current=False)
 
     def _open_diary(self) -> None:
         if not self.flush():

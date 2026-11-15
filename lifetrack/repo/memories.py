@@ -29,14 +29,25 @@ class MemoryRepo:
         if row is None:
             return None
         memory = Memory.from_row(row)
-        memory.media = [
-            MemoryMedia.from_row(item)
-            for item in self.db.query(
-                "SELECT * FROM memory_media WHERE memory_id = ? ORDER BY sort_order, id",
-                (memory.id,),
-            )
-        ]
+        self._attach_media([memory])
         return memory
+
+    def _attach_media(self, memories: list[Memory]) -> None:
+        """一次查完所有媒体再分组，避免列表页 30 条记忆点打 30 次库。"""
+        ids = [memory.id for memory in memories if memory.id]
+        if not ids:
+            return
+        placeholders = ",".join("?" for _ in ids)
+        rows = self.db.query(
+            f"""SELECT * FROM memory_media WHERE memory_id IN ({placeholders})
+                ORDER BY memory_id, sort_order, id""",
+            ids,
+        )
+        grouped: dict[int, list[MemoryMedia]] = {}
+        for row in rows:
+            grouped.setdefault(int(row["memory_id"]), []).append(MemoryMedia.from_row(row))
+        for memory in memories:
+            memory.media = grouped.get(memory.id, [])
 
     def ensure(self, day: date) -> int:
         """取当天记忆点的 id，没有就建一条空壳（供媒体挂靠）。"""
@@ -140,17 +151,8 @@ class MemoryRepo:
                 ORDER BY m.date DESC LIMIT ?""",
             (limit,),
         )
-        result = []
-        for row in rows:
-            memory = Memory.from_row(row)
-            memory.media = [
-                MemoryMedia.from_row(item)
-                for item in self.db.query(
-                    "SELECT * FROM memory_media WHERE memory_id = ? ORDER BY sort_order, id",
-                    (memory.id,),
-                )
-            ]
-            result.append(memory)
+        result = [Memory.from_row(row) for row in rows]
+        self._attach_media(result)
         return result
 
     def count(self) -> int:

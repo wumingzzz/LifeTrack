@@ -65,8 +65,6 @@ def main() -> int:
         day = MONDAY + timedelta(days=offset)
         for title, start_text, end_text, delay, actual_minutes in PLAN:
             start_dt = datetime.combine(day, time.fromisoformat(start_text))
-            end_dt = datetime.combine(day, time.fromisoformat(end_text))
-            planned = int((end_dt - start_dt).total_seconds() // 60)
             schedule_id = services.schedule.save(day, title, start_text, end_text, cats.get("运动" if title == "健身" else "学习"))
             actual_start = start_dt + timedelta(minutes=delay)
             actual_end = actual_start + timedelta(minutes=actual_minutes)

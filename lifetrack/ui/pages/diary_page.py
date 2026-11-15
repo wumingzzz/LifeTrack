@@ -6,13 +6,11 @@ from datetime import date, datetime
 from PyQt5.QtCore import QSize, Qt, QTimer
 from PyQt5.QtGui import QIcon, QKeySequence
 from PyQt5.QtWidgets import (
-    QButtonGroup,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QShortcut,
     QSizePolicy,
     QVBoxLayout,
@@ -33,6 +31,7 @@ from ..components import (
     make_label,
 )
 from ..month_calendar import MonthCalendar
+from ..mood_picker import MoodPicker
 from .base import BasePage
 
 
@@ -70,7 +69,6 @@ class DiaryPage(BasePage):
         self._mood = ""
         self._dirty = False
         self._loading = False
-        self._mood_buttons: dict[str, QPushButton] = {}
         self._cal_year = date.today().year
         self._cal_month = date.today().month
         self._search_timer = QTimer()
@@ -162,24 +160,10 @@ class DiaryPage(BasePage):
         top.addWidget(self.status_label)
         self.editor_card.body.addLayout(top)
 
-        mood_row = QHBoxLayout()
-        mood_row.setSpacing(6)
-        mood_row.addWidget(make_label("心情", "Muted"))
-        self.mood_group = QButtonGroup(self)
-        self.mood_group.setExclusive(False)
-        for key, label, emoji, color in config.MOODS:
-            button = QPushButton(f"{emoji} {label}")
-            button.setObjectName("MoodButton")
-            button.setCheckable(True)
-            button.setCursor(Qt.PointingHandCursor)
-            button.setFixedHeight(34)
-            button.setStyleSheet('font-family: "Segoe UI Emoji", "Microsoft YaHei UI";')
-            button.clicked.connect(lambda _checked=False, k=key: self._on_mood(k))
-            self.mood_group.addButton(button)
-            self._mood_buttons[key] = button
-            mood_row.addWidget(button)
-        mood_row.addStretch(1)
-        self.editor_card.body.addLayout(mood_row)
+        mood_row = MoodPicker(self)
+        mood_row.changed.connect(self._on_mood_changed)
+        self.mood_picker = mood_row
+        self.editor_card.body.addWidget(mood_row)
 
         self.title_edit = CompositionLineEdit(self._on_composition_finished)
         self.title_edit.setObjectName("TitleInput")
@@ -241,7 +225,7 @@ class DiaryPage(BasePage):
             self._mood = ""
             self.status_label.setText("尚未记录")
             self.status_label.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
-        self._sync_mood_buttons()
+        self.mood_picker.set_mood(self._mood)
         self._dirty = False
         self._loading = False
         self._update_word_count()
@@ -281,22 +265,19 @@ class DiaryPage(BasePage):
         self._update_word_count()
         self._autosave.start()
 
-    def _on_mood(self, key: str) -> None:
+    def _on_mood_changed(self, key: str) -> None:
         if self._loading:
             return
-        if self._mood == key:
-            self._mood = ""
-        else:
-            self._mood = key
-        self._sync_mood_buttons()
+        self._mood = key
         self._dirty = True
         self.status_label.setText("未保存")
         self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._autosave.start()
 
-    def _sync_mood_buttons(self) -> None:
-        for key, button in self._mood_buttons.items():
-            button.setChecked(key == self._mood)
+    def _on_mood(self, key: str) -> None:
+        """兼容验收脚本与旧调用：直接选中某个心情，不做「再点一次取消」。"""
+        self.mood_picker.set_mood(key)
+        self._on_mood_changed(self.mood_picker.mood())
 
     def _update_word_count(self) -> None:
         text = self.content_edit.toPlainText()
@@ -330,7 +311,7 @@ class DiaryPage(BasePage):
         self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         self.delete_btn.setEnabled(bool(kept))
         self._refresh_list()
-        self.context.notify()
+        self.context.notify(refresh_current=False)
         self._select_current_in_list()
         return True
 
@@ -350,7 +331,7 @@ class DiaryPage(BasePage):
         trash_id = self.services.diary.delete(self.current_date)
         self._dirty = False
         self.load_date(self.current_date, force=True)
-        self.context.notify_deleted("日记已删除", trash_id)
+        self.context.notify_deleted("日记已删除", trash_id, refresh_current=False)
 
     # ------------------------------------------------------------ 列表与搜索
     def _refresh_list(self) -> None:

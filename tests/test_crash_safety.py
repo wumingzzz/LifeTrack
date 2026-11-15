@@ -1,7 +1,6 @@
 """稳定性测试：进程被强制终止、数据库不可用时写入失败。"""
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import tempfile

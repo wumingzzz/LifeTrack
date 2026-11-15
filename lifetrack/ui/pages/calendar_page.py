@@ -25,7 +25,6 @@ from .. import icons, theme
 from ..components import (
     Card,
     ConfirmDialog,
-    Dot,
     EmptyState,
     PageHeader,
     SoftCard,

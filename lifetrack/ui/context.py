@@ -10,7 +10,7 @@ from ..utils import today
 
 
 class AppContext(QObject):
-    dataChanged = pyqtSignal()
+    dataChanged = pyqtSignal(bool)  # 参数：是否顺带刷新当前页
     toastRequested = pyqtSignal(str, str)
     deleted = pyqtSignal(str, int)  # (提示文案, 回收站条目 id)
     dateChanged = pyqtSignal(object)  # 全局「正在查看的日期」
@@ -24,15 +24,23 @@ class AppContext(QObject):
         self.current_date: date = today()
         self.sync_dates: bool = True
 
-    def notify(self, message: str | None = None, kind: str = "success") -> None:
-        """数据已写入：通知界面刷新，并可附带一条提示。"""
-        self.dataChanged.emit()
+    def notify(
+        self, message: str | None = None, kind: str = "success", refresh_current: bool = True
+    ) -> None:
+        """数据已写入：通知界面刷新，并可附带一条提示。
+
+        ``refresh_current=False`` 给「保存后自己已经刷新过」的编辑页用，避免
+        同一次自动保存把列表和日历重建两遍。
+        """
+        self.dataChanged.emit(refresh_current)
         if message:
             self.toastRequested.emit(message, kind)
 
-    def notify_deleted(self, message: str, trash_id: int | None) -> None:
+    def notify_deleted(
+        self, message: str, trash_id: int | None, refresh_current: bool = True
+    ) -> None:
         """删除成功：刷新界面并显示可撤销提示。"""
-        self.dataChanged.emit()
+        self.dataChanged.emit(refresh_current)
         self.toastRequested.emit(message, "info")
         if trash_id:
             self.deleted.emit(message, int(trash_id))

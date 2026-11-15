@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from lifetrack import config, db as db_module
-from lifetrack.db import SCHEMA_V1, Database, MigrationError
+from lifetrack.db import SCHEMA_V1, MigrationError
 from lifetrack.services import Services
 from lifetrack.services.schedule_service import ScheduleValidationError
 from lifetrack.services.time_service import ValidationError

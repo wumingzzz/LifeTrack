@@ -67,6 +67,20 @@ class BackupTest(ServiceTestCase):
         titles = [entry.title for entry in self.svc.time_repo.list_for_day(date(2026, 11, 5))]
         self.assertEqual(titles, ["备份前"])
 
+    def test_pre_migrate_backup_goes_next_to_custom_db(self):
+        """自定义路径的副本升级时，备份要留在副本旁，而不是全局数据目录。"""
+        from lifetrack.services import Services
+
+        custom = self.db_path.parent / "copy" / "lifetrack.db"
+        custom.parent.mkdir()
+        self.svc.db.backup_to(custom)
+        copy_services = Services.create(custom)
+        self.addCleanup(copy_services.close)
+        backup = copy_services.db._backup_before_migration(4, 5)
+        self.assertIsNotNone(backup)
+        self.assertEqual(backup.parent, custom.parent / "backups")
+        self.assertTrue(backup.is_file())
+
     def test_restore_rejects_invalid_file(self):
         bad = self.db_path.parent / "not_a_backup.db"
         bad.write_text("hello", encoding="utf-8")

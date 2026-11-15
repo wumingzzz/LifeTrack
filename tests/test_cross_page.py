@@ -53,6 +53,14 @@ class GlobalDateTests(ServiceTestCase):
         self.ctx.set_date(datetime(2026, 11, 10, 9, 0))
         self.assertEqual(self.ctx.current_date, today())
 
+    def test_data_changed_carries_refresh_flag(self) -> None:
+        seen: list[bool] = []
+        self.ctx.dataChanged.connect(seen.append)
+        self.ctx.notify()
+        self.ctx.notify(refresh_current=False)
+        self.ctx.notify_deleted("测试删除", None, refresh_current=False)
+        self.assertEqual(seen, [True, False, False])
+
     def test_navigation_helpers_delegate_to_main(self) -> None:
         day = date(2026, 11, 10)
         self.ctx.open_dashboard(day)

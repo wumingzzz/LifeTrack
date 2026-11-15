@@ -10,7 +10,8 @@ class BasePage(QWidget):
         super().__init__(parent)
         self.services = services
         self.context = context
-        self._dirty = True
+        # 与编辑页的「正文未保存」区分开：这里只表示页面数据可能过期
+        self._needs_refresh = True
         self.setObjectName("PageBody")
         self._build()
 
@@ -21,14 +22,21 @@ class BasePage(QWidget):
         pass
 
     def on_show(self) -> None:
-        if self._dirty:
+        if not self._needs_refresh:
+            return
+        try:
             self.refresh()
+        except Exception as exc:  # 数据损坏/磁盘异常时保持窗口存活，下次进入再试
+            if self.context is not None:
+                self.context.toast(f"刷新页面失败：{exc}", "error")
+            return
+        self.after_refresh()
 
     def mark_dirty(self) -> None:
-        self._dirty = True
+        self._needs_refresh = True
 
     def after_refresh(self) -> None:
-        self._dirty = False
+        self._needs_refresh = False
 
 
 class ScrollPage(BasePage):

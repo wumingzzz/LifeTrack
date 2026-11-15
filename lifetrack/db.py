@@ -493,9 +493,20 @@ class Database:
         )
 
     def _backup_before_migration(self, current: int, target: int) -> Path | None:
-        """升级前备份；失败不阻断升级，但会记录警告。"""
+        """升级前备份；失败不阻断升级，但会记录警告。
+
+        自定义数据库路径（测试、便携副本、工具脚本）应把备份放在数据库旁边，
+        而不是写进全局 config.BACKUP_DIR——否则副本的升级备份会跑到另一个
+        数据目录里，用户以为没备份。
+        """
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        target_path = config.BACKUP_DIR / f"pre_migrate_v{current}_to_v{target}_{stamp}.db"
+        backup_dir = config.BACKUP_DIR
+        try:
+            if self.path.resolve() != config.DB_PATH.resolve():
+                backup_dir = self.path.parent / "backups"
+        except OSError:
+            backup_dir = self.path.parent / "backups"
+        target_path = backup_dir / f"pre_migrate_v{current}_to_v{target}_{stamp}.db"
         try:
             return self.backup_to(target_path)
         except Exception:

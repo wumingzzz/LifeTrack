@@ -151,7 +151,6 @@ class AutostartCommandTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "仅 Windows 有注册表")
     def test_registry_toggle(self) -> None:
-        import winreg
 
         key_path = r"Software\LifeTrackTests\v120"
         service = AutostartService(app_name="LifeTrackTest", key_path=key_path)

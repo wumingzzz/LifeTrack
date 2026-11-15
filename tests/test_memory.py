@@ -142,6 +142,14 @@ class MemoryServiceTest(ServiceTestCase):
         self.assertIn("memories", tables)
         self.assertIn("memory_media", tables)
 
+    def test_recent_attaches_media_per_day(self):
+        first, second = date(2026, 11, 1), date(2026, 11, 2)
+        self.svc.memory.add_files(first, [self.source])
+        self.svc.memory.add_files(second, [self.source, self.source])
+        self.svc.memory.save(date(2026, 11, 3), "只有文字", "", "")
+        recent = {item.date: len(item.media) for item in self.svc.memory.recent(10)}
+        self.assertEqual(recent, {"2026-11-01": 1, "2026-11-02": 2, "2026-11-03": 0})
+
 
 class DiaryMonthMarksTest(ServiceTestCase):
     def test_only_days_with_content_are_marked(self):

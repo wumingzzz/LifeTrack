@@ -22,9 +22,7 @@ from ...utils import (
     format_hours,
     format_minutes,
     format_money,
-    human_date,
     parse_hhmm,
-    relative_day_label,
 )
 from .. import icons, theme
 from ..components import (
@@ -431,8 +429,6 @@ class DashboardPage(ScrollPage):
     def refresh(self) -> None:
         day = self.current_date
         today = date.today()
-        weekday = config.WEEKDAY_NAMES[day.weekday()]
-        relative = relative_day_label(day)
 
         if day == today:
             hour = datetime.now().hour

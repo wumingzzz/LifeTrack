@@ -20,7 +20,7 @@ from PyQt5.QtWidgets import (
 
 from .. import config
 from ..services import Services
-from ..services.preferences import CLOSE_ASK, CLOSE_QUIT, CLOSE_TRAY
+from ..services.preferences import CLOSE_QUIT, CLOSE_TRAY
 from ..utils import human_date, pd, today
 from . import icons, theme
 from .components import CloseBehaviorDialog, ConfirmDialog, Dot, Toast, UndoBar, make_label
@@ -418,13 +418,15 @@ class MainWindow(QMainWindow):
         page.open_occurrence(occurrence)
         self.navigate("calendar")
 
-    def _on_data_changed(self) -> None:
+    def _on_data_changed(self, refresh_current: bool = True) -> None:
         current = self.stack.currentWidget()
         dashboard = self.pages.get("dashboard")
-        if current is not None and hasattr(current, "refresh"):
+        if refresh_current and current is not None and hasattr(current, "refresh"):
             self._safe_refresh(current)
+        # 概览页只在真正打开时刷新：日记/记忆点每 900ms 自动保存一次，
+        # 没必要每次都把概览的时间、花销、日程、习惯全部重算一遍。
         if dashboard is not None and dashboard is not current:
-            self._safe_refresh(dashboard)
+            dashboard.mark_dirty()
         for page in self.pages.values():
             if page is not current and page is not dashboard:
                 if hasattr(page, "mark_dirty"):
@@ -433,6 +435,8 @@ class MainWindow(QMainWindow):
     def _safe_refresh(self, page) -> None:
         try:
             page.refresh()
+            if hasattr(page, "after_refresh"):
+                page.after_refresh()
         except Exception as exc:  # 数据库损坏/磁盘异常时保持窗口存活，提示用户去恢复备份
             self.context.toast(f"刷新页面失败：{exc}", "error")
 

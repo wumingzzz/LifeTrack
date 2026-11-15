@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
     QLineEdit,
     QTableWidget,
     QTableWidgetItem,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -127,7 +128,8 @@ class ExpensePage(ScrollPage):
         self.year_card = StatCard("本年支出", "chart", "#7C5CFC", clickable=True)
         for card in (self.month_card, self.budget_card, self.today_card, self.year_card):
             stats.addWidget(card, 1)
-        self.month_card.clicked.connect(self.context.open_stats)
+        # clicked 会带一个 checked: bool，直接连过去会被当成 mode=False
+        self.month_card.clicked.connect(lambda: self.context.open_stats())
         self.budget_card.clicked.connect(self._edit_budget)
         self.today_card.clicked.connect(
             lambda: self.context.open_dashboard(self.context.current_date)
@@ -447,8 +449,6 @@ class ExpensePage(ScrollPage):
         )
         clear_layout(self.category_legend)
         legend_box = QWidget()
-        from PyQt5.QtWidgets import QVBoxLayout
-
         box = QVBoxLayout(legend_box)
         box.setContentsMargins(0, 6, 0, 6)
         box.setSpacing(8)
