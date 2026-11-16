@@ -46,11 +46,13 @@ class HabitService:
 
     def summaries(self, day: date, include_inactive: bool = False) -> list[Habit]:
         habits = self.repo.list(include_inactive=include_inactive)
-        logs = self.repo.logs_in_range(day, day)
+        # 一次把所有打卡日期取回来，连续天数/累计都在内存里算，避免 2N 次查询
+        done_dates = self.repo.done_dates_map()
         for habit in habits:
-            habit.done_today = logs.get((habit.id, ds(day)), False)
-            habit.streak = self.repo.streak(habit.id, day)
-            habit.total_done = self.repo.done_count(habit.id)
+            dates = done_dates.get(habit.id, set())
+            habit.done_today = ds(day) in dates
+            habit.streak = _streak_from_dates(dates, day)
+            habit.total_done = len(dates)
         return habits
 
     def today_progress(self, day: date) -> tuple[int, int]:
@@ -94,3 +96,15 @@ class HabitService:
 
     def any_data(self) -> bool:
         return bool(self.repo.list(include_inactive=True))
+
+
+def _streak_from_dates(dates: set[str], as_of: date) -> int:
+    """与 HabitRepo.streak 同口径：今天没打卡就从昨天开始数。"""
+    cur = as_of
+    if ds(cur) not in dates:
+        cur -= timedelta(days=1)
+    streak = 0
+    while ds(cur) in dates:
+        streak += 1
+        cur -= timedelta(days=1)
+    return streak

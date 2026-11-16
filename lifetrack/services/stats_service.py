@@ -68,10 +68,12 @@ class StatsService:
             for _cid, name, color, amount in self.expenses_repo.by_category(start, end)
         ]
         schedule_stats = self.schedules.stats(start, end)
+        habits = self.habits_repo.list(include_inactive=True)
+        done_counts = self.habits_repo.done_counts(start, end)
         habit_rates = []
-        for habit in self.habits_repo.list(include_inactive=True):
-            rate = self.habits_repo.rate(habit.id, start, end, habit.created_at)
-            done_days = self.habits_repo.done_count(habit.id, start, end)
+        for habit in habits:
+            done_days = done_counts.get(habit.id, 0)
+            rate = self._habit_rate(habit.created_at, start, end, done_days)
             if done_days or habit.is_active:
                 habit_rates.append((habit.name, rate, done_days))
         habit_rates.sort(key=lambda item: item[1], reverse=True)
@@ -89,6 +91,22 @@ class StatsService:
             schedule_cancelled=schedule_stats["cancelled"],
             habit_rates=habit_rates,
         )
+
+    @staticmethod
+    def _habit_rate(created_at: str | None, start: date, end: date, done_days: int) -> float:
+        """与 HabitRepo.rate 同口径，但完成天数由批量查询提供，不再逐个习惯查库。"""
+        effective = start
+        if created_at:
+            try:
+                effective = max(start, date.fromisoformat(created_at))
+            except ValueError:
+                effective = start
+        if effective > end:
+            return 0.0
+        total_days = (end - effective).days + 1
+        if total_days <= 0:
+            return 0.0
+        return min(100.0, done_days / total_days * 100)
 
     def insights(
         self,

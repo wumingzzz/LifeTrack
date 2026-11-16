@@ -178,11 +178,7 @@ class ExpenseService:
             end = date(year, 12, 31)
         else:
             end = start  # 未来年份：空区间，避免把未来算进统计
-        rows = self.repo.list_range(start, end)
-        months = [0] * 12
-        for item in rows:
-            months[int(item.date[5:7]) - 1] += item.amount_fen
-        total = sum(months)
+        total, count, months = self.repo.year_totals(start, end)
         elapsed = end.month if year == current.year else 12
         average = total // elapsed if elapsed else 0
 
@@ -200,7 +196,7 @@ class ExpenseService:
             start=start,
             end=end,
             total_fen=total,
-            count=len(rows),
+            count=count,
             months=months,
             elapsed_months=elapsed,
             average_fen=average,

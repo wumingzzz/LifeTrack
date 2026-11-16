@@ -5,7 +5,7 @@ from datetime import date
 
 from ..db import Database
 from ..models import Expense
-from ..utils import month_key, now_iso, ds
+from ..utils import month_bounds, now_iso, ds
 
 _SELECT = """
 SELECT e.*, c.name AS category_name, c.color AS category_color
@@ -100,13 +100,6 @@ class ExpenseRepo:
     def monthly_totals(self, months: int = 6, until: date | None = None) -> list[tuple[str, int]]:
         """返回最近 N 个月的支出，缺失月份补 0，便于画连续趋势。"""
         until = until or date.today()
-        end_key = month_key(until)
-        rows = self.db.query(
-            """SELECT substr(date, 1, 7) AS m, SUM(amount_fen) AS total FROM expenses
-               WHERE substr(date, 1, 7) <= ? GROUP BY m""",
-            (end_key,),
-        )
-        totals = {r["m"]: int(r["total"]) for r in rows}
         year, month = until.year, until.month
         keys: list[str] = []
         for _ in range(months):
@@ -115,7 +108,37 @@ class ExpenseRepo:
             if month < 1:
                 month = 12
                 year -= 1
+        start = date(year, month, 1)
+        end = month_bounds(until.year, until.month)[1]
+        # 用日期区间而不是 substr(date) 比较，才能走 idx_expenses_date
+        rows = self.db.query(
+            """SELECT substr(date, 1, 7) AS m, SUM(amount_fen) AS total FROM expenses
+               WHERE date BETWEEN ? AND ? GROUP BY m""",
+            (ds(start), ds(end)),
+        )
+        totals = {r["m"]: int(r["total"]) for r in rows}
         return [(key, totals.get(key, 0)) for key in reversed(keys)]
+
+    def year_totals(self, start: date, end: date) -> tuple[int, int, list[int]]:
+        """按自然年聚合：总额、笔数、12 个月分桶，避免把整年账单读成对象。"""
+        rows = self.db.query(
+            """SELECT CAST(substr(date, 6, 2) AS INTEGER) AS month,
+                      SUM(amount_fen) AS total, COUNT(*) AS entries
+               FROM expenses WHERE date BETWEEN ? AND ?
+               GROUP BY month""",
+            (ds(start), ds(end)),
+        )
+        months = [0] * 12
+        total = 0
+        count = 0
+        for row in rows:
+            index = int(row["month"]) - 1
+            if 0 <= index < 12:
+                amount = int(row["total"] or 0)
+                months[index] = amount
+                total += amount
+                count += int(row["entries"] or 0)
+        return total, count, months
 
     def count_for_category(self, category_id: int) -> int:
         return int(self.db.scalar("SELECT COUNT(*) FROM expenses WHERE category_id = ?", (category_id,), 0))

@@ -126,9 +126,9 @@ class HabitPage(ScrollPage):
 
     # ------------------------------------------------------------ 刷新
     def refresh(self) -> None:
-        habits = self.services.habit.summaries(self.current_date)
-        inactive = self.services.habit.summaries(self.current_date, include_inactive=True)
-        inactive = [habit for habit in inactive if not habit.is_active]
+        all_habits = self.services.habit.summaries(self.current_date, include_inactive=True)
+        habits = [habit for habit in all_habits if habit.is_active]
+        inactive = [habit for habit in all_habits if not habit.is_active]
         done = sum(1 for habit in habits if habit.done_today)
         total = len(habits)
         self.header.subtitle_label.setText(

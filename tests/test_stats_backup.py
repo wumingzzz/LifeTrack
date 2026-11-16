@@ -50,6 +50,29 @@ class StatsTest(ServiceTestCase):
         done_by_name = {name: done for name, _rate, done in stats.habit_rates}
         self.assertEqual(done_by_name.get("已停用习惯"), 2)
 
+    def test_batch_habit_rates_match_single_queries(self):
+        specs = [
+            ("习惯A", "2026-11-01", [1, 2, 3]),
+            ("习惯B", "2026-11-05", [5, 7]),
+            ("习惯C", "2026-11-01", []),
+        ]
+        habits = []
+        for name, created, days in specs:
+            habit_id = self.make_habit(name, created_at=created)
+            for day in days:
+                self.svc.habit_repo.set_done(habit_id, date(2026, 11, day), True)
+            habits.append((habit_id, name))
+        start, end = date(2026, 11, 1), date(2026, 11, 10)
+        stats = self.svc.stats.build(start, end, "测试")
+        rates = {name: rate for name, rate, _done in stats.habit_rates}
+        for habit_id, name in habits:
+            self.assertAlmostEqual(
+                rates[name], self.svc.habit.rate(habit_id, start, end), places=6
+            )
+        self.assertAlmostEqual(rates["习惯A"], 30.0)
+        self.assertAlmostEqual(rates["习惯B"], 2 / 6 * 100)
+        self.assertEqual(rates["习惯C"], 0.0)
+
 
 class BackupTest(ServiceTestCase):
     def test_backup_and_restore(self):

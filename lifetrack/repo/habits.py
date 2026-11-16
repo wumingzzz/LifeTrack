@@ -104,6 +104,24 @@ class HabitRepo:
             params.append(ds(end))
         return int(self.db.scalar(sql, params, 0))
 
+    def done_counts(self, start: date, end: date) -> dict[int, int]:
+        """一次取回区间内所有习惯的完成天数，供统计页批量算完成率。"""
+        rows = self.db.query(
+            """SELECT habit_id, COUNT(*) AS done_days FROM habit_logs
+               WHERE done = 1 AND date BETWEEN ? AND ?
+               GROUP BY habit_id""",
+            (ds(start), ds(end)),
+        )
+        return {int(row["habit_id"]): int(row["done_days"]) for row in rows}
+
+    def done_dates_map(self) -> dict[int, set[str]]:
+        """一次取回所有习惯的完成日期，供列表页批量算连续天数与累计。"""
+        rows = self.db.query("SELECT habit_id, date FROM habit_logs WHERE done = 1")
+        result: dict[int, set[str]] = {}
+        for row in rows:
+            result.setdefault(int(row["habit_id"]), set()).add(row["date"])
+        return result
+
     def streak(self, habit_id: int, as_of: date) -> int:
         """从 as_of 向过去数连续完成天数；今天还没打卡时从昨天开始数。"""
         dates = self.done_dates(habit_id)

@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 4, 8, 0),
-    prodvers=(1, 4, 8, 0),
+    filevers=(1, 4, 9, 0),
+    prodvers=(1, 4, 9, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,12 +17,12 @@ VSVersionInfo(
           '080404B0',
           [StringStruct('CompanyName', 'LifeTrack'),
            StringStruct('FileDescription', '生活轨迹 LifeTrack - 个人生活管理与分析系统'),
-           StringStruct('FileVersion', '1.4.8'),
+           StringStruct('FileVersion', '1.4.9'),
            StringStruct('InternalName', 'LifeTrack'),
            StringStruct('LegalCopyright', 'Copyright (C) 2026'),
            StringStruct('OriginalFilename', 'LifeTrack.exe'),
            StringStruct('ProductName', 'LifeTrack'),
-           StringStruct('ProductVersion', '1.4.8')]
+           StringStruct('ProductVersion', '1.4.9')]
         )
       ]
     ),

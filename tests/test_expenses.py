@@ -59,6 +59,7 @@ class ExpenseTest(ServiceTestCase):
         self.assertAlmostEqual(status.percent, 35.05, places=2)
 
     def test_month_trend_fills_missing_months(self):
+        self.make_expense("2026-08-31", "99")
         self.make_expense("2026-10-05", "10")
         trend = self.svc.expense.month_trend(3, until=date(2026, 11, 15))
         self.assertEqual([key for key, _ in trend], ["2026-09", "2026-10", "2026-11"])

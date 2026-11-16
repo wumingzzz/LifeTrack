@@ -103,6 +103,26 @@ class HabitTest(ServiceTestCase):
         self.assertTrue(days[date(2026, 11, 9)])
         self.assertFalse(days[date(2026, 11, 10)])
 
+    def test_summaries_match_individual_queries(self):
+        first = self.make_habit("习惯一")
+        second = self.make_habit("习惯二")
+        for day in (1, 2, 3):
+            self.svc.habit.toggle(first, date(2026, 11, day))
+        self.svc.habit.toggle(second, date(2026, 11, 5))
+        snapshot = date(2026, 11, 6)
+        summaries = {
+            habit.name: habit
+            for habit in self.svc.habit.summaries(snapshot, include_inactive=True)
+        }
+        for habit_id, name in ((first, "习惯一"), (second, "习惯二")):
+            habit = summaries[name]
+            self.assertEqual(habit.streak, self.svc.habit_repo.streak(habit_id, snapshot))
+            self.assertEqual(habit.total_done, self.svc.habit_repo.done_count(habit_id))
+            self.assertEqual(
+                habit.done_today,
+                snapshot.isoformat() in self.svc.habit_repo.done_dates(habit_id),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
