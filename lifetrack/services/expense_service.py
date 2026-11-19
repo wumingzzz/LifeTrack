@@ -122,14 +122,37 @@ class ExpenseService:
         )
 
     def month_summary(self, year: int, month: int):
+        """一次取回当月账单，总额/分类/日汇总都在内存派生。
+
+        页面原本还要为表格和预算各查一次同一区间，这里把 entries 一起返回，
+        避免同一个月被重复查询三遍。
+        """
         start, end = month_bounds(year, month)
         key = f"{year:04d}-{month:02d}"
-        total = self.repo.total_for_range(start, end)
-        by_category = [
-            (name, amount, color)
-            for _category_id, name, color, amount in self.repo.by_category(start, end)
-        ]
-        daily = self.repo.daily_totals(start, end)
+        entries = self.repo.list_range(start, end)
+        total = sum(item.amount_fen for item in entries)
+        buckets: dict[int | None, tuple[str, str, int]] = {}
+        daily: dict[str, int] = {}
+        for item in entries:
+            bucket = buckets.get(item.category_id)
+            if bucket is None:
+                buckets[item.category_id] = (
+                    item.category_name,
+                    item.category_color,
+                    item.amount_fen,
+                )
+            else:
+                buckets[item.category_id] = (
+                    bucket[0],
+                    bucket[1],
+                    bucket[2] + item.amount_fen,
+                )
+            daily[item.date] = daily.get(item.date, 0) + item.amount_fen
+        by_category = sorted(
+            ((name, fen, color) for name, color, fen in buckets.values()),
+            key=lambda item: item[1],
+            reverse=True,
+        )
         return {
             "month": key,
             "start": start,
@@ -138,13 +161,17 @@ class ExpenseService:
             "by_category": by_category,
             "daily": daily,
             "days": days_between(start, end),
+            "entries": entries,
         }
 
-    def budget_status(self, year: int, month: int) -> BudgetStatus:
+    def budget_status(
+        self, year: int, month: int, spent_fen: int | None = None
+    ) -> BudgetStatus:
+        """spent_fen 由调用方复用月汇总结果，避免重复查询同一区间。"""
         key = f"{year:04d}-{month:02d}"
         start, end = month_bounds(year, month)
         budget = self.budgets.get(key)
-        spent = self.repo.total_for_range(start, end)
+        spent = self.repo.total_for_range(start, end) if spent_fen is None else spent_fen
         remaining = None if budget is None else budget - spent
         percent = 0.0 if not budget else spent / budget * 100
         return BudgetStatus(key, budget, spent, remaining, percent)

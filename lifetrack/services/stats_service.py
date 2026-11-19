@@ -60,23 +60,29 @@ class StatsService:
         prev_end = start - timedelta(days=1)
         return prev_end - timedelta(days=length - 1), prev_end
 
-    def build(self, start: date, end: date, label: str) -> PeriodStats:
+    def build(
+        self, start: date, end: date, label: str, *, detail: bool = True
+    ) -> PeriodStats:
+        """汇总一个周期。对比期传 detail=False，只算同比必需的三个总量。"""
         total_minutes, by_category, _ = self.time.range_summary(start, end)
         expense_total = self.expenses_repo.total_for_range(start, end)
-        expense_categories = [
-            (name, amount, color)
-            for _cid, name, color, amount in self.expenses_repo.by_category(start, end)
-        ]
+        expense_categories = []
+        if detail:
+            expense_categories = [
+                (name, amount, color)
+                for _cid, name, color, amount in self.expenses_repo.by_category(start, end)
+            ]
         schedule_stats = self.schedules.stats(start, end)
-        habits = self.habits_repo.list(include_inactive=True)
-        done_counts = self.habits_repo.done_counts(start, end)
         habit_rates = []
-        for habit in habits:
-            done_days = done_counts.get(habit.id, 0)
-            rate = self._habit_rate(habit.created_at, start, end, done_days)
-            if done_days or habit.is_active:
-                habit_rates.append((habit.name, rate, done_days))
-        habit_rates.sort(key=lambda item: item[1], reverse=True)
+        if detail:
+            habits = self.habits_repo.list(include_inactive=True)
+            done_counts = self.habits_repo.done_counts(start, end)
+            for habit in habits:
+                done_days = done_counts.get(habit.id, 0)
+                rate = self._habit_rate(habit.created_at, start, end, done_days)
+                if done_days or habit.is_active:
+                    habit_rates.append((habit.name, rate, done_days))
+            habit_rates.sort(key=lambda item: item[1], reverse=True)
         return PeriodStats(
             label=label,
             start=start,
@@ -117,7 +123,7 @@ class StatsService:
     ) -> list[str]:
         current = self.build(start, end, label)
         prev_start, prev_end = self.previous_period(start, end)
-        previous = self.build(prev_start, prev_end, prev_label)
+        previous = self.build(prev_start, prev_end, prev_label, detail=False)
         return self.insights_from(current, previous, label, prev_label)
 
     def insights_from(

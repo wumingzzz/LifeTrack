@@ -49,6 +49,32 @@ class ExpenseTest(ServiceTestCase):
         )
         self.assertEqual(len(rows), 2)
 
+    def test_month_summary_derived_views_match_repo(self):
+        self.make_expense("2026-11-01", "20")
+        self.make_expense("2026-11-30", "30.5")
+        start, end = date(2026, 11, 1), date(2026, 11, 30)
+        summary = self.svc.expense.month_summary(2026, 11)
+        self.assertEqual(
+            [row.id for row in summary["entries"]],
+            [row.id for row in self.svc.expense_repo.list_range(start, end)],
+        )
+        self.assertEqual(
+            summary["by_category"],
+            [
+                (name, amount, color)
+                for _cid, name, color, amount in self.svc.expense_repo.by_category(start, end)
+            ],
+        )
+        self.assertEqual(summary["daily"], self.svc.expense_repo.daily_totals(start, end))
+
+    def test_budget_status_reuses_spent(self):
+        self.svc.expense.set_budget(2026, 11, "1000")
+        self.make_expense("2026-11-05", "350.50")
+        status = self.svc.expense.budget_status(2026, 11, 35050)
+        self.assertEqual(status.spent_fen, 35050)
+        self.assertEqual(status.remaining_fen, 64950)
+        self.assertAlmostEqual(status.percent, 35.05, places=2)
+
     def test_budget_status(self):
         self.svc.expense.set_budget(2026, 11, "1000")
         self.make_expense("2026-11-05", "350.50")

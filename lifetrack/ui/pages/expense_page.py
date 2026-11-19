@@ -372,7 +372,9 @@ class ExpensePage(ScrollPage):
         self.filter_category.setCurrentIndex(index if index >= 0 else 0)
         self.filter_category.blockSignals(False)
         summary = self.services.expense.month_summary(self.year, self.month)
-        budget = self.services.expense.budget_status(self.year, self.month)
+        budget = self.services.expense.budget_status(
+            self.year, self.month, summary["total_fen"]
+        )
         day_summary = self.services.expense.day_summary(date.today())
         self.header.subtitle_label.setText(
             f"{self.year} 年 {self.month} 月 · 共 {len(summary['by_category'])} 个消费类别"
@@ -411,7 +413,7 @@ class ExpensePage(ScrollPage):
         self.today_card.set_sub(f"{date.today().month} 月 {date.today().day} 日 · {day_summary.count} 笔")
         self.today_card.set_delta("今天", "muted")
 
-        expenses = self.services.expense_repo.list_range(start, end)
+        expenses = summary["entries"]
         year = self.services.expense.year_summary(self.year)
         if year.is_current_year:
             self.year_card.title_label.setText("本年支出")
@@ -472,7 +474,6 @@ class ExpensePage(ScrollPage):
 
     def _populate_table(self) -> None:
         self.table.setRowCount(0)
-        start, end = month_bounds(self.year, self.month)
         category_id = self.filter_category.currentData()
         keyword = self.search_edit.text().strip().lower()
         rows = [

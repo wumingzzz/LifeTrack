@@ -41,6 +41,18 @@ class StatsTest(ServiceTestCase):
         self.assertAlmostEqual(food[1] / stats.expense_fen * 100, 42.0)
         self.assertEqual(format_money(food[1]), "¥42.00")
 
+    def test_build_detail_false_keeps_comparison_totals(self):
+        start, end = date(2026, 11, 1), date(2026, 11, 7)
+        self.make_expense("2026-11-03", "12.5")
+        full = self.svc.stats.build(start, end, "本周")
+        lite = self.svc.stats.build(start, end, "本周", detail=False)
+        self.assertEqual(lite.time_minutes, full.time_minutes)
+        self.assertEqual(lite.expense_fen, full.expense_fen)
+        self.assertEqual(lite.schedule_total, full.schedule_total)
+        self.assertEqual(lite.schedule_rate, full.schedule_rate)
+        self.assertEqual(lite.expense_by_category, [])
+        self.assertEqual(lite.habit_rates, [])
+
     def test_stats_include_disabled_habit_history(self):
         habit_id = self.make_habit("已停用习惯", created_at="2026-10-01")
         self.svc.habit_repo.set_done(habit_id, date(2026, 11, 2), True)

@@ -370,7 +370,8 @@ class StatsPage(ScrollPage):
                 prev_end = date(prev_year, 12, 31)
         else:
             prev_start, prev_end = self.services.stats.previous_period(start, end)
-        previous = self.services.stats.build(prev_start, prev_end, prev_label)
+        # 对比期只用于四个指标的同比与回顾文案，不需要消费分类和习惯明细
+        previous = self.services.stats.build(prev_start, prev_end, prev_label, detail=False)
         self._previous_range = (prev_start, prev_end)
 
         # 结论

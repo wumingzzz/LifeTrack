@@ -4,7 +4,7 @@
 >
 > Windows 10/11 · Python 3.11 · PyQt5 · SQLite · 完全本地离线
 >
-> 当前版本 **1.4.9**（更新记录见 [CHANGELOG.md](CHANGELOG.md)）
+> 当前版本 **1.4.10**（更新记录见 [CHANGELOG.md](CHANGELOG.md)）
 
 ![今日概览](docs/screenshots/dashboard.png)
 
