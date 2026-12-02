@@ -18,6 +18,7 @@ from ..repo.time_entries import TimeEntryRepo
 from ..repo.trash import TrashRepo
 from .backup_service import BackupService
 from .autostart import AutostartService
+from .bill_import_service import BillImportService
 from .diary_service import DiaryService
 from .expense_service import ExpenseService
 from .habit_service import HabitService
@@ -62,6 +63,7 @@ class Services:
     reminders: ReminderService
     search: SearchService
     autostart: AutostartService
+    bill_import: BillImportService
 
     @classmethod
     def create(cls, db_path=None) -> "Services":
@@ -98,6 +100,7 @@ class Services:
         reminder_service = ReminderService(schedule_service, reminder_repo, preferences)
         search_service = SearchService(search_repo)
         autostart_service = AutostartService()
+        bill_import_service = BillImportService(db, expense_repo)
 
         # 删除统一进回收站（测试里也走同一条路径）
         for service in (time_service, expense_service, schedule_service, habit_service,
@@ -133,6 +136,7 @@ class Services:
             reminders=reminder_service,
             search=search_service,
             autostart=autostart_service,
+            bill_import=bill_import_service,
         )
 
     def close(self) -> None:

@@ -6,6 +6,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+from lifetrack import db as db_module
 from tests.base import ServiceTestCase
 
 # 1×1 的合法 PNG，用来验证「文件真的被复制过去」而不引入解码依赖
@@ -134,7 +135,7 @@ class MemoryServiceTest(ServiceTestCase):
 
     def test_schema_version(self):
         version = self.svc.db.scalar("PRAGMA user_version")
-        self.assertEqual(int(version), 5)
+        self.assertEqual(int(version), len(db_module.MIGRATIONS))
         tables = {
             row["name"]
             for row in self.svc.db.query("SELECT name FROM sqlite_master WHERE type = 'table'")

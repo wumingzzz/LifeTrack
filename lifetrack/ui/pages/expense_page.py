@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from pathlib import Path
 
 from PyQt5.QtCore import QDate, Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QAbstractItemView,
+    QFileDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -17,10 +19,10 @@ from PyQt5.QtWidgets import (
 )
 
 from ...models import Expense
+from ...services.bill_import import BillFormatError, parse_bill_file
 from ...utils import format_money, format_money_short, month_bounds
 from .. import theme
 from ..charts import BarChart, DonutChart
-from ..ime_widgets import CompositionLineEdit
 from ..components import (
     Card,
     ComboBox,
@@ -38,8 +40,10 @@ from ..components import (
     make_label,
     rgba,
 )
+from ..dialogs.bill_import_dialog import BillImportDialog
 from ..dialogs.expense_dialog import ExpenseDialog
 from ..dialogs.settings_dialogs import BudgetDialog
+from ..ime_widgets import CompositionLineEdit
 from .base import ScrollPage
 
 
@@ -112,6 +116,9 @@ class ExpensePage(ScrollPage):
         self.month_nav = MonthNav(self.year, self.month)
         self.month_nav.changed.connect(self._on_month_changed)
         self.header.actions.addWidget(self.month_nav)
+        import_btn = make_button("导入账单", "Secondary", "upload")
+        import_btn.clicked.connect(self._import_bills)
+        self.header.actions.addWidget(import_btn)
         budget_btn = make_button("设置预算", "Secondary", "target")
         budget_btn.clicked.connect(self._edit_budget)
         self.header.actions.addWidget(budget_btn)
@@ -312,6 +319,50 @@ class ExpensePage(ScrollPage):
             self.context.notify("已记录一笔花销")
             self.refresh()
 
+    def _import_bills(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            "选择账单文件（微信 / 支付宝 / 银行）",
+            str(Path.home()),
+            "账单文件 (*.csv *.txt *.xlsx *.xlsm)",
+        )
+        if not paths:
+            return
+        results = []
+        failures: list[str] = []
+        for path in paths:
+            try:
+                results.append(parse_bill_file(path))
+            except BillFormatError as exc:
+                failures.append(f"{Path(path).name}：{exc}")
+            except Exception as exc:  # noqa: BLE001 - 文件 IO 异常需展示给用户
+                failures.append(f"{Path(path).name}：读取失败（{exc}）")
+        if failures:
+            self.context.toast("；".join(failures[:3]), "error")
+        if not results:
+            return
+        dialog = BillImportDialog(results, self.services.bill_import, self)
+        if dialog.exec_() != dialog.Accepted:
+            return
+        items = dialog.selected_items()
+        if not items:
+            return
+        try:
+            outcome = self.services.bill_import.import_rows(items)
+        except Exception as exc:  # noqa: BLE001 - 导入失败需回滚并提示
+            self.context.toast(f"导入失败，已回滚：{exc}", "error")
+            return
+        self.context.notify(
+            f"已导入 {outcome.imported} 笔，跳过 {outcome.skipped} 笔重复",
+            refresh_current=False,
+        )
+        self.refresh()
+        if outcome.imported:
+            first_date = min(item[0].date for item in items)
+            year, month = int(first_date[:4]), int(first_date[5:7])
+            if (year, month) != (self.year, self.month):
+                self.month_nav.set_month(year, month, emit=True)
+
     def _selected_expense(self) -> Expense | None:
         row = self.table.currentRow()
         if row < 0:
@@ -369,7 +420,7 @@ class ExpensePage(ScrollPage):
         for category in self.services.categories.list("expense"):
             self.filter_category.addItem(category_icon(category.color), category.name, category.id)
         index = self.filter_category.findData(selected_filter)
-        self.filter_category.setCurrentIndex(index if index >= 0 else 0)
+        self.filter_category.setCurrentIndex(max(index, 0))
         self.filter_category.blockSignals(False)
         summary = self.services.expense.month_summary(self.year, self.month)
         budget = self.services.expense.budget_status(
@@ -383,7 +434,7 @@ class ExpensePage(ScrollPage):
         # 统计卡
         self.month_card.set_value(format_money(summary["total_fen"]))
         self.month_card.set_sub(f"日均 {format_money(int(summary['total_fen'] / summary['days']))}")
-        start, end = month_bounds(self.year, self.month)
+        start, _end = month_bounds(self.year, self.month)
         prev_end = start - timedelta(days=1)
         prev_start = prev_end.replace(day=1)
         prev_total = self.services.expense_repo.total_for_range(prev_start, prev_end)

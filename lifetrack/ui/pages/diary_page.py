@@ -206,6 +206,10 @@ class DiaryPage(BasePage):
                 self.date_nav.blockSignals(False)
                 return
         self.current_date = day
+        # 日记加载的日期可能与侧栏日历当前月不同（如跨月跳转 / 验收预置数据），
+        # 不同步会让月历标记停留在旧月份，写过的日期看不出标记。
+        if (day.year, day.month) != (self._cal_year, self._cal_month):
+            self._cal_year, self._cal_month = day.year, day.month
         self._loading = True
         entry = self.services.diary.load(day)
         self.date_nav.blockSignals(True)

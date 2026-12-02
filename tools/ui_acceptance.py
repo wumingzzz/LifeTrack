@@ -26,8 +26,11 @@ from PyQt5.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from lifetrack import config  # noqa: E402
 from lifetrack.services import Services  # noqa: E402
+from lifetrack.services.bill_import import parse_bill_text  # noqa: E402
+from lifetrack.services.bill_import_service import BillImportService  # noqa: E402
 from lifetrack.services.preferences import CLOSE_TRAY  # noqa: E402
 from lifetrack.ui import components, theme  # noqa: E402
+from lifetrack.ui.dialogs.bill_import_dialog import BillImportDialog  # noqa: E402
 from lifetrack.ui.components import ClickableCard, KeyboardFocus, StatCard  # noqa: E402
 from lifetrack.ui.dialogs.expense_dialog import ExpenseDialog  # noqa: E402
 from lifetrack.ui.dialogs.habit_dialog import HabitDialog  # noqa: E402
@@ -392,6 +395,53 @@ def main() -> int:
     expense_page._delete_selected()
     left = len(services.expense_repo.list_range(date(2026, 11, 1), date(2026, 11, 30)))
     check("删除花销", "删除后剩余 1 笔", f"{left} 笔", left == 1)
+
+    # ---------------- 账单导入
+    wechat_header = "交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注"
+    bill_text = "\n".join(
+        [
+            *[f"说明行 {i}" for i in range(16)],
+            wechat_header,
+            "2026-11-15 12:00:00,商户消费,星巴克,拿铁,支出,¥42.00,零钱,支付成功,acc-wx-001,mch,",
+            "2026-11-16 12:00:00,转账,张三,转账,收入,¥100.00,零钱,支付成功,acc-wx-002,mch,",
+            "2026-11-17 12:00:00,商户消费,滴滴出行,快车,支出,¥23.50,零钱,支付成功,acc-wx-003,mch,",
+        ]
+    )
+    parsed = parse_bill_text(bill_text, "验收微信账单.csv")
+    check(
+        "账单解析",
+        "跳过说明行与收入，保留 2 笔支出",
+        f"{len(parsed.rows)} 笔 / 跳过 {sum(parsed.skipped.values())}",
+        len(parsed.rows) == 2 and parsed.skipped.get("收入") == 1,
+    )
+    import_dialog = BillImportDialog([parsed], services.bill_import, window)
+    check(
+        "账单导入预览",
+        "预览表有 2 行且默认全选",
+        f"{import_dialog.table.rowCount()} 行",
+        import_dialog.table.rowCount() == 2 and all(
+            import_dialog.table.item(i, 0).checkState() == Qt.Checked
+            for i in range(import_dialog.table.rowCount())
+        ),
+    )
+    import_outcome = services.bill_import.import_rows(import_dialog.selected_items())
+    check(
+        "账单批量入库",
+        "导入 2 笔，分类自动映射",
+        f"导入 {import_outcome.imported} 笔 / {import_outcome.total_fen} 分",
+        import_outcome.imported == 2 and import_outcome.total_fen == 6550,
+    )
+    repeat = services.bill_import.import_rows(import_dialog.selected_items())
+    check(
+        "账单重复导入去重",
+        "同文件再导入不再新增",
+        f"新增 {repeat.imported} / 跳过 {repeat.skipped}",
+        repeat.imported == 0 and repeat.skipped == 2,
+    )
+    import_btn = [
+        b for b in expense_page.header.findChildren(QPushButton) if b.text() == "导入账单"
+    ]
+    check("账单导入入口", "花销页有导入按钮", f"{len(import_btn)} 个", len(import_btn) == 1)
 
     # ---------------- 日程
     schedule_day = date(2026, 11, 10)
@@ -828,9 +878,11 @@ def main() -> int:
     )
 
     # ---------------- 提醒
-    reminder_now = datetime.now().replace(second=0, microsecond=0)
+    # 用固定安全时间（当天 12:00）而非真实 now：临近午夜时 +35min 会跨天，
+    # HH:MM 结束早于开始会触发日程校验，导致验收假失败。
+    reminder_now = datetime.combine(date(2026, 11, 20), datetime.min.time()).replace(hour=12)
     reminder_start = reminder_now + timedelta(minutes=5)
-    reminder_ok = reminder_start.date() == reminder_now.date()
+    reminder_ok = (reminder_start + timedelta(minutes=30)).date() == reminder_now.date()
     if reminder_ok:
         services.preferences.reminder_lead_minutes = 2
         services.preferences.reminders_enabled = True
@@ -1185,7 +1237,7 @@ def main() -> int:
     check(
         "键盘焦点环",
         "键盘导航时出现 2px 环，鼠标点击不留痕；表格行有 hover 反馈",
-        f"焦点环={'[kbFocus=\"true\"]:focus' in qss}，行 hover={'QTableWidget::item:hover' in qss}",
+        "焦点环=" + str('[kbFocus="true"]:focus' in qss) + "，行 hover=" + str("QTableWidget::item:hover" in qss),
         '[kbFocus="true"]:focus' in qss and "QTableWidget::item:hover" in qss,
     )
     probe_card = ClickableCard()

@@ -301,12 +301,30 @@ def _upgrade_v5(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA_V5_TABLES)
 
 
+SCHEMA_V6_TABLES = """
+CREATE TABLE IF NOT EXISTS bill_import_log (
+    source      TEXT    NOT NULL,
+    txn_id      TEXT    NOT NULL,
+    expense_id  INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    file_name   TEXT    NOT NULL DEFAULT '',
+    imported_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (source, txn_id)
+);
+CREATE INDEX IF NOT EXISTS idx_bill_import_expense ON bill_import_log(expense_id);
+"""
+
+
+def _upgrade_v6(conn: sqlite3.Connection) -> None:
+    conn.executescript(SCHEMA_V6_TABLES)
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "initial schema", _create_v1),
     Migration(2, "v1.1.0 schedule linkage, templates, trash, reminders", _upgrade_v2),
     Migration(3, "editorial palette for category colors", _upgrade_v3),
     Migration(4, "restore original category colors", _upgrade_v4),
     Migration(5, "memories with local media attachments", _upgrade_v5),
+    Migration(6, "bill import dedupe log", _upgrade_v6),
 ]
 
 REQUIRED_BACKUP_COLUMNS: dict[str, set[str]] = {    "categories": {"id", "name", "color", "kind", "sort_order", "is_active"},
