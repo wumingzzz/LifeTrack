@@ -102,17 +102,3 @@ class ReminderService:
             reminder.schedule.id, reminder.occurrence.date, reminder.lead_minutes
         )
 
-    def preview_for_day(self, day: date) -> list[tuple[str, str]]:
-        """给日程详情用的提醒预览：[(日程标题, 'HH:MM 提醒')]。"""
-        lead = self.lead_minutes
-        rows: list[tuple[str, str]] = []
-        for occurrence in self.schedules.day_occurrences(day):
-            if occurrence.status != "pending" or not occurrence.schedule.start_time:
-                continue
-            start_at = datetime.strptime(
-                f"{occurrence.date} {occurrence.schedule.start_time}", "%Y-%m-%d %H:%M"
-            )
-            remind_at = start_at - timedelta(minutes=lead)
-            text = remind_at.strftime("%H:%M") if remind_at.date() == day else "前一天 " + remind_at.strftime("%H:%M")
-            rows.append((occurrence.schedule.title, text))
-        return rows

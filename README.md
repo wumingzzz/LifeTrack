@@ -1,5 +1,7 @@
 # LifeTrack · 生活轨迹
 
+[![CI](https://github.com/wumingzzz/LifeTrack/actions/workflows/ci.yml/badge.svg)](https://github.com/wumingzzz/LifeTrack/actions/workflows/ci.yml)
+
 > 以「日期」为中心的个人生活管理桌面软件：时间记录、花销、日程、日记、记忆点、习惯打卡在同一处记录、统计与回顾。
 >
 > Windows 10/11 · Python 3.11 · PyQt5 · SQLite · 完全本地离线
