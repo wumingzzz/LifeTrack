@@ -29,7 +29,8 @@ from lifetrack.services import Services  # noqa: E402
 from lifetrack.ui import theme  # noqa: E402
 from lifetrack.ui.main_window import MainWindow  # noqa: E402
 
-OUT = ROOT / "docs" / "screenshots" / "weekday_fix"
+# 截图写入临时目录，不污染源码仓库
+OUT = Path(tempfile.gettempdir()) / "lifetrack_weekcheck_shots"
 RESULTS: list[tuple[str, bool]] = []
 
 

@@ -55,6 +55,12 @@ python run.py
 
 已在 Windows 11 + Python 3.11.18 + PyQt5 5.15.11 上验证。
 
+如需导入 `.xlsx` 格式的账单，额外安装可选依赖（CSV 导入无需此项）：
+
+```bash
+pip install -r requirements-optional.txt
+```
+
 ### 2.3 数据位置
 
 便携模式：数据放在**程序目录下的 `data\`**（打包版即 `dist\LifeTrack\data\`，源码运行即项目根 `data\`）。
@@ -153,15 +159,20 @@ LifeTrack/
 │     ├─ context.py           跨页面数据变更 / 删除通知
 │     ├─ main_window.py       侧边导航 + 页面栈 + 快捷键 + 托盘
 │     ├─ tray.py              系统托盘与提醒控制器
-│     ├─ pages/               8 个页面
-│     └─ dialogs/             时间/花销/日程/习惯/分类/预算/快速记录/模板/关联/回收站
-├─ tests/                     118 项业务与稳定性测试
-├─ tools/                     演示数据、截图、界面验收、性能测试、一周场景
+│     ├─ pages/               9 个页面
+│     └─ dialogs/             时间/花销/日程/习惯/分类/预算/账单导入/快速记录/模板/关联/回收站
+├─ tests/                     248 项业务与稳定性测试
+├─ tools/                     演示数据、界面验收、性能测试、一周场景
 ├─ assets/                    应用图标
-├─ docs/                      验收日志、截图、性能报告、同步设计
+├─ docs/                      设计文档、性能基线、界面截图
 ├─ CHANGELOG.md               版本更新记录
 ├─ ACCEPTANCE.md              验收报告
-├─ requirements.txt
+├─ requirements.txt           运行依赖
+├─ requirements-optional.txt  XLSX 账单导入可选依赖
+├─ requirements-dev.txt       打包工具依赖
+├─ LICENSE                    MIT 许可证
+├─ CONTRIBUTING.md            贡献指南
+├─ SECURITY.md                安全与隐私说明
 ├─ LifeTrack.spec             PyInstaller 配置
 └─ build_exe.bat              一键打包脚本
 ```
@@ -197,7 +208,7 @@ python tools/run_tests.py -k diary # 只跑名称含 diary 的用例
 # 等价的原生命令（务必带 -t .，否则会漏跑部分模块）
 python -m unittest discover -s tests -t .
 
-# 界面级验收（真实 Qt 窗口，47 项）
+# 界面级验收（真实 Qt 窗口，99 项；无桌面环境可加 QT_QPA_PLATFORM=offscreen）
 python tools/ui_acceptance.py
 
 # 一周真实使用场景（统计自洽）
@@ -207,9 +218,9 @@ python tools/scenario_week.py
 python tools/perf_test.py
 ```
 
-覆盖：金额精度、跨午夜、重叠拦截、计时器裁剪 / 超过 24 小时拆分 / 关闭暂停、重复日程展开与跨年、日记唯一性与搜索、心情日记、连续天数/完成率/停用保留、仪表盘联动、备份恢复安全校验、CSV 注入防护、数据库迁移与失败回滚、强制终止后数据完整、回收站恢复、模板、计划/实际、提醒去重、托盘退出、重启持久化。
+覆盖：金额精度、跨午夜、重叠拦截、计时器裁剪 / 超过 24 小时拆分 / 关闭暂停、重复日程展开与跨年、日记唯一性与搜索、心情日记、记忆点媒体路径安全、连续天数/完成率/停用保留、仪表盘联动、微信/支付宝/银行账单解析与去重、备份恢复安全校验、CSV 注入防护、数据库迁移与失败回滚、强制终止后数据完整、回收站恢复、模板、计划/实际、提醒去重、托盘退出、重启持久化。
 
-仓库中的 `demo_data/` 仅用于截图与预览，不影响真实数据；可用 `python tools/demo_seed.py` 重新生成，再用 `LIFETRACK_DATA_DIR=demo_data python run.py` 查看演示状态。
+仓库中的 `demo_data/` 仅用于截图与预览，不影响真实数据，且已被 `.gitignore` 排除；可用 `python tools/demo_seed.py` 重新生成，再用 `LIFETRACK_DATA_DIR=demo_data python run.py` 查看演示状态。
 
 详细结果与证据见 [ACCEPTANCE.md](ACCEPTANCE.md)，性能数据见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)。
 
@@ -220,6 +231,8 @@ python tools/perf_test.py
 ```bat
 build_exe.bat
 ```
+
+脚本默认激活名为 `lifetrack` 的 conda 环境；如果你的环境名不同，可先设置 `LIFETRACK_CONDA_ENV=你的环境名`。
 
 或手动：
 
@@ -245,10 +258,19 @@ echo %ERRORLEVEL%
 
 1. **提醒依赖程序运行**：退出程序后不会提醒。可在设置里开启「开机时自动启动（最小化到托盘）」，登录 Windows 后自动驻留托盘，提醒即可正常工作；系统级计划任务仍未使用。
 2. **单机单用户**：无登录、无云同步；Android 端与双端同步是下一阶段设计（见 [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)）。
-3. **日记仅支持文字与心情**，图片附件未实现。
+3. **日记仅支持文字与心情**，图片/视频请记录在「记忆点」页；日记图片附件未实现。
 4. **深色模式未实现**，当前为统一浅色主题。
 5. **重复日程修改规则**会影响整个系列；只想跳过某一次请用「×（取消这一次）」。
 6. **数据库与备份未加密**：依赖 Windows 账户权限；共用设备建议启用 BitLocker。
 7. **按月重复**：若起始日为 31 日，短月份不会自动改为月末（该月不出现），这是刻意避免日期歧义的设计。
 8. **统计页首次打开日历有约 300–400 ms 布局耗时**，之后切换在 20–30 ms；详见性能报告。
 9. **第三方安全软件可能拦截托盘图标**：部分杀软（尤其联想电脑管家 / 火绒内核）会对未签名 exe 注册系统托盘图标做行为拦截，表现为程序能正常运行但右下角没有图标。这不影响记录、日记、备份等任何核心功能。可在杀软的行为防护中放行 LifeTrack，或以管理员身份运行一次；这类免费未签名软件的通行做法就是在文档中说明（OpenHardwareMonitor 等项目同样如此）。
+
+---
+
+## 10. 开源与贡献
+
+- **许可证**：[MIT](LICENSE) —— 可自由使用、修改与再分发，请保留版权声明。
+- **参与开发**：见 [CONTRIBUTING.md](CONTRIBUTING.md)（环境搭建、测试命令、提交规范）。
+- **安全问题**：见 [SECURITY.md](SECURITY.md)。
+- **数据边界**：`data/`（含数据库、备份、导出与媒体文件）已被 `.gitignore` 排除，**请勿在 issue / PR 中附带个人数据目录或真实账单文件**。测试与演示请一律使用 `tools/demo_seed.py` 或临时目录。

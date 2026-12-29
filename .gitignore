@@ -12,13 +12,14 @@ dist/
 !LifeTrack.spec
 /*.zip
 
-# 本地数据与预览
-demo_data/
+# 本地数据与预览（含记忆点照片/视频，整目录排除以防误提交个人数据）
+/data/
+/demo_data/
 /screenshots/
 *.db
 *.db-wal
-startup_error.log
 *.db-shm
+startup_error.log
 
 # 编辑器
 .idea/
