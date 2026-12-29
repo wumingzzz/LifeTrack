@@ -1,52 +1,57 @@
-# LifeTrack · 生活轨迹
+**English** | [简体中文](README.zh-CN.md)
+
+# LifeTrack
 
 [![CI](https://github.com/wumingzzz/LifeTrack/actions/workflows/ci.yml/badge.svg)](https://github.com/wumingzzz/LifeTrack/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> 以「日期」为中心的个人生活管理桌面软件：时间记录、花销、日程、日记、记忆点、习惯打卡在同一处记录、统计与回顾。
->
-> Windows 10/11 · Python 3.11 · PyQt5 · SQLite · 完全本地离线
->
-> 当前版本 **1.5.0**（更新记录见 [CHANGELOG.md](CHANGELOG.md)）
+A **local-first, fully offline** personal life tracker for Windows: time tracking, expenses, schedules, diary, memorable moments, habits, and bill import — all organized around a single date and analyzed in one place.
 
-![今日概览](docs/screenshots/dashboard.png)
+> **Windows 10/11 · Python 3.11 · PyQt5 · SQLite · Zero network requests**
+>
+> Current version **1.5.0** · See [CHANGELOG.md](CHANGELOG.md)
+
+> **UI language note**: The application interface itself is currently in **Simplified Chinese** (English UI localization is not implemented yet). This README and the codebase structure documentation describe the app in English so you can follow along and contribute.
+
+![Daily Overview](docs/screenshots/dashboard.png)
 
 ---
 
-## 1. 功能一览
+## Features
 
-| 模块 | 能力 |
+| Module | Capabilities |
 |---|---|
-| 今日概览 | 当前日期/星期、**正在进行的计时**、当日时间与分类占比、当日花销与本月累计、日程完成情况（含计划/实际）、习惯进度、日记入口、快速记录 |
-| 时间记录 | 手动记录 + 计时器（开始/暂停/继续/结束/放弃）；**常用活动模板一键计时**；24 小时时间轴区分**计划与实际**；**可将记录关联到日程**；跨午夜自动拆分；重叠拦截；关闭时自动暂停；超过 24 小时按天拆分保留全部时长 |
-| 花销管理 | 快捷记账；整数「分」存储；自定义分类；日/月合计与近 6 个月趋势；分类占比；月度预算与剩余额度；**本年累计、月均与去年同期对比**；按月份、分类、备注查询；编辑/删除；**微信/支付宝/银行账单批量导入（自动识别编码与表头、过滤收入与退款、去重、分类建议）** |
-| 日程日历 | 月/周/日三种视图；全天事件；待完成/已完成/已取消；每日/每周/每月重复；点击日期查看当天详情；日历标记日程、日记与打卡；重复日程可单独取消某一次；**从日程直接开始计时** |
-| 计划 vs 实际 | 每条带时间的日程显示计划时长、实际时长、完成比例、开始/结束偏差；日视图、周/月统计中提供汇总；计划时间不计入实际用时 |
-| 日记 | 按日期唯一保存；心情记录；900ms 防抖自动保存 + `Ctrl+S`；未保存/已保存/保存失败状态明确；**本月月历只标记真正写过的日期**；历史列表；关键词搜索；当天有记忆点时显示入口 |
-| 记忆点 | 一天一条的「值得记住的日子」：多张照片/视频 + 当时的感受 + 心情 + 标题；媒体可加说明；左侧月历按日期回看；与当天日记互相跳转；媒体文件存 `data/media`，移除进 `_removed` 可找回 |
-| 习惯打卡 | 自定义习惯与图标/颜色；每日打卡；累计天数、连续天数、最长连续、近 30 天完成率；14 周热力图；编辑/停用/删除；停用保留历史 |
-| 数据统计 | **本周 / 本月 / 本年 / 近 30 天** + 历史周期切换；本年按 1 月 1 日统计到今天、对比去年同期，图表自动按月聚合；时间投向、消费结构、每日/每月趋势、近 6 个月支出、习惯完成率、日程执行率、**计划/实际达成率**；与上一周期对比；由真实数据生成的回顾结论 |
-| 快速记录 | 一个入口完成花销 / 时间 / 日程；记住上次使用的分类；`Ctrl+Shift+A` |
-| 全局搜索 | `Ctrl+K` 跨时间、花销、日程、日记、习惯搜索；按类型分组、键盘选择、回车跳到对应页面与日期；空查询时作为命令面板执行快捷操作 |
-| 启动与窗口 | 单实例运行，重复启动只唤醒已有窗口；记住窗口大小/位置与上次所在页面；可选开机自启（最小化到托盘） |
-| 提醒与托盘 | 系统托盘驻留；日程开始前提醒（可设提前量）；重复日程按发生日提醒；点击提醒跳到对应日程；同一事件只提醒一次 |
-| 回收站 | 删除先进入回收站，可单条恢复或彻底删除；超过 30 天自动清理；删除后 12 秒内可撤销（`Ctrl+Shift+Z`）；习惯连同打卡历史一起恢复 |
-| 设置 | 数据目录、备份/恢复、CSV 导出、预算、分类管理、提醒与托盘开关、开机自启、常用活动模板、回收站、版本信息 |
+| Daily Overview | Current date & weekday, running timer, time breakdown by category, daily & monthly spending, schedule completion (planned vs. actual), habit progress, diary entry point, quick add |
+| Time Tracking | Manual entries + timer (start / pause / resume / stop / discard); **one-click activity templates**; 24-hour timeline distinguishing **planned vs. actual**; link entries to schedule items; auto-split across midnight; overlap prevention; auto-pause on close; >24h durations split per day without losing time |
+| Expense Tracking | Quick entry; integer **cents (fen)** storage; custom categories; daily/monthly totals & 6-month trend; category breakdown; monthly budget & remaining balance; **year-to-date total, monthly average & YoY comparison**; filter by month, category, note; edit/delete |
+| Bill Import | Batch import CSV (and XLSX with optional `openpyxl`) from WeChat, Alipay, and bank statements: auto-detect encoding & header, skip income/refunds/closed orders, deduplicate by transaction ID, flag possible duplicates, suggest categories |
+| Schedule & Calendar | Month / week / day views; all-day events; pending / completed / cancelled states; daily / weekly / monthly recurrence; single-occurrence cancellation; calendar markers for schedules, diary, and habits; **start timer directly from a schedule item** |
+| Plan vs. Actual | Shows planned duration, actual duration, completion ratio, and start/end deviation per timed event; aggregated in day view and weekly/monthly stats; planned time is never counted as actual work |
+| Diary | One entry per date; mood tag; 900 ms debounced auto-save + `Ctrl+S`; clear saved/unsaved/failed status; **month calendar marks only dates with actual diary content**; history list; keyword search |
+| Moments | One highlight per special day: multiple photos/videos + thoughts + mood + title; captions per media item; drag-and-drop files; links back and forth to that day's diary; media stored in `data/media` (removed items move to `_removed` for recovery) |
+| Habits | Custom icons/colors; daily check-ins (including backfilling past dates); total days, current streak, longest streak, 30-day completion rate; **14-week (98-cell) heatmap**; pause without losing history |
+| Statistics | **This week / this month / this year / last 30 days** + previous-period comparisons; year view aggregates daily charts into monthly bars; time allocation, spending breakdown, trends, habit completion, schedule execution rate, **plan vs. actual ratio**, and auto-generated summary sentences from real data |
+| Global Search | `Ctrl+K` across time, expenses, schedules, diary, and habits; grouped results, keyboard navigation, jump to exact page & date; works as a command palette when query is empty; **create directly from your search keyword** when nothing matches |
+| Trash & Undo | Deleted items go to trash with 12-second undo (`Ctrl+Shift+Z`); single-item restore or permanent delete; 30-day auto-purge; habits are restored together with their check-in history |
+| Desktop Integration | Single-instance launch (second launch wakes existing window); remembers window size/position/last page; optional auto-start minimized to tray; schedule reminders with configurable lead time; sleep-resume handling |
 
-界面预览见 [`docs/screenshots`](docs/screenshots)。
+More screenshots are in [`docs/screenshots/`](docs/screenshots/).
 
 ---
 
-## 2. 快速开始
+## Quick Start
 
-### 2.1 运行打包版（推荐给日常使用）
+### Option 1: Download the portable build (recommended)
 
-```
-dist\LifeTrack\LifeTrack.exe
-```
+1. Download `LifeTrack-v1.5.0-win64.zip` from the [Releases page](https://github.com/wumingzzz/LifeTrack/releases/tag/v1.5.0).
+2. Extract the folder anywhere (a non-system drive is recommended).
+3. Run `LifeTrack\LifeTrack.exe` — no Python installation needed.
 
-双击即可，无需安装 Python。数据保存在程序目录下的 `data\`，首次启动会自动导入旧版数据。
+> **First launch**: Windows SmartScreen may warn because the binary is not commercially code-signed. Click **More info → Run anyway**.
+>
+> **No tray icon?** Some antivirus software (e.g., Lenovo PC Manager, Huorong) blocks unregistered tray icons from unsigned executables. All core features still work; allow `LifeTrack.exe` in your antivirus behavior protection if you need the tray icon.
 
-### 2.2 从源码运行
+### Option 2: Run from source
 
 ```bash
 conda create -n lifetrack python=3.11 -y
@@ -55,224 +60,161 @@ pip install -r requirements.txt
 python run.py
 ```
 
-已在 Windows 11 + Python 3.11.18 + PyQt5 5.15.11 上验证。
+Verified on Windows 11 + Python 3.11.18 + PyQt5 5.15.11.
 
-如需导入 `.xlsx` 格式的账单，额外安装可选依赖（CSV 导入无需此项）：
+For `.xlsx` bill files, install the optional dependency (not needed for CSV imports):
 
 ```bash
 pip install -r requirements-optional.txt
 ```
 
-### 2.3 数据位置
+### Try with demo data (safe, uses fake records)
 
-便携模式：数据放在**程序目录下的 `data\`**（打包版即 `dist\LifeTrack\data\`，源码运行即项目根 `data\`）。
+```bash
+python tools/demo_seed.py
+LIFETRACK_DATA_DIR=demo_data python run.py
+```
 
-| 内容 | 路径 |
+---
+
+## Data Storage & Portability
+
+LifeTrack runs in **portable mode**: all data lives in a `data\` folder inside the app directory (the extracted build folder, or the project root when running from source).
+
+| Data | Path |
 |---|---|
-| 数据库 | `data\lifetrack.db` |
-| 备份 | `data\backups\` |
-| CSV 导出 | `data\exports\` |
+| SQLite database | `data\lifetrack.db` |
+| Automatic backups | `data\backups\` |
+| CSV exports | `data\exports\` |
+| Photos & videos (Moments) | `data\media\YYYY\MM\` |
 
-- 首次启动会把旧版 `%APPDATA%\LifeTrack` 的数据复制到新目录，**旧文件保留不删**。
-- 可用环境变量 `LIFETRACK_DATA_DIR` 指定其他目录。
-- 数据库为 SQLite WAL 模式，运行中直接复制 `lifetrack.db` 可能漏数据：请用设置页「立即备份」，或退出软件后复制整个 `data` 目录。
-- 启动时距上次备份超过 24 小时自动生成备份（最多保留 20 份）；不要把 `data` 放进实时同步盘。
+- On first launch, legacy data from `%APPDATA%\LifeTrack` is copied (not moved) to the new folder.
+- Set the environment variable `LIFETRACK_DATA_DIR` to use a custom data directory.
+- SQLite runs in **WAL mode**: do not copy a live `lifetrack.db` while the app is open, and do not put a running data folder inside a real-time cloud sync folder. Use **Settings → Backup now**, or close the app and copy the entire `data\` folder.
+- Automatic backups run every 24 hours at startup (keeps the last 20). **Note: `.db` backups contain database rows only, not photos/videos** — copy the whole `data\` folder for full backups.
 
 ---
 
-## 3. 页面与操作
+## Keyboard Shortcuts
 
-- **今日概览**：右上角日期切换；「快速记录」一个弹窗完成花销/时间/日程；正在计时时顶部显示当前活动，可直接结束并保存；日程行显示计划与实际；点击日记卡片进入当天日记。窗口较窄时四张指标卡自动折成 2×2。
-- **时间记录**：计时器支持模板一键开始；「常用活动」显示最常用的 5 个模板；时间轴上方细条是日程计划、下方色块是实际记录；每条记录可「关联到日程」；跨午夜记录显示「跨天」并在统计中拆分。
-- **花销管理**：月份左右切换；「快捷记一笔」支持回车保存；表格支持分类筛选、备注搜索、双击编辑；右侧统计卡显示预算剩余。第四张卡是本年累计，点它直接进入统计页的本年视图。
-- **账单导入**：花销页顶部「导入账单」，多选微信 / 支付宝 / 银行导出的 CSV（或 XLSX，需装 openpyxl）；自动跳过收入、中性交易、退款与关闭订单，按商户关键词建议分类，预览里可勾选与改分类。已导入过的交易不会重复入库，同日同额同商户会提示「疑似重复」。
-- **日程日历**：月视图单击选中、双击打开当天概览；周视图点击某天进入日视图；日程行右侧的 ▶ 直接开始计时；「×」只取消这一次。
-- **日记**：写作过程中自动保存，也可 `Ctrl+S`；右下角显示字数；切换日期、切换页面、关闭软件前都会落盘。左栏月历只给真正写过内容的日期画小圆点，没写的不做标记；点日期直接翻到那天。
-- **记忆点**：选一个真正值得记住的日子，放照片/视频、写当时的感受、选心情，再点保存；支持把文件直接拖进媒体区。左侧月历只标记有记忆点的日期，点日期回到那天；「写这天日记」跳到日记页，日记页看到入口也能跳回来。视频双击用系统默认播放器打开。
-- **习惯打卡**：日期可回填历史打卡；卡片展示连续天数、累计天数、近 30 天完成率与热力图。
-- **数据统计**：顶部切换本周 / 本月 / 本年 / 近 30 天，左右箭头翻到上一个周期。本年只统计 1 月 1 日到今天，两张日图自动变成「每月时间 / 每月支出」，并和去年同一天截止的区间对比；「近 6 个月支出」在本年视图里收起，避免重复。「计划 vs 实际」卡片显示计划时长、实际时长与达成率。
-- **设置**：分类管理、预算、备份恢复、CSV、提醒与托盘、模板管理、回收站。
+All shortcuts work when the main window is focused:
 
-### 键盘快捷键
-
-| 快捷键 | 功能 |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+1` … `Ctrl+9` | 依次切换到 今日概览 / 时间 / 花销 / 日历 / 日记 / 记忆点 / 习惯 / 统计 / 设置 |
-| `Ctrl+Shift+A` | 快速记录（花销 / 时间 / 日程） |
-| `Ctrl+K` | 全局搜索 / 命令面板 |
-| `Ctrl+Shift+Z` | 撤销最近一次删除 |
-| `Ctrl+Shift+Backspace` | 打开回收站 |
-| `Ctrl+T` | 所有页面同步回到今天 |
-| `Alt+←` / `Alt+→` | 后退 / 前进到上一个、下一个页面 |
-| `Ctrl+S` | 在日记页立即保存 |
-| 命令面板内 `Tab` / `Shift+Tab` | 在快捷操作、模板、搜索结果分组间跳转 |
+| `Ctrl+1` … `Ctrl+9` | Switch to Overview / Time / Expenses / Calendar / Diary / Moments / Habits / Statistics / Settings |
+| `Ctrl+Shift+A` | Quick add (expense / time / schedule) |
+| `Ctrl+K` | Global search / command palette |
+| `Ctrl+Shift+Z` | Undo last deletion |
+| `Ctrl+Shift+Backspace` | Open trash |
+| `Ctrl+T` | Sync all pages to today |
+| `Alt+←` / `Alt+→` | Back / forward in page navigation history |
+| `Ctrl+S` | Save immediately (Diary / Moments) |
+| `Tab` / `Shift+Tab` (in command palette) | Move between actions, templates, and search result groups |
 
-### 跨页面联动（v1.3.0）
-
-- **日期跟着走**：任意页面翻到某一天后，切到其它页面会自动保持这一天；侧栏底部显示当前查看的日期。可在「设置 → 提醒与托盘」关闭同步。
-- **看到即可点进去**：概览 / 统计 / 花销的指标卡、统计页的柱状图与环形图都能点击下钻，跳转时自动带上对应日期或分类关键词。
-- **搜不到就直接建**：`Ctrl+K` 输入关键词无结果时，面板会给出「用该关键词记一笔 / 记录时间 / 新建日程 / 写日记」，关键词自动带入表单。
-- **统计页「导出本期」**：按当前选定周期导出时间与花销两份 CSV 到 `data\exports\`。
-- 全局搜索结果、托盘提醒、日历双击、概览卡片都会走同一套带日期的跳转接口，不再出现「跳过去后日期对不上」。
+**Cross-page sync**: navigating to a date on one page keeps that date across other pages (can be disabled in Settings). Clickable metric cards and charts drill down with date/category context.
 
 ---
 
-## 4. 数据可靠性设计
+## Reliability, Privacy & Security
 
-- **金额**：全部以整数「分」存储（`amount_fen INTEGER`），输入用 `Decimal` 解析并四舍五入到分，避免浮点误差；展示统一为 `¥0.00`。
-- **时间**：存完整起止时间（`YYYY-MM-DD HH:MM`），统计时按自然日裁剪/拆分；单条限制 ≤ 24 小时；保存前检查区间重叠，冲突时给出具体记录提示。
-- **计时器**：运行状态持久化在 `timer_state` 表；关闭软件时自动暂停；结束后与已有记录重叠的部分自动裁剪并提示；**超过 24 小时会按自然日拆成多条记录，完整保留时长，不会静默丢弃**；记录写入与清空计时器在同一事务中。
-- **日程**：重复规则在查询时展开（不批量写入），单次完成状态存于 `schedule_status`，因此修改重复规则不会破坏历史状态；删除日程会把关联时间记录的 `schedule_id` 置空（记录本身保留）；单次日程改期会解除旧关联，不篡改实际发生时间。
-- **日记**：`date` 唯一约束 + UPSERT；内容为空时删除该日条目；只记录心情也会作为有效日记保留。
-- **记忆点**：`memories.date` 唯一；`memory_media` 外键级联，媒体只存 `data/media` 下的相对路径，越界路径解析会被拒绝；移除媒体不永久删除，移到 `media/_removed`；文件缺失时界面显示「无法预览」而不是崩溃。**数据库备份（`.db`）不包含照片/视频**，迁移或整机备份请复制整个 `data` 目录。
-- **习惯**：`(habit_id, date)` 唯一；停用只改 `is_active`，历史日志保留；删除习惯时连同打卡历史进入回收站，可一起恢复。
-- **备份**：使用 SQLite 在线备份 API；恢复前自动再备份当前数据；恢复采用临时文件 + 原子替换；恢复前校验完整性、版本、表结构、日期/时间、金额、颜色，并拒绝带触发器的文件。
-- **数据库升级**：`MIGRATIONS` 按版本追加，每个版本一个事务，失败回滚；升级前自动备份为 `pre_migrate_v*`；`schema_migrations` 记录已执行的迁移。v1.0.1 的数据库可直接打开，历史数据完整保留。
-- **异常处理**：写操作校验输入并捕获异常，界面以提示条反馈；刷新失败不会让主窗口崩溃。
-
-### 4.1 安全与隐私
-
-- **SQL**：全部使用参数绑定；仅有的动态 SQL 是内部常量表名与整数版本号，不接受用户输入拼接。
-- **富文本**：所有用户内容使用 `Qt.PlainText` 渲染，日记标题、日程名、分类名等不会被当作 HTML 解析；图表悬浮提示会做 HTML 转义。
-- **CSV 注入**：导出时对以 `= + - @`、制表符或回车开头的单元格加 `'` 前缀，避免 Excel/WPS 执行公式。
-- **网络**：应用没有网络请求，不上传日记、花销或任何个人数据。
-- **未加密**：数据库与备份文件为本地明文 SQLite，依赖 Windows 账户权限保护；如设备共用，建议把数据目录放在受控账户下或使用系统磁盘加密。加密方案评估见 [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md) 第 6 节。
+- **Money as integers**: stored as integer fen (`amount_fen INTEGER`) and parsed with `Decimal`, avoiding floating-point errors.
+- **Time integrity**: full `YYYY-MM-DD HH:MM` timestamps; cross-midnight records are split at natural-day boundaries; entries >24h are split into multiple daily records so **no time is silently dropped**; overlap checks with concrete conflict hints.
+- **Timers**: state persisted in SQLite (`timer_state` table), auto-paused on exit, overlaps trimmed on stop, write + clear in one transaction.
+- **Recurring schedules**: expanded at query time (not batch-written), so changing a rule never corrupts past completion states (`schedule_status` per occurrence date).
+- **Migrations**: append-only `MIGRATIONS` with per-version transactions, rollback on failure, automatic `pre_migrate_v*` backups before upgrading.
+- **Backup & restore safety**: uses SQLite Online Backup API; creates a safety backup before restoring; restores via temp file + atomic replace; validates integrity, schema version, tables, dates/times, amounts, colors, and rejects files containing triggers.
+- **Input & rendering safety**: parameterized SQL everywhere; user text rendered with `Qt.PlainText` (never HTML); CSV exports sanitize leading `= + - @` to prevent spreadsheet formula injection.
+- **Privacy**: zero network requests, no telemetry, no account. Database and backups are **unencrypted local SQLite** protected by your Windows account — enable BitLocker on shared devices. See [SECURITY.md](SECURITY.md) and section 6 of [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md).
 
 ---
 
-## 5. 项目结构
+## Project Structure
 
 ```
 LifeTrack/
-├─ run.py                     启动入口
+├─ run.py                     Entry point
 ├─ lifetrack/
-│  ├─ app.py                  QApplication / 高 DPI / 数据库初始化 / 升级失败提示
-│  ├─ config.py               版本、数据目录、心情选项
-│  ├─ db.py                   连接、迁移、备份/恢复校验
-│  ├─ models.py               dataclass 模型
-│  ├─ utils.py                日期、金额（分）、时长、跨天拆分
-│  ├─ repo/                   数据访问：分类/时间/花销/日程/日记/习惯/模板/回收站/提醒/设置
-│  ├─ services/               业务规则：校验、统计、计时器、回顾、备份、偏好、提醒
+│  ├─ app.py                  QApplication / HiDPI / font smoothing / DB init
+│  ├─ config.py               Version, data paths, mood definitions
+│  ├─ db.py                   Connection, migrations, backup/restore validation
+│  ├─ models.py               Dataclasses
+│  ├─ utils.py                Date, currency (fen), duration helpers
+│  ├─ repo/                   Data access (categories/time/expenses/schedules/diary/habits/...)
+│  ├─ services/               Business logic (validation, stats, timers, backup, reminders, bills)
 │  └─ ui/
-│     ├─ theme.py             配色与全局 QSS
-│     ├─ icons.py             自绘矢量图标（带缓存）
-│     ├─ charts.py            自绘环形图/柱状图/时间轴/热力图
-│     ├─ components.py        卡片、页头、日期导航、复选框、胶囊选择器、Toast、撤销条
-│     ├─ context.py           跨页面数据变更 / 删除通知
-│     ├─ main_window.py       侧边导航 + 页面栈 + 快捷键 + 托盘
-│     ├─ tray.py              系统托盘与提醒控制器
-│     ├─ pages/               9 个页面
-│     └─ dialogs/             时间/花销/日程/习惯/分类/预算/账单导入/快速记录/模板/关联/回收站
-├─ tests/                     248 项业务与稳定性测试
-├─ tools/                     演示数据、界面验收、性能测试、一周场景
-├─ assets/                    应用图标
-├─ docs/                      设计文档、性能基线、界面截图
-├─ CHANGELOG.md               版本更新记录
-├─ ACCEPTANCE.md              验收报告
-├─ requirements.txt           运行依赖
-├─ requirements-optional.txt  XLSX 账单导入可选依赖
-├─ requirements-dev.txt       打包工具依赖
-├─ LICENSE                    MIT 许可证
-├─ CONTRIBUTING.md            贡献指南
-├─ SECURITY.md                安全与隐私说明
-├─ LifeTrack.spec             PyInstaller 配置
-└─ build_exe.bat              一键打包脚本
+│     ├─ theme.py             Color tokens & global QSS
+│     ├─ icons.py             Custom vector icons (cached)
+│     ├─ charts.py            Custom-painted donut/bar/timeline/heatmap charts
+│     ├─ main_window.py       Sidebar navigation + page stack + shortcuts + tray
+│     ├─ pages/               9 main pages
+│     └─ dialogs/             Entry/schedule/habit/bill-import/quick-add/command-palette dialogs
+├─ tests/                     248 unit & stability tests
+├─ tools/                     Demo seed, UI acceptance (99 checks), perf test, week scenario
+├─ docs/                      Design notes, performance baseline, screenshots
+└─ LifeTrack.spec             PyInstaller configuration
 ```
 
----
-
-## 6. 关键实现说明
-
-**为什么图表不用 Matplotlib？**
-所有图表（环形图、柱状图、24 小时时间轴、打卡热力图）均用 `QPainter` 自绘：无额外依赖、安装包更小、在高 DPI 下矢量清晰，并且能直接响应主题色与鼠标悬浮提示。数据统计本身由 SQL + Python 计算，不依赖 Pandas。
-
-**跨午夜与「未记录时间」**
-一条 `23:30–00:30` 的记录会按天拆成 `30 + 30` 分钟参与统计；当天「未记录」= 已过去的时间 − 当天已记录时间（未来日期为 0），不会把整天都算作已利用。
-
-**计划与实际如何计算？**
-只有「关联到该次日程」的时间记录才计入实际用时；计划时长由日程的起止时间计算，**计划本身不会计入实际统计**。重复日程用 `(schedule_id, occurrence_date)` 区分每一次，互不影响。例如计划 09:00–11:00、实际 09:20–10:50：计划 120 分钟、实际 90 分钟、达成率 75%、晚开始 20 分钟、提前 10 分钟结束。
-
-**提醒的边界**
-提醒只在 LifeTrack 进程运行时触发：窗口打开或驻留系统托盘都算运行中。**完全退出程序（托盘菜单「退出」/任务管理器结束进程）或 Windows 关机后不会提醒**；睡眠唤醒后会跳过已经过期的提醒（只补发 2 小时内开始的日程）。界面上没有任何「退出后仍会提醒」的表述。
-
-**统计结论如何生成？**
-`StatsService.insights()` 先计算本期与上一周期的数据，再按固定模板生成句子（例如「本周累计记录 18.5 小时，比上周增加 2 小时」「本月餐饮花销占总消费的 42%」）。没有数据时返回明确的空状态文案，绝不编造结论。
+**Why custom-painted charts instead of Matplotlib?** Donut, bar, timeline, and heatmap charts are drawn with `QPainter`: zero extra dependencies, smaller installer, crisp on high-DPI screens, theme-aware, and interactive.
 
 ---
 
-## 7. 测试
+## Development & Testing
 
 ```bash
-# 业务与稳定性测试（推荐用统一入口，避免相对导入被静默漏跑）
-python tools/run_tests.py          # 全部单测
-python tools/run_tests.py -k diary # 只跑名称含 diary 的用例
+# 248 unit tests (use this runner so package discovery doesn't skip modules)
+python tools/run_tests.py
+python tools/run_tests.py -k diary
 
-# 等价的原生命令（务必带 -t .，否则会漏跑部分模块）
-python -m unittest discover -s tests -t .
-
-# 界面级验收（真实 Qt 窗口，99 项；无桌面环境可加 QT_QPA_PLATFORM=offscreen）
+# 99 UI acceptance checks (real Qt widgets; add QT_QPA_PLATFORM=offscreen on headless setups)
 python tools/ui_acceptance.py
 
-# 一周真实使用场景（统计自洽）
+# One-week scenario consistency & performance benchmarks
 python tools/scenario_week.py
-
-# 性能测试（1 万条时间 + 1 万条花销 + 2000 日程 + 1000 日记）
 python tools/perf_test.py
 ```
 
-覆盖：金额精度、跨午夜、重叠拦截、计时器裁剪 / 超过 24 小时拆分 / 关闭暂停、重复日程展开与跨年、日记唯一性与搜索、心情日记、记忆点媒体路径安全、连续天数/完成率/停用保留、仪表盘联动、微信/支付宝/银行账单解析与去重、备份恢复安全校验、CSV 注入防护、数据库迁移与失败回滚、强制终止后数据完整、回收站恢复、模板、计划/实际、提醒去重、托盘退出、重启持久化。
-
-仓库中的 `demo_data/` 仅用于截图与预览，不影响真实数据，且已被 `.gitignore` 排除；可用 `python tools/demo_seed.py` 重新生成，再用 `LIFETRACK_DATA_DIR=demo_data python run.py` 查看演示状态。
-
-详细结果与证据见 [ACCEPTANCE.md](ACCEPTANCE.md)，性能数据见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)。
+CI on Windows automatically runs both unit tests and offscreen UI acceptance on every push and PR. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-## 8. 打包
+## Packaging
 
 ```bat
 build_exe.bat
 ```
 
-脚本默认激活名为 `lifetrack` 的 conda 环境；如果你的环境名不同，可先设置 `LIFETRACK_CONDA_ENV=你的环境名`。
-
-或手动：
+By default this activates a conda environment named `lifetrack`. To use a different environment name:
 
 ```bat
-conda activate lifetrack
+set LIFETRACK_CONDA_ENV=myenv
+build_exe.bat
+```
+
+Manual build & smoke test:
+
+```bat
 pip install -r requirements.txt -r requirements-dev.txt
 pyinstaller --noconfirm --clean LifeTrack.spec
-```
-
-产物：`dist\LifeTrack\LifeTrack.exe`（onedir，含 Qt 运行库）。
-打包后自检（不显示窗口，仅验证初始化）：
-
-```bat
 dist\LifeTrack\LifeTrack.exe --smoke-test
-echo %ERRORLEVEL%
 ```
 
-`--no-tray` 可在调试时禁用托盘（关闭窗口直接退出）；`--minimized` 只驻留托盘、不显示窗口（开机自启使用）。
+---
+
+## Known Limitations
+
+1. **Reminders require the app to be running** (window open or minimized to tray). Exiting completely stops reminders. Enable auto-start to keep reminders active after login.
+2. **Single-user, single-device**: no cloud sync (sync design proposal in [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)).
+3. **Diary is text + mood only**; store photos/videos in the **Moments** page.
+4. **Light theme only** (no dark mode yet).
+5. **Unencrypted SQLite** on disk; rely on Windows account permissions or BitLocker.
+6. **UI is in Simplified Chinese**; English UI localization is not yet implemented.
+7. **Windows only** (10/11).
 
 ---
 
-## 9. 已知限制
+## Contributing & License
 
-1. **提醒依赖程序运行**：退出程序后不会提醒。可在设置里开启「开机时自动启动（最小化到托盘）」，登录 Windows 后自动驻留托盘，提醒即可正常工作；系统级计划任务仍未使用。
-2. **单机单用户**：无登录、无云同步；Android 端与双端同步是下一阶段设计（见 [docs/SYNC_DESIGN.md](docs/SYNC_DESIGN.md)）。
-3. **日记仅支持文字与心情**，图片/视频请记录在「记忆点」页；日记图片附件未实现。
-4. **深色模式未实现**，当前为统一浅色主题。
-5. **重复日程修改规则**会影响整个系列；只想跳过某一次请用「×（取消这一次）」。
-6. **数据库与备份未加密**：依赖 Windows 账户权限；共用设备建议启用 BitLocker。
-7. **按月重复**：若起始日为 31 日，短月份不会自动改为月末（该月不出现），这是刻意避免日期歧义的设计。
-8. **统计页首次打开日历有约 300–400 ms 布局耗时**，之后切换在 20–30 ms；详见性能报告。
-9. **第三方安全软件可能拦截托盘图标**：部分杀软（尤其联想电脑管家 / 火绒内核）会对未签名 exe 注册系统托盘图标做行为拦截，表现为程序能正常运行但右下角没有图标。这不影响记录、日记、备份等任何核心功能。可在杀软的行为防护中放行 LifeTrack，或以管理员身份运行一次；这类免费未签名软件的通行做法就是在文档中说明（OpenHardwareMonitor 等项目同样如此）。
-
----
-
-## 10. 开源与贡献
-
-- **许可证**：[MIT](LICENSE) —— 可自由使用、修改与再分发，请保留版权声明。
-- **参与开发**：见 [CONTRIBUTING.md](CONTRIBUTING.md)（环境搭建、测试命令、提交规范）。
-- **安全问题**：见 [SECURITY.md](SECURITY.md)。
-- **数据边界**：`data/`（含数据库、备份、导出与媒体文件）已被 `.gitignore` 排除，**请勿在 issue / PR 中附带个人数据目录或真实账单文件**。测试与演示请一律使用 `tools/demo_seed.py` 或临时目录。
+- **License**: [MIT](LICENSE) — free to use, modify, and redistribute with attribution.
+- **Contributing**: see [CONTRIBUTING.md](CONTRIBUTING.md) for architecture rules, test commands, and commit conventions.
+- **Security reports**: see [SECURITY.md](SECURITY.md).
+- **Privacy rule**: never upload personal databases, backups, or real bills to issues/PRs. Use `tools/demo_seed.py` for reproductions.
