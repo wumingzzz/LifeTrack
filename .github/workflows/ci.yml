@@ -48,3 +48,9 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           QT_QPA_FONTDIR: C:/Windows/Fonts
         run: python tools/ui_acceptance.py
+
+      - name: English UI acceptance (offscreen)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QPA_FONTDIR: C:/Windows/Fonts
+        run: python tools/verify_english_ui.py
