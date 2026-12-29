@@ -8,6 +8,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QLineEdit, QTimeEdit, QVBoxLayout, QWid
 
 from ...models import Schedule
 from ..components import CheckBox, ComboBox, DateEdit, FormDialog, fill_category_combo, make_label, select_combo_data
+from ...i18n import tr
 
 RECURRENCE_OPTIONS = [("不重复", "none"), ("每天", "daily"), ("每周", "weekly"), ("每月", "monthly")]
 STATUS_OPTIONS = [("待完成", "pending"), ("已完成", "done"), ("已取消", "cancelled")]
@@ -16,8 +17,8 @@ STATUS_OPTIONS = [("待完成", "pending"), ("已完成", "done"), ("已取消",
 class ScheduleDialog(FormDialog):
     def __init__(self, services, parent=None, schedule: Schedule | None = None, initial_date: date | None = None):
         super().__init__(
-            "编辑日程" if schedule else "新建日程",
-            "重复日程会按规则出现在日历中；标记完成不会删除原始安排。",
+            tr("编辑日程") if schedule else tr("新建日程"),
+            tr("重复日程会按规则出现在日历中；标记完成不会删除原始安排。"),
             parent,
             width=540,
         )
@@ -26,14 +27,14 @@ class ScheduleDialog(FormDialog):
 
         self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
-        self.add_field("日期", self.date_edit)
+        self.date_edit.setDisplayFormat(tr("yyyy 年 M 月 d 日"))
+        self.add_field(tr("日期"), self.date_edit)
 
         self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText("例如：组会、体检、和朋友吃饭")
-        self.add_field("日程名称", self.title_edit)
+        self.title_edit.setPlaceholderText(tr("例如：组会、体检、和朋友吃饭"))
+        self.add_field(tr("日程名称"), self.title_edit)
 
-        self.all_day_check = CheckBox("全天事件")
+        self.all_day_check = CheckBox(tr("全天事件"))
         self.form.addWidget(self.all_day_check)
 
         self.start_edit = QTimeEdit()
@@ -44,7 +45,7 @@ class ScheduleDialog(FormDialog):
         row = QHBoxLayout(time_row)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(10)
-        for label_text, widget in (("开始时间", self.start_edit), ("结束时间", self.end_edit)):
+        for label_text, widget in ((tr("开始时间"), self.start_edit), (tr("结束时间"), self.end_edit)):
             box = QVBoxLayout()
             box.setSpacing(4)
             box.addWidget(make_label(label_text, "Muted"))
@@ -54,17 +55,17 @@ class ScheduleDialog(FormDialog):
         self.form.addWidget(time_row)
 
         self.category_combo = ComboBox()
-        fill_category_combo(self.category_combo, services.categories.list("time"), "无分类")
-        self.add_field("类别", self.category_combo)
+        fill_category_combo(self.category_combo, services.categories.list("time"), tr("无分类"))
+        self.add_field(tr("类别"), self.category_combo)
 
         self.recurrence_combo = ComboBox()
         for text, value in RECURRENCE_OPTIONS:
             self.recurrence_combo.addItem(text, value)
         self.recurrence_end = DateEdit()
         self.recurrence_end.setCalendarPopup(True)
-        self.recurrence_end.setDisplayFormat("yyyy 年 M 月 d 日")
+        self.recurrence_end.setDisplayFormat(tr("yyyy 年 M 月 d 日"))
         self.recurrence_end.setEnabled(False)
-        recurrence_hint = make_label("设置重复后，可指定结束日期；不设置则长期重复。", "Muted", wrap=True)
+        recurrence_hint = make_label(tr("设置重复后，可指定结束日期；不设置则长期重复。"), "Muted", wrap=True)
         self.recurrence_box = QWidget()
         box = QVBoxLayout(self.recurrence_box)
         box.setContentsMargins(0, 0, 0, 0)
@@ -72,18 +73,18 @@ class ScheduleDialog(FormDialog):
         box.addWidget(self.recurrence_combo)
         box.addWidget(self.recurrence_end)
         box.addWidget(recurrence_hint)
-        self.add_field("重复", self.recurrence_box)
+        self.add_field(tr("重复"), self.recurrence_box)
 
         self.status_combo = ComboBox()
         for text, value in STATUS_OPTIONS:
             self.status_combo.addItem(text, value)
-        self.status_box = self.add_field("状态", self.status_combo)
+        self.status_box = self.add_field(tr("状态"), self.status_combo)
         if not schedule:
             self.status_box.setVisible(False)
 
         self.note_edit = QLineEdit()
-        self.note_edit.setPlaceholderText("可选：地点、参与人、备注")
-        self.add_field("备注", self.note_edit)
+        self.note_edit.setPlaceholderText(tr("可选：地点、参与人、备注"))
+        self.add_field(tr("备注"), self.note_edit)
 
         self.all_day_check.toggled.connect(self._toggle_all_day)
         self.recurrence_combo.currentIndexChanged.connect(self._toggle_recurrence)

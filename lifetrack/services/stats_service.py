@@ -1,6 +1,8 @@
 """跨模块统计与周期回顾：所有结论均由真实数据计算。"""
 from __future__ import annotations
 
+from ..i18n import cat_label, tr
+
 from datetime import date, timedelta
 
 from ..models import PeriodStats
@@ -118,9 +120,11 @@ class StatsService:
         self,
         start: date,
         end: date,
-        label: str = "本期",
-        prev_label: str = "上期",
+        label: str = "",
+        prev_label: str = "",
     ) -> list[str]:
+        label = label or tr("本期")
+        prev_label = prev_label or tr("上期")
         current = self.build(start, end, label)
         prev_start, prev_end = self.previous_period(start, end)
         previous = self.build(prev_start, prev_end, prev_label, detail=False)
@@ -130,9 +134,11 @@ class StatsService:
         self,
         current: PeriodStats,
         previous: PeriodStats,
-        label: str = "本期",
-        prev_label: str = "上期",
+        label: str = "",
+        prev_label: str = "",
     ) -> list[str]:
+        label = label or tr("本期")
+        prev_label = prev_label or tr("上期")
         lines: list[str] = []
 
         if (
@@ -141,67 +147,71 @@ class StatsService:
             and current.schedule_total == 0
             and not any(done for _, _, done in current.habit_rates)
         ):
-            return [f"{label}还没有足够的数据，先记录几笔时间、花销或打卡，就能看到属于你的趋势分析。"]
+            return [tr("{0}还没有足够的数据，先记录几笔时间、花销或打卡，就能看到属于你的趋势分析。", label)]
 
         # 时间
         if current.time_minutes > 0:
-            text = f"{label}累计记录 {format_hours(current.time_minutes)}"
+            hours_now = format_hours(current.time_minutes)
             if previous.time_minutes > 0:
                 diff_hours = round((current.time_minutes - previous.time_minutes) / 60, 1)
                 if abs(diff_hours) < 0.05:
-                    text += f"，与{prev_label}持平。"
+                    text = tr("{0}累计记录 {1}，与{2}持平。", label, hours_now, prev_label)
                 elif diff_hours > 0:
-                    text += f"，比{prev_label}增加 {format_hours(current.time_minutes - previous.time_minutes)}。"
+                    hours_diff = format_hours(current.time_minutes - previous.time_minutes)
+                    text = tr("{0}累计记录 {1}，比{2}增加 {3}。", label, hours_now, prev_label, hours_diff)
                 else:
-                    text += f"，比{prev_label}减少 {format_hours(previous.time_minutes - current.time_minutes)}。"
+                    hours_diff = format_hours(previous.time_minutes - current.time_minutes)
+                    text = tr("{0}累计记录 {1}，比{2}减少 {3}。", label, hours_now, prev_label, hours_diff)
             else:
-                text += "。"
+                text = tr("{0}累计记录 {1}。", label, hours_now)
             lines.append(text)
             if current.time_by_category:
                 top_name, top_minutes, _ = current.time_by_category[0]
+                top_name = cat_label(top_name)
                 share = top_minutes / current.time_minutes * 100
                 lines.append(
-                    f"时间主要投入在「{top_name}」，占已记录时间的 {share:.0f}%（{format_hours(top_minutes)}）。"
+                    tr("时间主要投入在「{0}」，占已记录时间的 {1}%（{2}）。", top_name, f"{share:.0f}", format_hours(top_minutes))
                 )
 
         # 花销
         if current.expense_fen > 0:
-            text = f"{label}支出 {format_money(current.expense_fen)}"
+            money_now = format_money(current.expense_fen)
             if previous.expense_fen > 0:
                 diff = current.expense_fen - previous.expense_fen
                 if diff == 0:
-                    text += f"，与{prev_label}持平。"
+                    text = tr("{0}支出 {1}，与{2}持平。", label, money_now, prev_label)
                 elif diff > 0:
-                    text += f"，比{prev_label}多花 {format_money(diff)}。"
+                    text = tr("{0}支出 {1}，比{2}多花 {3}。", label, money_now, prev_label, format_money(diff))
                 else:
-                    text += f"，比{prev_label}少花 {format_money(-diff)}。"
+                    text = tr("{0}支出 {1}，比{2}少花 {3}。", label, money_now, prev_label, format_money(-diff))
             else:
-                text += "。"
+                text = tr("{0}支出 {1}。", label, money_now)
             lines.append(text)
             if current.expense_by_category:
                 name, amount, _ = current.expense_by_category[0]
+                name = cat_label(name)
                 share = amount / current.expense_fen * 100
-                lines.append(f"{label}{name}花销最多，占总消费的 {share:.0f}%（{format_money(amount)}）。")
+                lines.append(tr("{0}{1}花销最多，占总消费的 {2}%（{3}）。", label, name, f"{share:.0f}", format_money(amount)))
 
         # 日程
         if current.schedule_total:
             lines.append(
-                f"{label}日程完成 {current.schedule_done}/{current.schedule_total}，完成率 {current.schedule_rate:.0f}%。"
+                tr("{0}日程完成 {1}/{2}，完成率 {3}%。", label, current.schedule_done, current.schedule_total, f"{current.schedule_rate:.0f}")
             )
 
         # 习惯
         habits_with_data = [item for item in current.habit_rates if item[2] > 0]
         if habits_with_data:
             name, rate, done_days = habits_with_data[0]
-            lines.append(f"习惯「{name}」{label}完成率 {rate:.0f}%，共打卡 {done_days} 天。")
+            lines.append(tr("习惯「{0}」{1}完成率 {2}%，共打卡 {3} 天。", name, label, f"{rate:.0f}", done_days))
 
         # 日记
         diary_days = len(self.diary.dates_with_content(current.start, current.end))
         if diary_days:
-            lines.append(f"{label}共写了 {diary_days} 篇日记。")
+            lines.append(tr("{0}共写了 {1} 篇日记。", label, diary_days))
 
         if not lines:
-            lines.append(f"{label}还没有产生可统计的记录。")
+            lines.append(tr("{0}还没有产生可统计的记录。", label))
         return lines
 
     def daily_time_series(self, start: date, end: date) -> list[tuple[date, int]]:

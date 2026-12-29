@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 软件名称 | LifeTrack · 生活轨迹 |
-| 当前版本 | **1.5.0** |
+| 当前版本 | **1.6.0** |
 | 最近复核 | 2026-12-29 |
 | 验收环境 | Windows 10/11 · Python 3.11 · PyQt5 5.15.11 / Qt 5.15.2 · SQLite WAL · PyInstaller 6.x |
 | 被测对象 | 源码运行 `python run.py`；打包程序 `dist\LifeTrack\LifeTrack.exe` |
@@ -18,7 +18,7 @@
 
 | 类别 | 结果 |
 |---|---|
-| 业务逻辑单元测试 | **248 / 248 通过**（`python tools/run_tests.py`） |
+| 业务逻辑单元测试 | **255 / 255 通过**（`python tools/run_tests.py`） |
 | 界面级验收（真实 Qt 控件） | **99 / 99 通过**（`python tools/ui_acceptance.py`） |
 | 一周真实场景脚本 | `tools/scenario_week.py` 5 项统计核对全部一致 |
 | 性能基线 | 10k 时间 + 10k 花销 + 2000 日程 + 1000 日记 + 5400 打卡下，页面打开 15–383 ms，聚合查询 ≤ 7.4 ms；见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
@@ -54,7 +54,7 @@
 
 ## 三、自动化测试明细
 
-### 单元测试（248 项）
+### 单元测试（255 项）
 
 ```
 python tools/run_tests.py

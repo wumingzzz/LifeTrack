@@ -1,6 +1,8 @@
 """通用界面组件：卡片、页头、日期选择、空状态、表单弹窗、提示条。"""
 from __future__ import annotations
 
+from ..i18n import cat_label, tr
+
 from datetime import date, timedelta
 
 from PyQt5.QtCore import (
@@ -169,7 +171,7 @@ def fill_category_combo(combo, categories, empty_text: str | None = None) -> Non
     if empty_text:
         combo.addItem(empty_text, None)
     for category in categories:
-        combo.addItem(QIcon(icons.dot_pixmap(category.color, 12)), category.name, category.id)
+        combo.addItem(QIcon(icons.dot_pixmap(category.color, 12)), cat_label(category.name), category.id)
 
 
 def category_icon(color: str):
@@ -251,7 +253,7 @@ class StatCard(Card):
         self._clickable = clickable
         if clickable:
             self.setCursor(QCursor(Qt.PointingHandCursor))
-            self.setToolTip("点击查看对应模块的明细")
+            self.setToolTip(tr("点击查看对应模块的明细"))
             self.setFocusPolicy(Qt.TabFocus)
         # 顶部品牌色细条：让同类统计卡在视觉上有色彩层次
         self.setStyleSheet(f"QFrame#Card {{ border-top: 2px solid {accent}; }}")
@@ -600,11 +602,11 @@ class DateNav(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
 
-        self.prev_btn = make_icon_button("chevron-left", "前一天")
-        self.next_btn = make_icon_button("chevron-right", "后一天")
+        self.prev_btn = make_icon_button("chevron-left", tr("前一天"))
+        self.next_btn = make_icon_button("chevron-right", tr("后一天"))
         self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
+        self.date_edit.setDisplayFormat(tr("yyyy 年 M 月 d 日"))
         # 文本实测 171px + 左右内边距 20 + 下拉区 26 + 边框，236 才不会把「日」压在图标下
         self.date_edit.setFixedWidth(236)
         self.date_edit.setMinimumWidth(236)
@@ -618,7 +620,7 @@ class DateNav(QWidget):
         layout.addWidget(self.weekday_label)
         layout.addWidget(self.next_btn)
         if show_today:
-            self.today_btn = make_button("今天", "Ghost")
+            self.today_btn = make_button(tr("今天"), "Ghost")
             self.today_btn.setFixedHeight(32)
             layout.addWidget(self.today_btn)
             self.today_btn.clicked.connect(lambda: self.set_date(date.today(), emit=True))
@@ -638,7 +640,7 @@ class DateNav(QWidget):
         self.set_date(self.date() + timedelta(days=days), emit=True)
 
     def _update_weekday(self, value: date) -> None:
-        names = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+        names = [tr("周一"), tr("周二"), tr("周三"), tr("周四"), tr("周五"), tr("周六"), tr("周日")]
         self.weekday_label.setText(names[value.weekday()])
 
     def set_date(self, value: date, emit: bool = False) -> None:
@@ -659,8 +661,8 @@ class ConfirmDialog(QDialog):
         self,
         title: str,
         message: str,
-        confirm_text: str = "确认删除",
-        cancel_text: str = "取消",
+        confirm_text: str = tr("确认删除"),
+        cancel_text: str = tr("取消"),
         danger: bool = True,
         parent=None,
     ):
@@ -699,7 +701,7 @@ class ConfirmDialog(QDialog):
         outer.addLayout(buttons)
 
     @staticmethod
-    def ask(parent, title: str, message: str, confirm_text: str = "确认删除", danger: bool = True) -> bool:
+    def ask(parent, title: str, message: str, confirm_text: str = tr("确认删除"), danger: bool = True) -> bool:
         dialog = ConfirmDialog(title, message, confirm_text, danger=danger, parent=parent)
         return dialog.exec_() == QDialog.Accepted
 
@@ -709,7 +711,7 @@ class CloseBehaviorDialog(QDialog):
 
     def __init__(self, tray_available: bool, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("关闭 LifeTrack")
+        self.setWindowTitle(tr("关闭 LifeTrack"))
         self.setModal(True)
         self.setMinimumWidth(460)
         outer = QVBoxLayout(self)
@@ -726,10 +728,10 @@ class CloseBehaviorDialog(QDialog):
         head.addWidget(badge, 0, Qt.AlignTop)
         text_box = QVBoxLayout()
         text_box.setSpacing(2)
-        text_box.addWidget(make_label("要退出还是驻留后台？", "H2"))
+        text_box.addWidget(make_label(tr("要退出还是驻留后台？"), "H2"))
         text_box.addWidget(
             make_label(
-                "直接退出会停止日程提醒；驻留后台则提醒继续工作，之后可从系统托盘重新打开。",
+                tr("直接退出会停止日程提醒；驻留后台则提醒继续工作，之后可从系统托盘重新打开。"),
                 "Secondary",
                 wrap=True,
             )
@@ -737,21 +739,21 @@ class CloseBehaviorDialog(QDialog):
         head.addLayout(text_box, 1)
         outer.addLayout(head)
 
-        self.remember_check = CheckBox("记住我的选择，以后不再询问")
+        self.remember_check = CheckBox(tr("记住我的选择，以后不再询问"))
         outer.addWidget(self.remember_check)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
         buttons.addStretch(1)
-        cancel = make_button("取消", "Ghost")
-        self.tray_btn = make_button("最小化到托盘", "Secondary")
-        quit_btn = make_button("直接退出", "Primary")
+        cancel = make_button(tr("取消"), "Ghost")
+        self.tray_btn = make_button(tr("最小化到托盘"), "Secondary")
+        quit_btn = make_button(tr("直接退出"), "Primary")
         cancel.clicked.connect(self.reject)
         self.tray_btn.clicked.connect(self._choose_tray)
         quit_btn.clicked.connect(self._choose_quit)
         self.tray_btn.setEnabled(tray_available)
         if not tray_available:
-            self.tray_btn.setToolTip("当前系统托盘不可用")
+            self.tray_btn.setToolTip(tr("当前系统托盘不可用"))
         buttons.addWidget(cancel)
         buttons.addWidget(self.tray_btn)
         buttons.addWidget(quit_btn)
@@ -807,8 +809,8 @@ class FormDialog(QDialog):
         self.extra_actions = QHBoxLayout()
         buttons.addLayout(self.extra_actions)
         buttons.addStretch(1)
-        self.cancel_btn = make_button("取消", "Secondary")
-        self.save_btn = make_button("保存", "Primary")
+        self.cancel_btn = make_button(tr("取消"), "Secondary")
+        self.save_btn = make_button(tr("保存"), "Primary")
         self.cancel_btn.clicked.connect(self.reject)
         self.save_btn.clicked.connect(self._on_save)
         buttons.addWidget(self.cancel_btn)
@@ -845,7 +847,7 @@ class FormDialog(QDialog):
         except ValueError as exc:
             self.show_error(str(exc))
         except Exception as exc:  # 防止未处理异常直接崩溃
-            self.show_error(f"保存失败：{exc}")
+            self.show_error(tr("保存失败：{0}", exc))
         else:
             self.accept()
 
@@ -880,7 +882,7 @@ class ColorButton(QPushButton):
     def _choose(self) -> None:
         from PyQt5.QtWidgets import QColorDialog
 
-        color = QColorDialog.getColor(QColor(self._color), self, "选择颜色")
+        color = QColorDialog.getColor(QColor(self._color), self, tr("选择颜色"))
         if color.isValid():
             self.set_color(color.name())
 
@@ -914,7 +916,7 @@ class UndoBar(QFrame):
         self.text_label = QLabel("")
         self.text_label.setTextFormat(Qt.PlainText)
         layout.addWidget(self.text_label)
-        self.undo_btn = QPushButton("撤销")
+        self.undo_btn = QPushButton(tr("撤销"))
         self.undo_btn.setCursor(QCursor(Qt.PointingHandCursor))
         self.undo_btn.setStyleSheet(
             "QPushButton { background: rgba(255,255,255,0.14); color: #FFFFFF; border: none;"

@@ -36,6 +36,7 @@ from ..components import (
 )
 from ..dialogs.schedule_dialog import ScheduleDialog
 from .base import BasePage
+from ...i18n import tr, tr_pair, weekday_name, weekday_short
 
 
 class DayCell(QFrame):
@@ -58,7 +59,7 @@ class DayCell(QFrame):
         self.day_label.setAlignment(Qt.AlignCenter)
         top.addWidget(self.day_label)
         top.addStretch(1)
-        self.today_badge = make_label("今", size=10, weight=600, color=theme.PRIMARY)
+        self.today_badge = make_label(tr("今"), size=10, weight=600, color=theme.PRIMARY)
         self.today_badge.setVisible(False)
         top.addWidget(self.today_badge)
         layout.addLayout(top)
@@ -181,7 +182,7 @@ class MonthView(QWidget):
         header = QHBoxLayout()
         header.setSpacing(4)
         for index in range(7):
-            label = make_label(config.WEEKDAY_SHORT[index], "Muted")
+            label = make_label(weekday_short(index), "Muted")
             label.setAlignment(Qt.AlignCenter)
             header.addWidget(label, 1)
         layout.addLayout(header)
@@ -237,14 +238,14 @@ class WeekColumn(QFrame):
         layout.setSpacing(5)
         head = QHBoxLayout()
         head.setSpacing(4)
-        head.addWidget(make_label(config.WEEKDAY_SHORT[day.weekday()], "Muted"))
+        head.addWidget(make_label(weekday_short(day.weekday()), "Muted"))
         if day == today():
-            head.addWidget(make_label("· 今天", "Muted"))
+            head.addWidget(make_label(tr("· 今天"), "Muted"))
         head.addStretch(1)
         layout.addLayout(head)
         number = make_label(str(day.day), size=18, weight=700, color=theme.PRIMARY if selected else theme.TEXT)
         layout.addWidget(number)
-        layout.addWidget(make_label(f"{day.month} 月", "Muted"))
+        layout.addWidget(make_label(tr("{0} 月", day.month), "Muted"))
         layout.addSpacing(2)
         for occurrence in items[:5]:
             chip = QFrame()
@@ -313,7 +314,7 @@ class CalendarPage(BasePage):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 16, 20, 18)
         outer.setSpacing(12)
-        self.header = PageHeader("日程日历", "日历是中心：一天里的日程、日记和打卡都能在这里看到。")
+        self.header = PageHeader(tr("日程日历"), tr("日历是中心：一天里的日程、日记和打卡都能在这里看到。"))
         segment_frame = QFrame()
         segment_frame.setStyleSheet("QFrame { background: #EDF1F8; border-radius: 10px; }")
         segment_layout = QHBoxLayout(segment_frame)
@@ -321,7 +322,7 @@ class CalendarPage(BasePage):
         segment_layout.setSpacing(2)
         self.segments = QButtonGroup(self)
         self.segments.setExclusive(True)
-        for key, text in (("month", "月"), ("week", "周"), ("day", "日")):
+        for key, text in (("month", tr_pair("月", "Month")), ("week", tr_pair("周", "Week")), ("day", tr_pair("日", "Day"))):
             button = QPushButton(text)
             button.setObjectName("Segment")
             button.setCheckable(True)
@@ -335,7 +336,7 @@ class CalendarPage(BasePage):
             segment_layout.addWidget(button)
         self.segments.buttonClicked.connect(self._on_segment)
         self.header.actions.addWidget(segment_frame)
-        add_btn = make_button("新建日程", "Primary", "plus", "#FFFFFF")
+        add_btn = make_button(tr("新建日程"), "Primary", "plus", "#FFFFFF")
         add_btn.clicked.connect(self._add_schedule)
         self.header.actions.addWidget(add_btn)
         outer.addWidget(self.header)
@@ -345,10 +346,10 @@ class CalendarPage(BasePage):
         self.calendar_card = Card(padding=(16, 14, 16, 16), spacing=8)
         toolbar = QHBoxLayout()
         toolbar.setSpacing(4)
-        self.prev_btn = make_icon_button("chevron-left", "上一段")
-        self.next_btn = make_icon_button("chevron-right", "下一段")
+        self.prev_btn = make_icon_button("chevron-left", tr("上一段"))
+        self.next_btn = make_icon_button("chevron-right", tr("下一段"))
         self.period_label = make_label("", "H2")
-        self.today_btn = make_button("回到今天", "Ghost")
+        self.today_btn = make_button(tr("回到今天"), "Ghost")
         self.prev_btn.clicked.connect(lambda: self._shift(-1))
         self.next_btn.clicked.connect(lambda: self._shift(1))
         self.today_btn.clicked.connect(self._go_today)
@@ -381,7 +382,7 @@ class CalendarPage(BasePage):
         self.side_title = make_label("", "H2")
         self.side_top.addWidget(self.side_title)
         self.side_top.addStretch(1)
-        overview_btn = make_button("概览", "Ghost", "chevron-right")
+        overview_btn = make_button(tr("概览"), "Ghost", "chevron-right")
         overview_btn.clicked.connect(lambda: self.context.open_dashboard(self.selected))
         self.side_top.addWidget(overview_btn)
         self.side_card.body.addLayout(self.side_top)
@@ -390,9 +391,9 @@ class CalendarPage(BasePage):
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
-        add_here = make_button("添加日程", "Secondary", "plus")
+        add_here = make_button(tr("添加日程"), "Secondary", "plus")
         add_here.clicked.connect(self._add_schedule)
-        diary_here = make_button("写日记", "Secondary", "book")
+        diary_here = make_button(tr("写日记"), "Secondary", "book")
         diary_here.clicked.connect(lambda: self.context.open_diary(self.selected))
         actions.addWidget(add_here)
         actions.addWidget(diary_here)
@@ -402,7 +403,7 @@ class CalendarPage(BasePage):
         self.side_schedules.setSpacing(6)
         self.side_card.body.addLayout(self.side_schedules)
 
-        self.side_card.body.addWidget(make_label("当天记录", "Caption"))
+        self.side_card.body.addWidget(make_label(tr("当天记录"), "Caption"))
         self.side_diary = make_label("", "Secondary", wrap=True)
         self.side_card.body.addWidget(self.side_diary)
         self.side_habits = make_label("", "Secondary", wrap=True)
@@ -463,18 +464,18 @@ class CalendarPage(BasePage):
     def _add_schedule(self) -> None:
         dialog = ScheduleDialog(self.services, self, initial_date=self.selected)
         if dialog.exec_():
-            self.context.notify("日程已创建")
+            self.context.notify(tr("日程已创建"))
             self.refresh()
 
     def _edit_occurrence(self, occurrence: Occurrence) -> None:
         dialog = ScheduleDialog(self.services, self, schedule=occurrence.schedule)
         if dialog.exec_():
-            self.context.notify("日程已更新")
+            self.context.notify(tr("日程已更新"))
             self.refresh()
 
     def _toggle_occurrence(self, occurrence: Occurrence) -> None:
         status = self.services.schedule.toggle_done(occurrence)
-        self.context.notify("已标记完成" if status == "done" else "已恢复待完成")
+        self.context.notify(tr("已标记完成") if status == "done" else tr("已恢复待完成"))
         self.refresh()
 
     def set_date(self, day: date, focus: bool = False) -> None:
@@ -508,28 +509,28 @@ class CalendarPage(BasePage):
         except ValueError as exc:
             self.context.toast(str(exc), "error")
             return
-        self.context.notify("已开始计时，结束后会自动关联到这条日程")
+        self.context.notify(tr("已开始计时，结束后会自动关联到这条日程"))
         self.refresh()
 
     def _delete_occurrence(self, occurrence: Occurrence) -> None:
         message = f"{occurrence.schedule.title}（{occurrence.date}）"
         if occurrence.is_recurring:
-            message += "\n这是重复日程，删除后整个重复系列都会被移除。"
-        if ConfirmDialog.ask(self, "删除这个日程？", message, "删除"):
+            message += tr("\n这是重复日程，删除后整个重复系列都会被移除。")
+        if ConfirmDialog.ask(self, tr("删除这个日程？"), message, tr("删除")):
             trash_id = self.services.schedule.delete(occurrence.schedule.id)
-            self.context.notify_deleted("日程已删除", trash_id)
+            self.context.notify_deleted(tr("日程已删除"), trash_id)
             self.refresh()
 
     def _cancel_occurrence(self, occurrence: Occurrence) -> None:
         if ConfirmDialog.ask(
             self,
-            "取消这一次日程？",
-            f"{occurrence.date} 的「{occurrence.schedule.title}」会被标记为已取消，重复规则和其余日期不受影响。",
-            "取消本次",
+            tr("取消这一次日程？"),
+            tr("{0} 的「{1}」会被标记为已取消，重复规则和其余日期不受影响。", occurrence.date, occurrence.schedule.title),
+            tr("取消本次"),
             danger=False,
         ):
             self.services.schedule.set_status(occurrence.schedule.id, occurrence.date, "cancelled")
-            self.context.notify("已取消这一次日程")
+            self.context.notify(tr("已取消这一次日程"))
             self.refresh()
 
     # ------------------------------------------------------------ 刷新
@@ -555,14 +556,13 @@ class CalendarPage(BasePage):
 
     def _refresh_period_label(self) -> None:
         if self.view_mode == "month":
-            self.period_label.setText(f"{self.year} 年 {self.month} 月")
+            self.period_label.setText(tr("{0} 年 {1} 月", self.year, self.month))
         elif self.view_mode == "week":
             start, end = week_bounds(self.selected)
-            self.period_label.setText(f"{start.month} 月 {start.day} 日 – {end.month} 月 {end.day} 日")
+            self.period_label.setText(tr("{0} 月 {1} 日 – {2} 月 {3} 日", start.month, start.day, end.month, end.day))
         else:
             self.period_label.setText(
-                f"{self.selected.year} 年 {self.selected.month} 月 {self.selected.day} 日 · "
-                f"{config.WEEKDAY_NAMES[self.selected.weekday()]}"
+                tr("{0} 年 {1} 月 {2} 日 · {3}", self.selected.year, self.selected.month, self.selected.day, weekday_name(self.selected.weekday()))
             )
 
     def _visible_range(self) -> tuple[date, date]:
@@ -611,12 +611,12 @@ class CalendarPage(BasePage):
         clear_layout(self.day_view_layout)
         occurrences = self.services.schedule.day_occurrences(self.selected)
         occurrences = [o for o in occurrences if o.status != "cancelled"]
-        self.day_view_layout.addWidget(make_label("当日日程", "Caption"))
+        self.day_view_layout.addWidget(make_label(tr("当日日程"), "Caption"))
         if not occurrences:
             self.day_view_layout.addWidget(
                 EmptyState(
-                    "这一天没有日程", "直接在这一天安排点什么", "calendar",
-                    action_text="添加日程", on_action=self._add_schedule,
+                    tr("这一天没有日程"), tr("直接在这一天安排点什么"), "calendar",
+                    action_text=tr("添加日程"), on_action=self._add_schedule,
                 )
             )
         else:
@@ -628,13 +628,11 @@ class CalendarPage(BasePage):
             actual_card = SoftCard(padding=(14, 10, 14, 10), spacing=4)
             head = QHBoxLayout()
             head.setSpacing(8)
-            head.addWidget(make_label("计划 vs 实际", "H3"))
+            head.addWidget(make_label(tr("计划 vs 实际"), "H3"))
             head.addStretch(1)
             head.addWidget(
                 make_label(
-                    f"计划 {format_minutes(plan_summary.planned_minutes, compact=True)} · "
-                    f"实际 {format_minutes(plan_summary.actual_minutes, compact=True)} · "
-                    f"{plan_summary.ratio:.0f}%",
+                    tr("计划 {0} · 实际 {1} · {2}%", format_minutes(plan_summary.planned_minutes, compact=True), format_minutes(plan_summary.actual_minutes, compact=True), f"{plan_summary.ratio:.0f}"),
                     "Secondary",
                     weight=600,
                 )
@@ -642,8 +640,7 @@ class CalendarPage(BasePage):
             actual_card.body.addLayout(head)
             actual_card.body.addWidget(
                 make_label(
-                    f"{plan_summary.schedule_count} 项带时间的日程，其中 {plan_summary.executed_count} 项已关联实际记录。"
-                    "计划时间本身不计入实际用时。",
+                    tr("{0} 项带时间的日程，其中 {1} 项已关联实际记录。计划时间本身不计入实际用时。", plan_summary.schedule_count, plan_summary.executed_count),
                     "Muted",
                     wrap=True,
                 )
@@ -652,28 +649,28 @@ class CalendarPage(BasePage):
 
         # 当天记录：日记与打卡摘要
         summary = SoftCard(padding=(14, 12, 14, 12), spacing=6)
-        summary.body.addWidget(make_label("当天记录", "H3"))
+        summary.body.addWidget(make_label(tr("当天记录"), "H3"))
         entry = self.services.diary.load(self.selected)
         if entry and (entry.title or entry.content or entry.mood):
             mood = config.MOOD_MAP.get(entry.mood, ("", "", "", ""))[1] if entry.mood else ""
             snippet = entry.content.strip().replace("\n", " ")
             summary.body.addWidget(
-                make_label(f"{mood} {entry.title or '无标题'}", "Secondary", weight=600)
+                make_label(tr("{0} {1}", mood, entry.title or tr("无标题")), "Secondary", weight=600)
             )
             summary.body.addWidget(
                 make_label(snippet[:100] + ("…" if len(snippet) > 100 else ""), "Muted", wrap=True)
             )
         else:
-            summary.body.addWidget(make_label("这一天还没有写日记。", "Muted"))
+            summary.body.addWidget(make_label(tr("这一天还没有写日记。"), "Muted"))
         habits = self.services.habit.summaries(self.selected)
         if habits:
             done = sum(1 for habit in habits if habit.done_today)
-            summary.body.addWidget(make_label(f"习惯打卡 {done}/{len(habits)}", "Muted"))
+            summary.body.addWidget(make_label(tr("习惯打卡 {0}/{1}", done, len(habits)), "Muted"))
         actions = QHBoxLayout()
         actions.setSpacing(8)
-        diary_btn = make_button("写日记", "Secondary", "book")
+        diary_btn = make_button(tr("写日记"), "Secondary", "book")
         diary_btn.clicked.connect(lambda: self.context.open_diary(self.selected))
-        overview_btn = make_button("查看当日概览", "Secondary", "chevron-right")
+        overview_btn = make_button(tr("查看当日概览"), "Secondary", "chevron-right")
         overview_btn.clicked.connect(lambda: self.context.open_dashboard(self.selected))
         actions.addWidget(diary_btn)
         actions.addWidget(overview_btn)
@@ -728,27 +725,27 @@ class CalendarPage(BasePage):
         if plan.planned_minutes or plan.actual_minutes:
             parts = []
             if plan.planned_minutes:
-                parts.append(f"计划 {format_minutes(plan.planned_minutes, compact=True)}")
+                parts.append(tr("计划 {0}", format_minutes(plan.planned_minutes, compact=True)))
             if plan.actual_minutes:
-                parts.append(f"实际 {format_minutes(plan.actual_minutes, compact=True)}")
+                parts.append(tr("实际 {0}", format_minutes(plan.actual_minutes, compact=True)))
                 if plan.planned_minutes:
                     parts.append(f"{plan.ratio:.0f}%")
             else:
-                parts.append("还没有实际记录")
+                parts.append(tr("还没有实际记录"))
             plan_label = make_label(" · ".join(parts), "Muted")
             plan_label.setWordWrap(True)
             tip = []
             if plan.start_delay is not None:
                 tip.append(
-                    f"比计划晚开始 {plan.start_delay} 分钟"
+                    tr("比计划晚开始 {0} 分钟", plan.start_delay)
                     if plan.start_delay >= 0
-                    else f"比计划早开始 {-plan.start_delay} 分钟"
+                    else tr("比计划早开始 {0} 分钟", -plan.start_delay)
                 )
             if plan.end_delta is not None:
                 tip.append(
-                    f"比计划晚结束 {plan.end_delta} 分钟"
+                    tr("比计划晚结束 {0} 分钟", plan.end_delta)
                     if plan.end_delta >= 0
-                    else f"比计划早结束 {-plan.end_delta} 分钟"
+                    else tr("比计划早结束 {0} 分钟", -plan.end_delta)
                 )
             if tip:
                 plan_label.setToolTip("；".join(tip))
@@ -756,17 +753,17 @@ class CalendarPage(BasePage):
         layout.addLayout(text_box, 1)
 
         if not occurrence.schedule.is_all_day:
-            start_btn = make_icon_button("play", "开始执行并计时")
+            start_btn = make_icon_button("play", tr("开始执行并计时"))
             start_btn.clicked.connect(lambda: self._start_execution(occurrence))
             layout.addWidget(start_btn)
         if occurrence.is_recurring:
-            layout.addWidget(make_label("重复", "Muted"))
-            cancel_btn = make_icon_button("x", "取消这一次")
+            layout.addWidget(make_label(tr("重复"), "Muted"))
+            cancel_btn = make_icon_button("x", tr("取消这一次"))
             cancel_btn.clicked.connect(lambda: self._cancel_occurrence(occurrence))
             layout.addWidget(cancel_btn)
-        edit_btn = make_icon_button("edit", "编辑")
+        edit_btn = make_icon_button("edit", tr("编辑"))
         edit_btn.clicked.connect(lambda: self._edit_occurrence(occurrence))
-        delete_btn = make_icon_button("trash", "删除")
+        delete_btn = make_icon_button("trash", tr("删除"))
         delete_btn.clicked.connect(lambda: self._delete_occurrence(occurrence))
         layout.addWidget(edit_btn)
         layout.addWidget(delete_btn)
@@ -774,16 +771,16 @@ class CalendarPage(BasePage):
 
     def _refresh_side(self) -> None:
         day = self.selected
-        self.side_title.setText(f"{day.month} 月 {day.day} 日")
-        self.side_sub.setText(config.WEEKDAY_NAMES[day.weekday()] + (" · 今天" if day == today() else ""))
+        self.side_title.setText(tr("{0} 月 {1} 日", day.month, day.day))
+        self.side_sub.setText(weekday_name(day.weekday()) + (tr(" · 今天") if day == today() else ""))
 
         clear_layout(self.side_schedules)
         occurrences = [o for o in self.services.schedule.day_occurrences(day) if o.status != "cancelled"]
         if not occurrences:
             self.side_schedules.addWidget(
                 EmptyState(
-                    "这一天是空的", "写篇日记，把今天记下来", "calendar",
-                    action_text="写日记", on_action=lambda: self.context.open_diary(self.selected),
+                    tr("这一天是空的"), tr("写篇日记，把今天记下来"), "calendar",
+                    action_text=tr("写日记"), on_action=lambda: self.context.open_diary(self.selected),
                 )
             )
         else:
@@ -793,17 +790,17 @@ class CalendarPage(BasePage):
         entry = self.services.diary.load(day)
         if entry and (entry.title or entry.content or entry.mood):
             mood = config.MOOD_MAP.get(entry.mood, ("", "", "", ""))[1] if entry.mood else ""
-            title = entry.title or "无标题"
+            title = entry.title or tr("无标题")
             snippet = entry.content.strip().replace("\n", " ")
             self.side_diary.setText(
                 f"{mood} {title}\n{snippet[:60]}{'…' if len(snippet) > 60 else ''}"
             )
         else:
-            self.side_diary.setText("还没有写日记。")
+            self.side_diary.setText(tr("还没有写日记。"))
 
         habits = self.services.habit.summaries(day)
         if habits:
             done = sum(1 for habit in habits if habit.done_today)
-            self.side_habits.setText(f"习惯打卡 {done}/{len(habits)}")
+            self.side_habits.setText(tr("习惯打卡 {0}/{1}", done, len(habits)))
         else:
-            self.side_habits.setText("还没有建立习惯。")
+            self.side_habits.setText(tr("还没有建立习惯。"))

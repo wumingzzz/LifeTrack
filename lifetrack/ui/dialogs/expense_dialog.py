@@ -9,13 +9,14 @@ from PyQt5.QtWidgets import QLineEdit
 from ...models import Expense
 from ...utils import fen_to_input
 from ..components import ComboBox, DateEdit, FormDialog, fill_category_combo, select_combo_data
+from ...i18n import tr
 
 
 class ExpenseDialog(FormDialog):
     def __init__(self, services, parent=None, expense: Expense | None = None, initial_date: date | None = None):
         super().__init__(
-            "编辑花销" if expense else "记一笔花销",
-            "金额以「分」为单位精确存储，不会出现浮点误差。",
+            tr("编辑花销") if expense else tr("记一笔花销"),
+            tr("金额以「分」为单位精确存储，不会出现浮点误差。"),
             parent,
             width=500,
         )
@@ -24,20 +25,20 @@ class ExpenseDialog(FormDialog):
 
         self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
-        self.add_field("日期", self.date_edit)
+        self.date_edit.setDisplayFormat(tr("yyyy 年 M 月 d 日"))
+        self.add_field(tr("日期"), self.date_edit)
 
         self.amount_edit = QLineEdit()
-        self.amount_edit.setPlaceholderText("例如 15.50")
-        self.add_field("金额（元）", self.amount_edit, "使用人民币 ¥，支持两位小数。")
+        self.amount_edit.setPlaceholderText(tr("例如 15.50"))
+        self.add_field(tr("金额（元）"), self.amount_edit, tr("使用人民币 ¥，支持两位小数。"))
 
         self.category_combo = ComboBox()
         fill_category_combo(self.category_combo, services.categories.list("expense"))
-        self.add_field("消费类别", self.category_combo)
+        self.add_field(tr("消费类别"), self.category_combo)
 
         self.note_edit = QLineEdit()
-        self.note_edit.setPlaceholderText("可选：买了什么、和谁一起")
-        self.add_field("备注", self.note_edit)
+        self.note_edit.setPlaceholderText(tr("可选：买了什么、和谁一起"))
+        self.add_field(tr("备注"), self.note_edit)
 
         if expense:
             day = date.fromisoformat(expense.date)

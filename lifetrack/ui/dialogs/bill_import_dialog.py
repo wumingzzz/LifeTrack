@@ -1,6 +1,8 @@
 """账单导入预览对话框：勾选、改分类、显示重复提示。"""
 from __future__ import annotations
 
+from ...i18n import cat_label, tr
+
 from pathlib import Path
 
 from PyQt5.QtCore import Qt
@@ -31,7 +33,7 @@ class BillImportDialog(QDialog):
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("导入账单 · 预览")
+        self.setWindowTitle(tr("导入账单 · 预览"))
         self.setModal(True)
         self.resize(940, 560)
 
@@ -45,12 +47,12 @@ class BillImportDialog(QDialog):
         )
 
         total_skipped = sum(sum(r.skipped.values()) for r in results)
-        reason_names = {"收入": "收入", "中性交易": "中性交易", "退款/关闭": "退款/关闭", "无效行": "无效"}
+        reason_names = {"收入": tr("收入"), "中性交易": tr("中性交易"), "退款/关闭": tr("退款/关闭"), "无效行": tr("无效")}
         reason_parts = []
         for result in results:
             for reason, count in result.skipped.items():
                 reason_parts.append(f"{reason_names.get(reason, reason)} {count}")
-        summary = f"解析 {len(all_rows)} 笔支出" + (f"，跳过 {total_skipped} 笔" if total_skipped else "")
+        summary = tr("解析 {0} 笔支出", len(all_rows)) + (tr("，跳过 {0} 笔", total_skipped) if total_skipped else "")
         if reason_parts:
             summary += "（" + "、".join(dict.fromkeys(reason_parts)) + "）"
 
@@ -60,13 +62,13 @@ class BillImportDialog(QDialog):
         layout.addWidget(make_label(summary, "H3"))
         layout.addWidget(
             make_label(
-                "勾选要导入的记录；双击「分类」单元格可修改。灰行＝已导入过，橙行＝疑似重复。",
+                tr("勾选要导入的记录；双击「分类」单元格可修改。灰行＝已导入过，橙行＝疑似重复。"),
                 "Muted",
             )
         )
 
         self.table = QTableWidget(len(self._rows), 7)
-        self.table.setHorizontalHeaderLabels(["", "日期", "金额", "交易对方", "商品", "分类", "状态"])
+        self.table.setHorizontalHeaderLabels(["", tr("日期"), tr("金额"), tr("交易对方"), tr("商品"), tr("分类"), tr("状态")])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -93,9 +95,9 @@ class BillImportDialog(QDialog):
 
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        cancel = make_button("取消", "Secondary")
+        cancel = make_button(tr("取消"), "Secondary")
         cancel.clicked.connect(self.reject)
-        self.confirm = make_button("确认导入", "Primary", "check", "#FFFFFF")
+        self.confirm = make_button(tr("确认导入"), "Primary", "check", "#FFFFFF")
         self.confirm.clicked.connect(self.accept)
         buttons.addWidget(cancel)
         buttons.addWidget(self.confirm)
@@ -126,8 +128,8 @@ class BillImportDialog(QDialog):
                 format_money(row.amount_fen),
                 row.counterparty,
                 row.product,
-                row.suggest_category,
-                {"imported": "已导入", "suspected": "疑似重复"}.get(row.duplicate, "新记录"),
+                cat_label(row.suggest_category),
+                {"imported": tr("已导入"), "suspected": tr("疑似重复")}.get(row.duplicate, tr("新记录")),
             ]
             for column, text in enumerate(cells, start=1):
                 item = QTableWidgetItem(text)
@@ -155,9 +157,9 @@ class BillImportDialog(QDialog):
             return
         menu = QMenu(self)
         for category in self._categories:
-            action = menu.addAction(category["name"])
+            action = menu.addAction(cat_label(category["name"]))
             action.setData(int(category["id"]))
-        action = menu.addAction("未分类")
+        action = menu.addAction(tr("未分类"))
         action.setData(None)
         rect = self.table.visualItemRect(item)
         chosen = menu.exec_(self.table.viewport().mapToGlobal(rect.center()))
@@ -173,9 +175,9 @@ class BillImportDialog(QDialog):
             if self.table.item(index, 0) is not None
             and self.table.item(index, 0).checkState() == Qt.Checked
         )
-        self.count_label.setText(f"已选 {count} 笔")
+        self.count_label.setText(tr("已选 {0} 笔", count))
         self.confirm.setEnabled(count > 0)
-        self.confirm.setText(f"确认导入 {count} 笔")
+        self.confirm.setText(tr("确认导入 {0} 笔", count))
 
     def selected_items(self) -> list[tuple[BillRow, int | None]]:
         items: list[tuple[BillRow, int | None]] = []
@@ -188,4 +190,4 @@ class BillImportDialog(QDialog):
 def describe_results(results: list[BillParseResult]) -> str:
     """给 toast 用的简短摘要。"""
     files = ", ".join(Path(r.file_name).name for r in results if r.file_name)
-    return f"已解析 {files}"
+    return tr("已解析 {0}", files)

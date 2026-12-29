@@ -22,6 +22,11 @@ FONT_RENDER_GRAY = "gray"
 FONT_RENDER_SYSTEM = "system"
 FONT_RENDER_CHOICES = (FONT_RENDER_AUTO, FONT_RENDER_GRAY, FONT_RENDER_SYSTEM)
 
+# 界面语言：zh 简体中文，en English
+LANG_ZH = "zh"
+LANG_EN = "en"
+LANG_CHOICES = (LANG_ZH, LANG_EN)
+
 
 class PreferencesService:
     def __init__(self, repo: SettingsRepo) -> None:
@@ -119,6 +124,18 @@ class PreferencesService:
         if value not in FONT_RENDER_CHOICES:
             value = FONT_RENDER_AUTO
         self.repo.set("font_render", value)
+
+    @property
+    def language(self) -> str:
+        """界面语言：zh 简体中文（默认）/ en English；重启后生效。"""
+        raw = self.repo.get("ui_language", LANG_ZH)
+        return raw if raw in LANG_CHOICES else LANG_ZH
+
+    @language.setter
+    def language(self, value: str) -> None:
+        if value not in LANG_CHOICES:
+            value = LANG_ZH
+        self.repo.set("ui_language", value)
 
     # ------------------------------------------------------------ 窗口状态
     @property

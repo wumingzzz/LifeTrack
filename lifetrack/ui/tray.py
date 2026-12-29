@@ -27,6 +27,7 @@ from .. import config
 from ..services.reminder_service import Reminder
 from . import icons
 from .components import make_button, make_icon_button, make_label
+from ..i18n import tr
 
 CHECK_INTERVAL_MS = 20_000
 
@@ -55,10 +56,10 @@ class ReminderBanner(QFrame):
         self.detail_label = make_label("", "Muted")
         layout.addWidget(self.detail_label)
         layout.addStretch(1)
-        self.view_btn = make_button("查看", "Ghost")
+        self.view_btn = make_button(tr("查看"), "Ghost")
         self.view_btn.clicked.connect(self._on_view)
         layout.addWidget(self.view_btn)
-        close_btn = make_icon_button("x", "关闭提醒")
+        close_btn = make_icon_button("x", tr("关闭提醒"))
         close_btn.clicked.connect(self._on_close)
         layout.addWidget(close_btn)
         self._reminder: Reminder | None = None
@@ -67,8 +68,8 @@ class ReminderBanner(QFrame):
     def show_reminder(self, reminder: Reminder) -> None:
         self._reminder = reminder
         start = reminder.start_at.strftime("%H:%M")
-        self.title_label.setText(f"日程提醒 · {reminder.schedule.title}")
-        self.detail_label.setText(f"{start} 开始（还有 {max(0, reminder.minutes_until_start)} 分钟）")
+        self.title_label.setText(tr("日程提醒 · {0}", reminder.schedule.title))
+        self.detail_label.setText(tr("{0} 开始（还有 {1} 分钟）", start, max(0, reminder.minutes_until_start)))
         self.setVisible(True)
 
     def _on_view(self) -> None:
@@ -95,15 +96,15 @@ class TrayController(QObject):
         self.tray = QSystemTrayIcon(QIcon(icons.make_logo(64)), self)
         self.tray.setToolTip(f"{config.APP_NAME} · {config.APP_NAME_CN}")
         self.menu = QMenu()
-        open_action = QAction("打开主窗口", self.menu)
+        open_action = QAction(tr("打开主窗口"), self.menu)
         open_action.triggered.connect(self.show_window)
-        quick_action = QAction("快速记录…", self.menu)
+        quick_action = QAction(tr("快速记录…"), self.menu)
         quick_action.triggered.connect(self._quick_add)
-        dashboard_action = QAction("今日概览", self.menu)
+        dashboard_action = QAction(tr("今日概览"), self.menu)
         dashboard_action.triggered.connect(self._open_dashboard)
         self.reminder_action = QAction("", self.menu)
         self.reminder_action.setEnabled(False)
-        quit_action = QAction("退出 LifeTrack", self.menu)
+        quit_action = QAction(tr("退出 LifeTrack"), self.menu)
         quit_action.triggered.connect(self.window.quit_app)
         self.menu.addAction(open_action)
         self.menu.addAction(quick_action)
@@ -134,10 +135,10 @@ class TrayController(QObject):
 
     def refresh_status(self) -> None:
         if not self.services.preferences.reminders_enabled:
-            self.reminder_action.setText("提醒已关闭（可在设置中开启）")
+            self.reminder_action.setText(tr("提醒已关闭（可在设置中开启）"))
         else:
             lead = self.services.preferences.reminder_lead_minutes
-            self.reminder_action.setText(f"提醒：提前 {lead} 分钟 · 程序运行中有效")
+            self.reminder_action.setText(tr("提醒：提前 {0} 分钟 · 程序运行中有效", lead))
 
     # ------------------------------------------------------------ 菜单
     def show_window(self) -> None:
@@ -166,7 +167,7 @@ class TrayController(QObject):
         try:
             due = self.services.reminders.due(now)
         except Exception as exc:  # 数据库异常不应让托盘失效
-            self.window.context.toast(f"提醒检查失败：{exc}", "error")
+            self.window.context.toast(tr("提醒检查失败：{0}", exc), "error")
             return
         for reminder in due:
             self._notify(reminder)
@@ -174,10 +175,10 @@ class TrayController(QObject):
     def _notify(self, reminder: Reminder) -> None:
         self._last_reminder = reminder
         start = reminder.start_at.strftime("%H:%M")
-        title = f"日程提醒 · {reminder.schedule.title}"
-        body = f"{start} 开始"
+        title = tr("日程提醒 · {0}", reminder.schedule.title)
+        body = tr("{0} 开始", start)
         if reminder.lead_minutes:
-            body += f"，还有 {max(0, reminder.minutes_until_start)} 分钟"
+            body += tr("，还有 {0} 分钟", max(0, reminder.minutes_until_start))
         if reminder.schedule.note:
             body += f"\n{reminder.schedule.note[:60]}"
         if self.available and self.tray.isVisible():

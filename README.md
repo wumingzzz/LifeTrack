@@ -9,11 +9,13 @@ A **local-first, fully offline** personal life tracker for Windows: time trackin
 
 > **Windows 10/11 · Python 3.11 · PyQt5 · SQLite · Zero network requests**
 >
-> Current version **1.5.0** · See [CHANGELOG.md](CHANGELOG.md)
+> Current version **1.6.0** · See [CHANGELOG.md](CHANGELOG.md)
 
-> **UI language note**: The application interface itself is currently in **Simplified Chinese** (English UI localization is not implemented yet). This README and the codebase structure documentation describe the app in English so you can follow along and contribute.
+> **UI languages**: **English** and **简体中文** are both built in. Switch anytime in **Settings → Appearance → Interface language** and click **Restart now** to apply.
 
-![Daily Overview](docs/screenshots/dashboard.png)
+![Daily Overview (English UI)](docs/screenshots/en_dashboard.png)
+
+<sub>Chinese UI screenshot: <img src="docs/screenshots/dashboard.png" width="640"/></sub>
 
 ---
 
@@ -33,6 +35,7 @@ A **local-first, fully offline** personal life tracker for Windows: time trackin
 | Statistics | **This week / this month / this year / last 30 days** + previous-period comparisons; year view aggregates daily charts into monthly bars; time allocation, spending breakdown, trends, habit completion, schedule execution rate, **plan vs. actual ratio**, and auto-generated summary sentences from real data |
 | Global Search | `Ctrl+K` across time, expenses, schedules, diary, and habits; grouped results, keyboard navigation, jump to exact page & date; works as a command palette when query is empty; **create directly from your search keyword** when nothing matches |
 | Trash & Undo | Deleted items go to trash with 12-second undo (`Ctrl+Shift+Z`); single-item restore or permanent delete; 30-day auto-purge; habits are restored together with their check-in history |
+| Interface Language | Built-in **English** and **Simplified Chinese** UI; switch in **Settings → Appearance → Interface language** (restart or one-click "Restart now"); built-in categories display localized labels while stored data stays unchanged |
 | Desktop Integration | Single-instance launch (second launch wakes existing window); remembers window size/position/last page; optional auto-start minimized to tray; schedule reminders with configurable lead time; sleep-resume handling |
 
 More screenshots are in [`docs/screenshots/`](docs/screenshots/).
@@ -43,7 +46,7 @@ More screenshots are in [`docs/screenshots/`](docs/screenshots/).
 
 ### Option 1: Download the portable build (recommended)
 
-1. Download `LifeTrack-v1.5.0-win64.zip` from the [Releases page](https://github.com/wumingzzz/LifeTrack/releases/tag/v1.5.0).
+1. Download `LifeTrack-v1.6.0-win64.zip` from the [Releases page](https://github.com/wumingzzz/LifeTrack/releases/tag/v1.6.0).
 2. Extract the folder anywhere (a non-system drive is recommended).
 3. Run `LifeTrack\LifeTrack.exe` — no Python installation needed.
 
@@ -148,7 +151,7 @@ LifeTrack/
 │     ├─ main_window.py       Sidebar navigation + page stack + shortcuts + tray
 │     ├─ pages/               9 main pages
 │     └─ dialogs/             Entry/schedule/habit/bill-import/quick-add/command-palette dialogs
-├─ tests/                     248 unit & stability tests
+├─ tests/                     255 unit & stability tests
 ├─ tools/                     Demo seed, UI acceptance (99 checks), perf test, week scenario
 ├─ docs/                      Design notes, performance baseline, screenshots
 └─ LifeTrack.spec             PyInstaller configuration
@@ -161,12 +164,15 @@ LifeTrack/
 ## Development & Testing
 
 ```bash
-# 248 unit tests (use this runner so package discovery doesn't skip modules)
+# 255 unit tests (use this runner so package discovery doesn't skip modules)
 python tools/run_tests.py
 python tools/run_tests.py -k diary
 
 # 99 UI acceptance checks (real Qt widgets; add QT_QPA_PLATFORM=offscreen on headless setups)
 python tools/ui_acceptance.py
+
+# English UI acceptance (5 checks)
+python tools/verify_english_ui.py
 
 # One-week scenario consistency & performance benchmarks
 python tools/scenario_week.py
@@ -207,8 +213,7 @@ dist\LifeTrack\LifeTrack.exe --smoke-test
 3. **Diary is text + mood only**; store photos/videos in the **Moments** page.
 4. **Light theme only** (no dark mode yet).
 5. **Unencrypted SQLite** on disk; rely on Windows account permissions or BitLocker.
-6. **UI is in Simplified Chinese**; English UI localization is not yet implemented.
-7. **Windows only** (10/11).
+6. **Windows only** (10/11).
 
 ---
 

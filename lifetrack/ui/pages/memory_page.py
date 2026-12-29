@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from ...i18n import tr, weekday_name
+
 from datetime import date, datetime
 from pathlib import Path
 
@@ -143,7 +145,7 @@ class ThumbPreview(QWidget):
                 font = QFont(self.font())
                 font.setPixelSize(11)
                 painter.setFont(font)
-                painter.drawText(rect, Qt.AlignCenter, "无法预览")
+                painter.drawText(rect, Qt.AlignCenter, tr("无法预览"))
 
         if self._is_video:
             badge = QRectF(8, 8, 42, 20)
@@ -154,7 +156,7 @@ class ThumbPreview(QWidget):
             font = QFont(self.font())
             font.setPixelSize(11)
             painter.setFont(font)
-            painter.drawText(badge, Qt.AlignCenter, "视频")
+            painter.drawText(badge, Qt.AlignCenter, tr("视频"))
         painter.end()
 
 
@@ -181,7 +183,7 @@ class MediaTile(QFrame):
         row = QHBoxLayout()
         row.setSpacing(4)
         self.caption = QLineEdit(media.caption)
-        self.caption.setPlaceholderText("加一句说明（可选）")
+        self.caption.setPlaceholderText(tr("加一句说明（可选）"))
         self.caption.setStyleSheet(
             f"QLineEdit {{ border: none; background: transparent; padding: 0 2px;"
             f" font-size: 12px; color: {theme.TEXT_SECONDARY}; }}"
@@ -191,8 +193,8 @@ class MediaTile(QFrame):
             lambda m=media.id, e=self.caption: self.captionChanged.emit(m, e.text())
         )
         row.addWidget(self.caption, 1)
-        remove = make_button("移除", "TinyGhost")
-        remove.setToolTip("从记忆点移除，文件会移到 data/media/_removed")
+        remove = make_button(tr("移除"), "TinyGhost")
+        remove.setToolTip(tr("从记忆点移除，文件会移到 data/media/_removed"))
         remove.clicked.connect(lambda _c=False, m=media.id: self.removed.emit(m))
         row.addWidget(remove)
         layout.addLayout(row)
@@ -284,7 +286,7 @@ class MemoryPage(BasePage):
         outer.setContentsMargins(20, 16, 20, 18)
         outer.setSpacing(12)
 
-        self.header = PageHeader("记忆点", "挑出真正值得记住的日子。")
+        self.header = PageHeader(tr("记忆点"), tr("挑出真正值得记住的日子。"))
         self.date_nav = DateNav(date.today())
         self.date_nav.changed.connect(self._on_date_changed)
         self.header.actions.addWidget(self.date_nav)
@@ -299,7 +301,7 @@ class MemoryPage(BasePage):
         month_row.setSpacing(4)
         self.prev_btn = make_button("‹", "Ghost")
         self.prev_btn.setFixedSize(26, 26)
-        self.prev_btn.setToolTip("上一个月")
+        self.prev_btn.setToolTip(tr("上一个月"))
         self.prev_btn.clicked.connect(lambda: self._change_month(-1))
         month_row.addWidget(self.prev_btn)
         self.month_label = make_label("", "Caption")
@@ -307,7 +309,7 @@ class MemoryPage(BasePage):
         month_row.addWidget(self.month_label, 1)
         self.next_btn = make_button("›", "Ghost")
         self.next_btn.setFixedSize(26, 26)
-        self.next_btn.setToolTip("下一个月")
+        self.next_btn.setToolTip(tr("下一个月"))
         self.next_btn.clicked.connect(lambda: self._change_month(1))
         month_row.addWidget(self.next_btn)
         self.side_card.body.addLayout(month_row)
@@ -316,10 +318,10 @@ class MemoryPage(BasePage):
         self.calendar.clicked.connect(self._on_calendar_click)
         self.side_card.body.addWidget(self.calendar)
         self.side_card.body.addWidget(
-            make_label("有记忆点的日子会标一个小圆点", "Muted", wrap=True)
+            make_label(tr("有记忆点的日子会标一个小圆点"), "Muted", wrap=True)
         )
 
-        self.side_card.body.addWidget(make_label("最近的记忆点", "Caption"))
+        self.side_card.body.addWidget(make_label(tr("最近的记忆点"), "Caption"))
         self.recent_list = QListWidget()
         self.recent_list.setSpacing(2)
         self.recent_list.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -348,13 +350,13 @@ class MemoryPage(BasePage):
 
         self.title_edit = CompositionLineEdit(self._on_edit)
         self.title_edit.setObjectName("TitleInput")
-        self.title_edit.setPlaceholderText("给这一天起个名字（可选）…")
+        self.title_edit.setPlaceholderText(tr("给这一天起个名字（可选）…"))
         self.title_edit.textChanged.connect(self._on_edit)
         self.editor_card.body.addWidget(self.title_edit)
 
         self.feeling_edit = CompositionTextEdit(self._on_edit)
         self.feeling_edit.setObjectName("DiaryEditor")
-        self.feeling_edit.setPlaceholderText("这天为什么值得记住？当时是什么感受……")
+        self.feeling_edit.setPlaceholderText(tr("这天为什么值得记住？当时是什么感受……"))
         self.feeling_edit.setAcceptRichText(False)
         self.feeling_edit.setMinimumHeight(104)
         self.feeling_edit.textChanged.connect(self._on_edit)
@@ -362,11 +364,11 @@ class MemoryPage(BasePage):
 
         media_head = QHBoxLayout()
         media_head.setSpacing(8)
-        media_head.addWidget(make_label("照片与视频", "Caption"))
+        media_head.addWidget(make_label(tr("照片与视频"), "Caption"))
         self.media_count = make_label("", "Muted")
         media_head.addWidget(self.media_count)
         media_head.addStretch(1)
-        self.add_top_btn = make_button("添加照片/视频", "Secondary", "plus")
+        self.add_top_btn = make_button(tr("添加照片/视频"), "Secondary", "plus")
         self.add_top_btn.clicked.connect(self._add_media)
         media_head.addWidget(self.add_top_btn)
         self.editor_card.body.addLayout(media_head)
@@ -385,7 +387,7 @@ class MemoryPage(BasePage):
         self.editor_card.body.addWidget(self.media_area, 1)
 
         self.media_empty = make_label(
-            "这一天还没有照片或视频。点「添加照片/视频」，或把文件拖到上面。",
+            tr("这一天还没有照片或视频。点「添加照片/视频」，或把文件拖到上面。"),
             "Muted",
             wrap=True,
         )
@@ -394,17 +396,17 @@ class MemoryPage(BasePage):
 
         footer = QHBoxLayout()
         footer.setSpacing(8)
-        self.delete_btn = make_button("删除这天的记忆点", "Ghost", "trash")
+        self.delete_btn = make_button(tr("删除这天的记忆点"), "Ghost", "trash")
         self.delete_btn.clicked.connect(self._delete_memory)
         footer.addWidget(self.delete_btn)
-        self.diary_btn = make_button("写这天日记", "Secondary", "book")
-        self.diary_btn.setToolTip("跳到日记页，写这一天")
+        self.diary_btn = make_button(tr("写这天日记"), "Secondary", "book")
+        self.diary_btn.setToolTip(tr("跳到日记页，写这一天"))
         self.diary_btn.clicked.connect(self._open_diary)
         footer.addWidget(self.diary_btn)
         footer.addStretch(1)
-        self.word_count = make_label("0 字", "Muted")
+        self.word_count = make_label(tr("0 字"), "Muted")
         footer.addWidget(self.word_count)
-        self.save_btn = make_button("保存", "Primary")
+        self.save_btn = make_button(tr("保存"), "Primary")
         self.save_btn.clicked.connect(self.save_now)
         footer.addWidget(self.save_btn)
         self.editor_card.body.addLayout(footer)
@@ -418,7 +420,7 @@ class MemoryPage(BasePage):
     def load_date(self, day: date, force: bool = False) -> None:
         if not force and self._dirty:
             if not self.save_now():
-                self.context.toast("当前记忆点还未保存，已保留在本页", "error")
+                self.context.toast(tr("当前记忆点还未保存，已保留在本页"), "error")
                 self.date_nav.blockSignals(True)
                 self.date_nav.set_date(self.current_date)
                 self.date_nav.blockSignals(False)
@@ -429,20 +431,20 @@ class MemoryPage(BasePage):
         self.date_nav.blockSignals(True)
         self.date_nav.set_date(day)
         self.date_nav.blockSignals(False)
-        self.date_title.setText(f"{day.year} 年 {day.month} 月 {day.day} 日")
-        self.weekday_label.setText(config.WEEKDAY_NAMES[day.weekday()])
+        self.date_title.setText(tr("{0} 年 {1} 月 {2} 日", day.year, day.month, day.day))
+        self.weekday_label.setText(weekday_name(day.weekday()))
         if memory is not None and not memory.is_empty:
             self.title_edit.setText(memory.title)
             self.feeling_edit.setPlainText(memory.feeling)
             self._mood = memory.mood
             stamp = memory.updated_at[11:16] if len(memory.updated_at) >= 16 else ""
-            self.status_label.setText(f"已保存 {stamp}" if stamp else "已保存")
+            self.status_label.setText(tr("已保存 {0}", stamp) if stamp else tr("已保存"))
             self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         else:
             self.title_edit.clear()
             self.feeling_edit.clear()
             self._mood = ""
-            self.status_label.setText("尚未记录")
+            self.status_label.setText(tr("尚未记录"))
             self.status_label.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
         self.mood_picker.set_mood(self._mood)
         self._rebuild_media(memory.media if memory is not None else [])
@@ -451,7 +453,7 @@ class MemoryPage(BasePage):
         self._update_word_count()
         self.delete_btn.setEnabled(bool(memory is not None and not memory.is_empty))
         has_diary = self.services.diary.has_entry(day)
-        self.diary_btn.setToolTip("查看这天的日记" if has_diary else "跳到日记页，写这一天")
+        self.diary_btn.setToolTip(tr("查看这天的日记") if has_diary else tr("跳到日记页，写这一天"))
         self._select_calendar_month(day)
         self._refresh_calendar()
         self._refresh_recent()
@@ -487,9 +489,9 @@ class MemoryPage(BasePage):
             videos = len(items) - photos
             parts = []
             if photos:
-                parts.append(f"{photos} 张照片")
+                parts.append(tr("{0} 张照片", photos))
             if videos:
-                parts.append(f"{videos} 个视频")
+                parts.append(tr("{0} 个视频", videos))
             self.media_count.setText(" · ".join(parts))
         else:
             self.media_count.setText("")
@@ -497,10 +499,9 @@ class MemoryPage(BasePage):
     def _add_media(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
             self,
-            "添加照片或视频",
+            tr("添加照片或视频"),
             str(Path.home()),
-            "图片与视频 (*.jpg *.jpeg *.png *.bmp *.gif *.webp "
-            "*.mp4 *.mov *.m4v *.avi *.mkv *.wmv *.webm)",
+            tr("图片与视频 (*.jpg *.jpeg *.png *.bmp *.gif *.webp *.mp4 *.mov *.m4v *.avi *.mkv *.wmv *.webm)"),
         )
         if paths:
             self._add_paths(paths)
@@ -508,7 +509,7 @@ class MemoryPage(BasePage):
     def _add_paths(self, paths: list[str]) -> None:
         # 加完媒体要重载当天数据，先把未保存的正文落库，否则会被旧值覆盖
         if not self.flush():
-            self.context.toast("正文还在输入中，请稍后再添加", "info")
+            self.context.toast(tr("正文还在输入中，请稍后再添加"), "info")
             return
         accepted = []
         oversized = []
@@ -522,35 +523,35 @@ class MemoryPage(BasePage):
             accepted.append(path)
         if not accepted:
             if oversized:
-                self.context.toast("文件超过 500 MB，请先压缩再添加", "error")
+                self.context.toast(tr("文件超过 500 MB，请先压缩再添加"), "error")
             return
         added, errors = self.services.memory.add_files(self.current_date, accepted)
         if added:
-            self.context.notify(f"已添加 {len(added)} 个文件", refresh_current=False)
+            self.context.notify(tr("已添加 {0} 个文件", len(added)), refresh_current=False)
         if oversized:
-            errors.append(("、".join(oversized), "超过 500 MB"))
+            errors.append(("、".join(oversized), tr("超过 500 MB")))
         if errors:
             first = errors[0]
-            more = f" 等 {len(errors)} 个文件" if len(errors) > 1 else ""
+            more = tr(" 等 {0} 个文件", len(errors)) if len(errors) > 1 else ""
             self.context.toast(f"{first[0]}：{first[1]}{more}", "error")
         self.load_date(self.current_date, force=True)
 
     def _remove_media(self, media_id: int) -> None:
         if not ConfirmDialog.ask(
             self,
-            "移除这个文件？",
-            "会从这天的记忆点里移除，文件移到 data/media/_removed，仍可找回。",
-            "移除",
+            tr("移除这个文件？"),
+            tr("会从这天的记忆点里移除，文件移到 data/media/_removed，仍可找回。"),
+            tr("移除"),
         ):
             return
         if not self.flush():
-            self.context.toast("正文还在输入中，请稍后再试", "info")
+            self.context.toast(tr("正文还在输入中，请稍后再试"), "info")
             return
         if self.services.memory.remove_media(media_id):
-            self.context.notify("已移除", refresh_current=False)
+            self.context.notify(tr("已移除"), refresh_current=False)
             self.load_date(self.current_date, force=True)
         else:
-            self.context.toast("这个文件已经不在了", "error")
+            self.context.toast(tr("这个文件已经不在了"), "error")
 
     def _save_caption(self, media_id: int, text: str) -> None:
         self.services.memory.set_caption(media_id, text)
@@ -561,7 +562,7 @@ class MemoryPage(BasePage):
         if self._loading:
             return
         self._dirty = True
-        self.status_label.setText("未保存")
+        self.status_label.setText(tr("未保存"))
         self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._update_word_count()
         self._autosave.start()
@@ -571,7 +572,7 @@ class MemoryPage(BasePage):
             return
         self._mood = key
         self._dirty = True
-        self.status_label.setText("未保存")
+        self.status_label.setText(tr("未保存"))
         self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._autosave.start()
 
@@ -582,7 +583,7 @@ class MemoryPage(BasePage):
 
     def _update_word_count(self) -> None:
         text = self.feeling_edit.toPlainText()
-        self.word_count.setText(f"{len(''.join(text.split()))} 字")
+        self.word_count.setText(tr("{0} 字", len(''.join(text.split()))))
 
     def save_now(self) -> bool:
         if self._loading:
@@ -596,7 +597,7 @@ class MemoryPage(BasePage):
                 self.services.memory.set_caption(tile.media.id, tile.caption.text())
         if not self._dirty:
             return True
-        self.status_label.setText("保存中…")
+        self.status_label.setText(tr("保存中…"))
         try:
             kept = self.services.memory.save(
                 self.current_date,
@@ -605,13 +606,13 @@ class MemoryPage(BasePage):
                 self._mood,
             )
         except Exception as exc:
-            self.status_label.setText(f"保存失败：{exc}")
+            self.status_label.setText(tr("保存失败：{0}", exc))
             self.status_label.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
             self._dirty = True
             return False
         self._dirty = False
         self.status_label.setText(
-            f"已保存 {datetime.now().strftime('%H:%M')}" if kept else "已清空"
+            tr("已保存 {0}", datetime.now().strftime('%H:%M')) if kept else tr("已清空")
         )
         self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         self.delete_btn.setEnabled(bool(kept))
@@ -628,16 +629,15 @@ class MemoryPage(BasePage):
     def _delete_memory(self) -> None:
         if not ConfirmDialog.ask(
             self,
-            "删除这天的记忆点？",
-            f"{human_date(self.current_date)} 的照片、视频与感受都会被移除，"
-            "文件移到 data/media/_removed，仍可找回。",
-            "删除",
+            tr("删除这天的记忆点？"),
+            tr("{0} 的照片、视频与感受都会被移除，文件移到 data/media/_removed，仍可找回。", human_date(self.current_date)),
+            tr("删除"),
         ):
             return
         self.services.memory.delete(self.current_date)
         self._dirty = False
         self.load_date(self.current_date, force=True)
-        self.context.notify("已删除这天的记忆点", refresh_current=False)
+        self.context.notify(tr("已删除这天的记忆点"), refresh_current=False)
 
     def _open_diary(self) -> None:
         if not self.flush():
@@ -653,18 +653,18 @@ class MemoryPage(BasePage):
             year, month = year + 1, 1
         self._cal_year, self._cal_month = year, month
         self.calendar.set_month(year, month)
-        self.month_label.setText(f"{year} 年 {month} 月")
+        self.month_label.setText(tr("{0} 年 {1} 月", year, month))
         self._refresh_calendar()
 
     def _select_calendar_month(self, day: date) -> None:
         if (day.year, day.month) != (self._cal_year, self._cal_month):
             self._cal_year, self._cal_month = day.year, day.month
             self.calendar.set_month(day.year, day.month)
-            self.month_label.setText(f"{day.year} 年 {day.month} 月")
+            self.month_label.setText(tr("{0} 年 {1} 月", day.year, day.month))
         self.calendar.set_selected(day)
 
     def _refresh_calendar(self) -> None:
-        self.month_label.setText(f"{self._cal_year} 年 {self._cal_month} 月")
+        self.month_label.setText(tr("{0} 年 {1} 月", self._cal_year, self._cal_month))
         start, end = month_bounds(self._cal_year, self._cal_month)
         self.calendar.set_marks(self.services.memory.dates_with_memory(start, end))
         self.calendar.set_selected(self.current_date)
@@ -682,17 +682,17 @@ class MemoryPage(BasePage):
         memories = self.services.memory.recent(30)
         for memory in memories:
             day = date.fromisoformat(memory.date)
-            title = memory.title.strip() or "未命名"
+            title = memory.title.strip() or tr("未命名")
             count = len(memory.media)
-            suffix = f" · {count} 项" if count else ""
+            suffix = tr(" · {0} 项", count) if count else ""
             item = QListWidgetItem(
-                f"{day.month} 月 {day.day} 日 · {title}{suffix}"
+                tr("{0} 月 {1} 日 · {2}{3}", day.month, day.day, title, suffix)
             )
             item.setData(Qt.UserRole, memory.date)
             item.setSizeHint(QSize(0, 32))
             self.recent_list.addItem(item)
         total = self.services.memory.count()
-        self.recent_count.setText(f"共 {total} 个记忆点")
+        self.recent_count.setText(tr("共 {0} 个记忆点", total))
 
     def _select_recent(self, day: date) -> None:
         for index in range(self.recent_list.count()):

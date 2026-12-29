@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+from ..i18n import tr, weekday_short
+
 import calendar
 from datetime import date, timedelta
 
@@ -18,7 +20,6 @@ from PyQt5.QtWidgets import QSizePolicy, QWidget
 
 from . import theme
 
-WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 HEADER_H = 22
 CELL_H = 26
 ROWS = 6
@@ -107,7 +108,7 @@ class MonthCalendar(QWidget):
         painter.setFont(base)
         painter.setPen(QColor(theme.MUTED))
         width = self.width() / 7
-        for col, label in enumerate(WEEKDAYS):
+        for col, label in enumerate([weekday_short(i) for i in range(7)]):
             painter.drawText(
                 QRectF(col * width, 0, width, HEADER_H), Qt.AlignCenter, label
             )

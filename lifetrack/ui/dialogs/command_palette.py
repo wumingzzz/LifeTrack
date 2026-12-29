@@ -20,6 +20,7 @@ from ...services.search_service import SearchHit
 from .. import icons, theme
 from ..components import make_label, rgba
 from ..ime_widgets import CompositionLineEdit
+from ...i18n import tr
 
 KIND_ICONS = {
     "time": "clock",
@@ -200,14 +201,14 @@ class CommandPalette(QDialog):
         search_icon.setPixmap(icons.icon_pixmap("search", theme.MUTED, 18))
         input_row.addWidget(search_icon)
         self.input = CompositionLineEdit()
-        self.input.setPlaceholderText("搜索时间、花销、日程、日记、习惯…")
+        self.input.setPlaceholderText(tr("搜索时间、花销、日程、日记、习惯…"))
         self.input.setStyleSheet(
             f"QLineEdit {{ border: none; background: transparent; color: {theme.TEXT};"
             " font-size: 15px; padding: 6px 0; }"
         )
         self.input.setMinimumHeight(34)
         input_row.addWidget(self.input, 1)
-        hint = make_label("Esc 关闭", "Muted")
+        hint = make_label(tr("Esc 关闭"), "Muted")
         input_row.addWidget(hint)
         body.addLayout(input_row)
         body.addWidget(self._divider())
@@ -230,7 +231,7 @@ class CommandPalette(QDialog):
         footer.setSpacing(8)
         self.status = make_label("", "Muted")
         footer.addWidget(self.status, 1)
-        footer.addWidget(make_label("↑↓ 选择   Tab 切换分组   Enter 打开   Esc 关闭", "Muted"))
+        footer.addWidget(make_label(tr("↑↓ 选择   Tab 切换分组   Enter 打开   Esc 关闭"), "Muted"))
         body.addLayout(footer)
 
     @staticmethod
@@ -243,15 +244,15 @@ class CommandPalette(QDialog):
     # ------------------------------------------------------------ 数据
     def _build_actions(self) -> None:
         self._clear_rows()
-        self._add_header("快捷操作")
+        self._add_header(tr("快捷操作"))
         actions = [
-            ("记一笔花销", "金额、分类、备注一次填完", "wallet", "new:expense|"),
-            ("记录时间 / 开始计时", "保存时间段，或直接开始计时", "clock", "new:time|"),
-            ("新建日程", "安排今天或之后的计划", "calendar", "new:schedule|"),
-            ("写今天的日记", "打开当前日期的日记", "book", "open_diary"),
-            ("回到今天", "所有页面同步回今天（Ctrl+T）", "sun", "go_today"),
-            ("立即备份", "把当前数据库备份到 backups/", "download", "backup_now"),
-            ("打开回收站", "恢复或彻底删除记录", "trash", "open_trash"),
+            (tr("记一笔花销"), tr("金额、分类、备注一次填完"), "wallet", "new:expense|"),
+            (tr("记录时间 / 开始计时"), tr("保存时间段，或直接开始计时"), "clock", "new:time|"),
+            (tr("新建日程"), tr("安排今天或之后的计划"), "calendar", "new:schedule|"),
+            (tr("写今天的日记"), tr("打开当前日期的日记"), "book", "open_diary"),
+            (tr("回到今天"), tr("所有页面同步回今天（Ctrl+T）"), "sun", "go_today"),
+            (tr("立即备份"), tr("把当前数据库备份到 backups/"), "download", "backup_now"),
+            (tr("打开回收站"), tr("恢复或彻底删除记录"), "trash", "open_trash"),
         ]
         for title, subtitle, icon, action in actions:
             self._add_row(
@@ -262,35 +263,35 @@ class CommandPalette(QDialog):
         except Exception:
             templates = []
         if templates:
-            self._add_header("常用活动 · 一键计时")
+            self._add_header(tr("常用活动 · 一键计时"))
             for tpl in templates:
                 self._add_row(
                     PaletteItem(
                         "action",
-                        f"开始：{tpl.title}",
-                        f"模板「{tpl.name}」· 已使用 {getattr(tpl, 'usage_count', 0)} 次",
+                        tr("开始：{0}", tpl.title),
+                        tr("模板「{0}」· 已使用 {1} 次", tpl.name, getattr(tpl, 'usage_count', 0)),
                         "zap",
                         theme.PURPLE,
                         action=f"template:{tpl.id}",
                     )
                 )
-        self._add_header("跳转")
+        self._add_header(tr("跳转"))
         pages = [
-            ("今日概览", "home", "dashboard"),
-            ("时间记录", "clock", "time"),
-            ("花销管理", "wallet", "expense"),
-            ("日程日历", "calendar", "calendar"),
-            ("日记", "book", "diary"),
-            ("习惯打卡", "check", "habit"),
-            ("数据统计", "chart", "stats"),
-            ("设置", "settings", "settings"),
+            (tr("今日概览"), "home", "dashboard"),
+            (tr("时间记录"), "clock", "time"),
+            (tr("花销管理"), "wallet", "expense"),
+            (tr("日程日历"), "calendar", "calendar"),
+            (tr("日记"), "book", "diary"),
+            (tr("习惯打卡"), "check", "habit"),
+            (tr("数据统计"), "chart", "stats"),
+            (tr("设置"), "settings", "settings"),
         ]
         for title, icon, key in pages:
             self._add_row(
-                PaletteItem("action", title, "打开页面", icon, ACTION_ICON_COLOR, action=f"page:{key}")
+                PaletteItem("action", title, tr("打开页面"), icon, ACTION_ICON_COLOR, action=f"page:{key}")
             )
         self._finish_rows()
-        self.status.setText("输入关键词开始搜索；↑↓ 选择，Tab 切换分组")
+        self.status.setText(tr("输入关键词开始搜索；↑↓ 选择，Tab 切换分组"))
 
     def _run_search(self) -> None:
         if self.input.is_composing():
@@ -306,20 +307,20 @@ class CommandPalette(QDialog):
             groups = self.services.search.search(keyword)
         except Exception as exc:
             self._clear_rows()
-            self.list_layout.insertWidget(0, make_label(f"搜索失败：{exc}", "ErrorText", wrap=True))
+            self.list_layout.insertWidget(0, make_label(tr("搜索失败：{0}", exc), "ErrorText", wrap=True))
             self.list_layout.addStretch(1)
-            self.status.setText("搜索失败")
+            self.status.setText(tr("搜索失败"))
             self._index = -1
             return
         self._clear_rows()
         if not groups:
             # 三态之三：搜不到就直接把关键词带进新建表单，不用再点一次「快速记录」
-            self._add_header(f"没有找到「{keyword}」· 直接新建一条")
+            self._add_header(tr("没有找到「{0}」· 直接新建一条", keyword))
             for title, subtitle, icon, mode in (
-                ("记一笔花销", "备注将带上这个关键词", "wallet", "expense"),
-                ("记录时间", "活动名称将带上这个关键词", "clock", "time"),
-                ("新建日程", "标题将带上这个关键词", "calendar", "schedule"),
-                ("写一篇日记", "日记标题将带上这个关键词", "book", "diary"),
+                (tr("记一笔花销"), tr("备注将带上这个关键词"), "wallet", "expense"),
+                (tr("记录时间"), tr("活动名称将带上这个关键词"), "clock", "time"),
+                (tr("新建日程"), tr("标题将带上这个关键词"), "calendar", "schedule"),
+                (tr("写一篇日记"), tr("日记标题将带上这个关键词"), "book", "diary"),
             ):
                 self._add_row(
                     PaletteItem(
@@ -332,7 +333,7 @@ class CommandPalette(QDialog):
                     )
                 )
             self._finish_rows()
-            self.status.setText("0 条结果 · 可直接新建")
+            self.status.setText(tr("0 条结果 · 可直接新建"))
             self.select_row(0)
             return
         total = 0
@@ -351,7 +352,7 @@ class CommandPalette(QDialog):
                     )
                 )
         self._finish_rows()
-        self.status.setText(f"{total} 条结果")
+        self.status.setText(tr("{0} 条结果", total))
         self.select_row(0)
 
     # ------------------------------------------------------------ 行管理

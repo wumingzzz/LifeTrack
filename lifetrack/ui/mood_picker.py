@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from ..i18n import tr
+
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QWidget
 
@@ -22,13 +24,13 @@ class MoodPicker(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
-        layout.addWidget(make_label("心情", "Muted"))
+        layout.addWidget(make_label(tr("心情"), "Muted"))
 
         self._group = QButtonGroup(self)
         self._group.setExclusive(False)
         self._buttons: dict[str, QPushButton] = {}
         for key, label, emoji, _color in config.MOODS:
-            button = QPushButton(f"{emoji} {label}")
+            button = QPushButton(f"{emoji} {tr(label)}")
             button.setObjectName("MoodButton")
             button.setCheckable(True)
             button.setCursor(Qt.PointingHandCursor)

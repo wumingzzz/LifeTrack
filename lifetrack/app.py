@@ -1,6 +1,7 @@
 """应用入口：初始化 Qt、数据库与主窗口。"""
 from __future__ import annotations
 
+
 import os
 import sys
 import tempfile
@@ -237,6 +238,15 @@ def main(argv: list[str] | None = None) -> int:
             f"数据库初始化失败：\n{exc}{log_hint}\n\n数据目录：{config.DATA_DIR}",
         )
         return 1
+
+    # 界面语言在创建任何窗口/托盘菜单前确定；LIFETRACK_LANG 供自动化测试覆盖
+    from . import i18n
+
+    env_lang = os.environ.get("LIFETRACK_LANG", "").strip().lower()
+    lang = env_lang if env_lang in i18n.LANGS else services.preferences.language
+    i18n.set_language(lang)
+    if i18n.is_english():
+        app.setApplicationDisplayName(config.APP_NAME)
 
     try:
         services.backup.maybe_auto_backup()

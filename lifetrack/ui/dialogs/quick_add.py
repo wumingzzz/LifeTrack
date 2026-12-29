@@ -28,6 +28,7 @@ from ..components import (
     make_label,
     select_combo_data,
 )
+from ...i18n import tr
 
 MODES = (("expense", "花销"), ("time", "时间"), ("schedule", "日程"))
 
@@ -53,7 +54,7 @@ class QuickAddDialog(QDialog):
         self.saved_id: int | None = None
         self.initial_date = initial_date or date.today()
 
-        self.setWindowTitle("快速记录")
+        self.setWindowTitle(tr("快速记录"))
         self.setModal(True)
         self.setMinimumWidth(560)
         outer = QVBoxLayout(self)
@@ -61,7 +62,7 @@ class QuickAddDialog(QDialog):
         outer.setSpacing(12)
 
         head = QHBoxLayout()
-        head.addWidget(make_label("快速记录", "H1"))
+        head.addWidget(make_label(tr("快速记录"), "H1"))
         head.addStretch(1)
         head.addWidget(make_label("Ctrl + Shift + A", "Muted"))
         outer.addLayout(head)
@@ -75,7 +76,7 @@ class QuickAddDialog(QDialog):
         self.segment_group.setExclusive(True)
         self.buttons = {}
         for key, text in MODES:
-            button = QPushButton(text)
+            button = QPushButton(tr(text))
             button.setObjectName("Segment")
             button.setCheckable(True)
             button.setCursor(Qt.PointingHandCursor)
@@ -106,14 +107,14 @@ class QuickAddDialog(QDialog):
         self.hint_label = make_label("", "Muted")
         footer.addWidget(self.hint_label)
         footer.addStretch(1)
-        self.timer_btn = make_button("开始计时", "Secondary", "play")
+        self.timer_btn = make_button(tr("开始计时"), "Secondary", "play")
         self.timer_btn.clicked.connect(self._start_timer)
         self.timer_btn.setVisible(False)
         footer.addWidget(self.timer_btn)
-        cancel = make_button("取消", "Secondary")
+        cancel = make_button(tr("取消"), "Secondary")
         cancel.clicked.connect(self.reject)
         footer.addWidget(cancel)
-        self.save_btn = make_button("保存", "Primary")
+        self.save_btn = make_button(tr("保存"), "Primary")
         self.save_btn.clicked.connect(self._save)
         footer.addWidget(self.save_btn)
         outer.addLayout(footer)
@@ -151,22 +152,22 @@ class QuickAddDialog(QDialog):
             chip.clicked.connect(lambda _checked=False, v=value: self.amount_edit.setText(v))
             quick_row.addWidget(chip)
         quick_amounts.addLayout(quick_row)
-        quick_amounts.addWidget(make_label("点击填入常用金额，可直接输入小数", "Muted"))
+        quick_amounts.addWidget(make_label(tr("点击填入常用金额，可直接输入小数"), "Muted"))
         amount_row.addLayout(quick_amounts)
         card.body.addLayout(amount_row)
 
-        card.body.addWidget(make_label("分类", "Secondary", weight=500))
+        card.body.addWidget(make_label(tr("分类"), "Secondary", weight=500))
         self.expense_chips = ChipPicker(columns=4)
         card.body.addWidget(self.expense_chips)
 
         note_row = QHBoxLayout()
         note_row.setSpacing(10)
         self.expense_note = QLineEdit()
-        self.expense_note.setPlaceholderText("备注（可选）：午饭、地铁…")
+        self.expense_note.setPlaceholderText(tr("备注（可选）：午饭、地铁…"))
         note_row.addWidget(self.expense_note, 2)
         self.expense_date = DateEdit()
         self.expense_date.setCalendarPopup(True)
-        self.expense_date.setDisplayFormat("M 月 d 日")
+        self.expense_date.setDisplayFormat(tr("M 月 d 日"))
         self.expense_date.setDate(QDate(self.initial_date.year, self.initial_date.month, self.initial_date.day))
         note_row.addWidget(self.expense_date, 1)
         card.body.addLayout(note_row)
@@ -184,7 +185,7 @@ class QuickAddDialog(QDialog):
         card = Card(padding=(18, 16, 18, 16), spacing=10)
 
         self.time_title = QLineEdit()
-        self.time_title.setPlaceholderText("做了什么？例如：写论文")
+        self.time_title.setPlaceholderText(tr("做了什么？例如：写论文"))
         self.time_title.setMinimumHeight(38)
         card.body.addWidget(self.time_title)
 
@@ -192,7 +193,7 @@ class QuickAddDialog(QDialog):
         row.setSpacing(8)
         self.time_date = DateEdit()
         self.time_date.setCalendarPopup(True)
-        self.time_date.setDisplayFormat("M 月 d 日")
+        self.time_date.setDisplayFormat(tr("M 月 d 日"))
         self.time_date.setDate(QDate(self.initial_date.year, self.initial_date.month, self.initial_date.day))
         row.addWidget(self.time_date, 2)
         self.time_start = QTimeEdit()
@@ -226,7 +227,7 @@ class QuickAddDialog(QDialog):
         card = Card(padding=(18, 16, 18, 16), spacing=10)
 
         self.schedule_title = QLineEdit()
-        self.schedule_title.setPlaceholderText("要安排什么？例如：组会")
+        self.schedule_title.setPlaceholderText(tr("要安排什么？例如：组会"))
         self.schedule_title.setMinimumHeight(38)
         card.body.addWidget(self.schedule_title)
 
@@ -234,10 +235,10 @@ class QuickAddDialog(QDialog):
         row.setSpacing(8)
         self.schedule_date = DateEdit()
         self.schedule_date.setCalendarPopup(True)
-        self.schedule_date.setDisplayFormat("M 月 d 日")
+        self.schedule_date.setDisplayFormat(tr("M 月 d 日"))
         self.schedule_date.setDate(QDate(self.initial_date.year, self.initial_date.month, self.initial_date.day))
         row.addWidget(self.schedule_date, 2)
-        self.all_day = CheckBox("全天")
+        self.all_day = CheckBox(tr("全天"))
         row.addWidget(self.all_day)
         row.addStretch(1)
         card.body.addLayout(row)
@@ -291,12 +292,12 @@ class QuickAddDialog(QDialog):
         index = [key for key, _ in MODES].index(mode)
         self.stack.setCurrentIndex(index)
         self.timer_btn.setVisible(mode == "time")
-        self.save_btn.setText("保存" if mode != "time" else "保存记录")
+        self.save_btn.setText(tr("保存") if mode != "time" else tr("保存记录"))
         self.hint_label.setText(
             {
-                "expense": "输入金额 → 选分类 → 回车保存",
-                "time": "填写活动与时间段；也可以直接开始计时",
-                "schedule": "日程会在日历中显示，并按设置提前提醒",
+                "expense": tr("输入金额 → 选分类 → 回车保存"),
+                "time": tr("填写活动与时间段；也可以直接开始计时"),
+                "schedule": tr("日程会在日历中显示，并按设置提前提醒"),
             }[mode]
         )
         self.error_label.setVisible(False)
@@ -317,7 +318,7 @@ class QuickAddDialog(QDialog):
             self.services.preferences.last_category("expense"),
         )
         for combo in (self.time_category, self.schedule_category):
-            fill_category_combo(combo, time_categories, "未分类")
+            fill_category_combo(combo, time_categories, tr("未分类"))
         select_combo_data(self.time_category, self.services.preferences.last_category("time"))
         select_combo_data(self.schedule_category, self.services.preferences.last_category("time"))
 
@@ -325,19 +326,19 @@ class QuickAddDialog(QDialog):
         start = self.time_start.time().toPyTime()
         end = self.time_end.time().toPyTime()
         if end <= start:
-            self.time_hint.setText("结束时间早于开始时间，将按次日结束记录（跨天）。")
+            self.time_hint.setText(tr("结束时间早于开始时间，将按次日结束记录（跨天）。"))
         else:
             minutes = (
                 datetime.combine(date.today(), end) - datetime.combine(date.today(), start)
             ).seconds // 60
-            self.time_hint.setText(f"时长约 {minutes} 分钟。")
+            self.time_hint.setText(tr("时长约 {0} 分钟。", minutes))
 
     def _update_reminder_hint(self) -> None:
         if self.services.preferences.reminders_enabled:
             lead = self.services.preferences.reminder_lead_minutes
-            text = f"将在开始前 {lead} 分钟提醒（需程序运行中）。" if lead else "将在开始时刻提醒（需程序运行中）。"
+            text = tr("将在开始前 {0} 分钟提醒（需程序运行中）。", lead) if lead else tr("将在开始时刻提醒（需程序运行中）。")
         else:
-            text = "提醒已在设置中关闭，可在「设置 → 提醒」重新开启。"
+            text = tr("提醒已在设置中关闭，可在「设置 → 提醒」重新开启。")
         self.reminder_hint.setText(text)
 
     def showEvent(self, event) -> None:
@@ -359,7 +360,7 @@ class QuickAddDialog(QDialog):
             self._show_error(str(exc))
             return
         except Exception as exc:  # 数据库/磁盘异常也要明确告知
-            self._show_error(f"保存失败：{exc}")
+            self._show_error(tr("保存失败：{0}", exc))
             return
         self.accept()
 

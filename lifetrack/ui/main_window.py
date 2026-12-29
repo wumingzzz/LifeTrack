@@ -1,6 +1,11 @@
 """主窗口：侧边导航 + 页面栈 + 全局轻提示。"""
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 from PyQt5.QtCore import QByteArray, QSize, Qt
 from PyQt5.QtGui import QIcon, QCursor, QKeySequence
 from PyQt5.QtWidgets import (
@@ -39,6 +44,7 @@ from .pages.time_page import TimePage
 from .tray import ReminderBanner, TrayController
 from .window_state import decode_geometry, encode_geometry
 from .window_theme import apply_dark_titlebar
+from ..i18n import tr
 
 NAV_ITEMS = [
     ("dashboard", "今日概览", "home", "日常"),
@@ -166,7 +172,7 @@ class MainWindow(QMainWindow):
         text_box = QVBoxLayout()
         text_box.setSpacing(1)
         text_box.addWidget(make_label(config.APP_NAME, "SidebarBrand"))
-        text_box.addWidget(make_label("生活轨迹 · 个人管理", "SidebarTagline"))
+        text_box.addWidget(make_label(tr("生活轨迹 · 个人管理"), "SidebarTagline"))
         brand.addLayout(text_box, 1)
         layout.addLayout(brand)
         layout.addSpacing(16)
@@ -175,7 +181,7 @@ class MainWindow(QMainWindow):
         search_btn.setObjectName("SidebarSearch")
         search_btn.setFixedHeight(34)
         search_btn.setCursor(QCursor(Qt.PointingHandCursor))
-        search_btn.setToolTip("全局搜索（Ctrl+K）")
+        search_btn.setToolTip(tr("全局搜索（Ctrl+K）"))
         search_layout = QHBoxLayout(search_btn)
         search_layout.setContentsMargins(9, 0, 8, 0)
         search_layout.setSpacing(7)
@@ -183,7 +189,7 @@ class MainWindow(QMainWindow):
         search_icon.setPixmap(icons.icon_pixmap("search", theme.SIDEBAR_TEXT, 14))
         search_icon.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         search_layout.addWidget(search_icon)
-        search_text = QLabel("搜索记录")
+        search_text = QLabel(tr("搜索记录"))
         search_text.setStyleSheet(f"color: {theme.SIDEBAR_TEXT}; font-size: 13px; background: transparent;")
         search_text.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         search_layout.addWidget(search_text)
@@ -198,17 +204,17 @@ class MainWindow(QMainWindow):
 
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
-        section = "日常"
+        section = None
         for key, text, icon_name, group in NAV_ITEMS:
             if group != section:
                 layout.addSpacing(16)
-                layout.addWidget(make_label(group.upper(), "SidebarSection"))
+                layout.addWidget(make_label(tr(group).upper(), "SidebarSection"))
                 layout.addSpacing(2)
                 section = group
             elif key == "dashboard":
-                layout.addWidget(make_label("日常", "SidebarSection"))
+                layout.addWidget(make_label(tr("日常"), "SidebarSection"))
                 layout.addSpacing(2)
-            button = NavButton(text, icon_name)
+            button = NavButton(tr(text), icon_name)
             button.clicked.connect(lambda _checked=False, k=key: self.navigate(k))
             self.nav_group.addButton(button)
             self.nav_buttons[key] = button
@@ -224,11 +230,11 @@ class MainWindow(QMainWindow):
         status_row = QHBoxLayout()
         status_row.setSpacing(6)
         status_row.addWidget(Dot("#3FB984", 7))
-        status_row.addWidget(make_label("本地存储 · 离线可用", "SidebarTagline"))
+        status_row.addWidget(make_label(tr("本地存储 · 离线可用"), "SidebarTagline"))
         status_row.addStretch(1)
         footer_layout.addLayout(status_row)
         self.sidebar_date = make_label(human_date(self.context.current_date), "SidebarTagline")
-        self.sidebar_date.setToolTip("当前正在查看的日期 · Ctrl+T 回到今天")
+        self.sidebar_date.setToolTip(tr("当前正在查看的日期 · Ctrl+T 回到今天"))
         footer_layout.addWidget(self.sidebar_date)
         layout.addWidget(footer)
         return sidebar
@@ -264,11 +270,11 @@ class MainWindow(QMainWindow):
 
     def _on_deleted(self, message: str, trash_id: int) -> None:
         self._last_trash_id = trash_id
-        self.undo_bar.show_message(f"{message} · 已移入回收站")
+        self.undo_bar.show_message(tr("{0} · 已移入回收站", message))
 
     def undo_last_delete(self) -> None:
         if not self._last_trash_id:
-            self.show_toast("没有可撤销的删除", "info")
+            self.show_toast(tr("没有可撤销的删除"), "info")
             return
         try:
             self.services.trash.restore(self._last_trash_id)
@@ -277,7 +283,7 @@ class MainWindow(QMainWindow):
             return
         self._last_trash_id = None
         self.undo_bar.hide()
-        self.context.notify("已撤销删除")
+        self.context.notify(tr("已撤销删除"))
 
     def quick_add(self, mode: str = "expense", keyword: str = "") -> None:
         dialog = QuickAddDialog(
@@ -290,12 +296,12 @@ class MainWindow(QMainWindow):
         if not dialog.exec_():
             return
         messages = {
-            "expense": "已记录一笔花销",
-            "time": "已保存时间记录",
-            "schedule": "日程已创建",
-            "timer": "计时开始，可在时间页查看",
+            "expense": tr("已记录一笔花销"),
+            "time": tr("已保存时间记录"),
+            "schedule": tr("日程已创建"),
+            "timer": tr("计时开始，可在时间页查看"),
         }
-        self.context.notify(messages.get(dialog.saved_kind, "已保存"))
+        self.context.notify(messages.get(dialog.saved_kind, tr("已保存")))
 
     def open_trash(self) -> None:
         from .dialogs.trash_dialog import TrashDialog
@@ -356,23 +362,23 @@ class MainWindow(QMainWindow):
             (item for item in self.services.templates.list() if item.id == template_id), None
         )
         if template is None:
-            self.context.toast("这个模板已被删除", "error")
+            self.context.toast(tr("这个模板已被删除"), "error")
             return
         try:
             self.services.templates.start(template, self.services.time)
         except ValueError as exc:
             self.context.toast(str(exc), "error")
             return
-        self.context.notify(f"已开始计时 · {template.name}")
+        self.context.notify(tr("已开始计时 · {0}", template.name))
         self.go_to("time", self.context.current_date)
 
     def _backup_now(self) -> None:
         try:
             path = self.services.backup.backup_now()
         except Exception as exc:
-            self.context.toast(f"备份失败：{exc}", "error")
+            self.context.toast(tr("备份失败：{0}", exc), "error")
             return
-        self.context.toast(f"已备份：{path.name}", "success")
+        self.context.toast(tr("已备份：{0}", path.name), "success")
 
     def _quick_diary(self, keyword: str = "") -> None:
         self.go_to("diary", self.context.current_date)
@@ -438,7 +444,7 @@ class MainWindow(QMainWindow):
             if hasattr(page, "after_refresh"):
                 page.after_refresh()
         except Exception as exc:  # 数据库损坏/磁盘异常时保持窗口存活，提示用户去恢复备份
-            self.context.toast(f"刷新页面失败：{exc}", "error")
+            self.context.toast(tr("刷新页面失败：{0}", exc), "error")
 
     def show_toast(self, message: str, kind: str = "success") -> None:
         self.toast.show_message(message, kind)
@@ -543,7 +549,7 @@ class MainWindow(QMainWindow):
             elif hasattr(page, "refresh"):
                 page.refresh()
         except Exception as exc:
-            self.context.toast(f"打开页面失败：{exc}", "error")
+            self.context.toast(tr("打开页面失败：{0}", exc), "error")
 
     def navigate_back(self) -> None:
         if self._history_index > 0:
@@ -621,7 +627,7 @@ class MainWindow(QMainWindow):
                 focus=True,
             )
             self._safe_refresh(page)
-        self.context.toast(f"已回到今天 · {human_date(day)}", "info")
+        self.context.toast(tr("已回到今天 · {0}", human_date(day)), "info")
 
     # 兼容既有调用（页面、托盘、日历）
     def open_dashboard(self, day) -> None:
@@ -643,6 +649,49 @@ class MainWindow(QMainWindow):
         self._force_quit = True
         self.close()
 
+    def restart_app(self) -> None:
+        """保存数据并关闭当前实例后，由独立后台进程延时拉起新实例（用于切换语言等）。
+
+        先 shutdown 落盘、暂停计时并关闭数据库，再启动延时 2 秒的重启器，避免：
+        1. 单实例锁尚未释放时新进程启动（try_acquire 的 removeServer 会误踢旧实例）；
+        2. 用户取消退出（如日记保存失败）时新旧进程同时存活。
+        """
+        if not self.shutdown(save_state=True):
+            return
+        if os.environ.get("LIFETRACK_NO_RESTART") == "1":
+            return
+        script_args = [
+            a for a in sys.argv[1:]
+            if a not in ("--minimized", "--smoke-test")
+        ]
+        if getattr(sys, "frozen", False):
+            file_path = str(Path(sys.executable).resolve())
+            extra_args: list[str] = []
+        else:
+            file_path = str(Path(sys.executable).resolve())
+            extra_args = [str(Path(__file__).resolve().parents[2] / "run.py")]
+        all_args = extra_args + script_args
+        # 用 PowerShell 单引号字面量转义路径中的单引号，避免命令行引号问题
+        ps_args = ",".join("'" + a.replace("'", "''") + "'" for a in all_args)
+        ps_cmd = (
+            "Start-Sleep -Seconds 2; "
+            f"Start-Process -FilePath '{file_path}'" + (f" -ArgumentList {ps_args}" if all_args else "")
+        )
+        creationflags = 0
+        if sys.platform == "win32":
+            creationflags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+                subprocess, "CREATE_NO_WINDOW", 0
+            )
+        subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_cmd],
+            creationflags=creationflags,
+            close_fds=True,
+        )
+        self._force_quit = True
+        app = QApplication.instance()
+        if app is not None:
+            app.quit()
+
     def shutdown(self, save_state: bool = True) -> bool:
         """保存日记、暂停计时、关闭数据库。返回是否可以退出。"""
         if save_state:
@@ -655,9 +704,9 @@ class MainWindow(QMainWindow):
         if not saved:
             if not ConfirmDialog.ask(
                 self,
-                "日记尚未保存",
-                "当前日记保存失败，直接退出会丢失未保存的内容。仍要退出吗？",
-                "仍然退出",
+                tr("日记尚未保存"),
+                tr("当前日记保存失败，直接退出会丢失未保存的内容。仍要退出吗？"),
+                tr("仍然退出"),
             ):
                 return False
         try:
@@ -720,9 +769,8 @@ class MainWindow(QMainWindow):
         if not self.services.preferences.tray_hint_shown:
             self.services.preferences.tray_hint_shown = True
             self.tray.tray.showMessage(
-                "LifeTrack 仍在后台运行",
-                "窗口已最小化到系统托盘，日程提醒会继续工作。"
-                "要完全退出，请右键托盘图标选择「退出 LifeTrack」。",
+                tr("LifeTrack 仍在后台运行"),
+                tr("窗口已最小化到系统托盘，日程提醒会继续工作。要完全退出，请右键托盘图标选择「退出 LifeTrack」。"),
                 QSystemTrayIcon.Information,
                 8000,
             )

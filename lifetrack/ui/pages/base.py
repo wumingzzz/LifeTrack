@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QScrollArea, QVBoxLayout, QWidget
+from ...i18n import tr
 
 
 class BasePage(QWidget):
@@ -28,7 +29,7 @@ class BasePage(QWidget):
             self.refresh()
         except Exception as exc:  # 数据损坏/磁盘异常时保持窗口存活，下次进入再试
             if self.context is not None:
-                self.context.toast(f"刷新页面失败：{exc}", "error")
+                self.context.toast(tr("刷新页面失败：{0}", exc), "error")
             return
         self.after_refresh()
 

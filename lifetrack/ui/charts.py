@@ -13,6 +13,7 @@ from PyQt5.QtGui import QColor, QCursor, QFont, QFontMetrics, QPainter, QPen
 from PyQt5.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
 
 from . import theme
+from ..i18n import cat_label, tr
 
 
 def _font(size: int = 11, weight: int = QFont.Normal) -> QFont:
@@ -40,7 +41,7 @@ def _has_click_handler(widget) -> bool:
 
 def _click_hint(widget) -> str:
     """不能点的图表不显示「点击查看明细」。"""
-    return "（点击查看明细）" if _has_click_handler(widget) else ""
+    return tr("（点击查看明细）") if _has_click_handler(widget) else ""
 
 
 def _sync_cursor(widget, over_target: bool) -> None:
@@ -110,7 +111,7 @@ class DonutChart(QWidget):
         if name:
             value = next((v for n, v, _ in self._items if n == name), 0)
             QToolTip.showText(
-                event.globalPos(), html.escape(f"{name}：{value:g}{_click_hint(self)}"), self
+                event.globalPos(), html.escape(tr("{0}：{1}", cat_label(name), f"{value:g}") + _click_hint(self)), self
             )
         else:
             QToolTip.hideText()
@@ -146,7 +147,7 @@ class DonutChart(QWidget):
             painter.drawArc(arc_rect, 0, 360 * 16)
             painter.setPen(QColor(theme.MUTED))
             painter.setFont(_font(13))
-            painter.drawText(self.rect(), Qt.AlignCenter, "暂无数据")
+            painter.drawText(self.rect(), Qt.AlignCenter, tr("暂无数据"))
             return
 
         start_angle = 90.0
@@ -213,7 +214,7 @@ class BarChart(QWidget):
         if not self._values or all(value <= 0 for _, value in self._values):
             painter.setPen(QColor(theme.MUTED))
             painter.setFont(_font(12))
-            painter.drawText(self.rect(), Qt.AlignCenter, "暂无数据")
+            painter.drawText(self.rect(), Qt.AlignCenter, tr("暂无数据"))
             return
 
         max_value = self._max_override or max(value for _, value in self._values)
@@ -335,7 +336,7 @@ class HBarChart(QWidget):
         if not self._rows or sum(value for _, value, _ in self._rows) <= 0:
             painter.setPen(QColor(theme.MUTED))
             painter.setFont(_font(12))
-            painter.drawText(self.rect(), Qt.AlignCenter, "暂无数据")
+            painter.drawText(self.rect(), Qt.AlignCenter, tr("暂无数据"))
             return
         max_value = max(value for _, value, _ in self._rows) or 1
         row_height = self._row_height()
@@ -406,8 +407,8 @@ class TimelineBar(QWidget):
 
         painter.setFont(_font(11))
         painter.setPen(QColor(theme.MUTED))
-        painter.drawText(QRectF(0, 15, 40, 14), Qt.AlignRight | Qt.AlignVCenter, "计划")
-        painter.drawText(QRectF(0, 40, 40, 14), Qt.AlignRight | Qt.AlignVCenter, "实际")
+        painter.drawText(QRectF(0, 15, 40, 14), Qt.AlignRight | Qt.AlignVCenter, tr("计划"))
+        painter.drawText(QRectF(0, 40, 40, 14), Qt.AlignRight | Qt.AlignVCenter, tr("实际"))
         painter.setPen(Qt.NoPen)
         painter.setBrush(QColor("#F4F6FB"))
         painter.drawRoundedRect(plan_bar, 4, 4)
@@ -520,7 +521,7 @@ class HabitHeatmap(QWidget):
         if not self._days:
             painter.setPen(QColor(theme.MUTED))
             painter.setFont(_font(12))
-            painter.drawText(self.rect(), Qt.AlignCenter, "暂无打卡记录")
+            painter.drawText(self.rect(), Qt.AlignCenter, tr("暂无打卡记录"))
             return
         cell, gap = self._cell, self._gap
         left, top = self._layout()
@@ -539,11 +540,11 @@ class HabitHeatmap(QWidget):
             if col and col - last_label < 3:
                 continue
             painter.setPen(QColor(theme.MUTED))
-            painter.drawText(QPointF(left + col * (cell + gap), 11), f"{monday.month} 月")
+            painter.drawText(QPointF(left + col * (cell + gap), 11), tr("{0} 月", monday.month))
             last_label = col
 
         # 左侧只标四个星期刻度，密排反而看不清。
-        for row, label in ((0, "一"), (2, "三"), (4, "五"), (6, "日")):
+        for row, label in ((0, tr("一")), (2, tr("三")), (4, tr("五")), (6, tr("日"))):
             painter.setPen(QColor(theme.MUTED))
             painter.drawText(
                 QRectF(left - self.GUTTER, top + row * (cell + gap), self.GUTTER - 5, cell),
@@ -575,9 +576,9 @@ class HabitHeatmap(QWidget):
         if 0 <= index < len(self._days):
             day, done = self._days[index]
             if day > date.today():
-                text = f"{day.month} 月 {day.day} 日 · 尚未到来"
+                text = tr("{0} 月 {1} 日 · 尚未到来", day.month, day.day)
             elif self._start and day < self._start:
-                text = f"{day.month} 月 {day.day} 日 · 尚未开始"
+                text = tr("{0} 月 {1} 日 · 尚未开始", day.month, day.day)
             else:
-                text = f"{day.month} 月 {day.day} 日 · {'已完成' if done else '未完成'}"
+                text = tr("{0} 月 {1} 日 · {2}", day.month, day.day, tr("已完成") if done else tr("未完成"))
             QToolTip.showText(event.globalPos(), text, self)

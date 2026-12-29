@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import QSizePolicy, QToolTip, QWidget
 
 from . import theme
 from .charts import _font
+from ..i18n import tr
 
 MINUTES_PER_DAY = 1440
 
@@ -54,10 +55,9 @@ class TimeRangeBar(QWidget):
         self._press_end = 0
 
         self.setObjectName("TimeRangeBar")
-        self.setAccessibleName("时间范围拖动条")
+        self.setAccessibleName(tr("时间范围拖动条"))
         self.setToolTip(
-            "在空白处拖动创建时间段；拖两端拉伸，拖中间平移。\n"
-            "左右方向键平移选区，Shift + 方向键调整结束时间，Home / End 移到当天首尾。"
+            tr("在空白处拖动创建时间段；拖两端拉伸，拖中间平移。\n左右方向键平移选区，Shift + 方向键调整结束时间，Home / End 移到当天首尾。")
         )
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMouseTracking(True)

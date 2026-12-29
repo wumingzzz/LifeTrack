@@ -8,13 +8,14 @@ from PyQt5.QtWidgets import QHBoxLayout, QLineEdit, QTextEdit, QTimeEdit, QVBoxL
 
 from ...models import TimeEntry
 from ..components import ComboBox, DateEdit, FormDialog, fill_category_combo, make_label, select_combo_data
+from ...i18n import tr
 
 
 class TimeEntryDialog(FormDialog):
     def __init__(self, services, parent=None, entry: TimeEntry | None = None, initial_date: date | None = None):
         super().__init__(
-            "编辑时间记录" if entry else "新增时间记录",
-            "记录一段时间内做了什么。结束时间早于开始时间时，会自动按次日计算（支持跨午夜）。",
+            tr("编辑时间记录") if entry else tr("新增时间记录"),
+            tr("记录一段时间内做了什么。结束时间早于开始时间时，会自动按次日计算（支持跨午夜）。"),
             parent,
             width=560,
         )
@@ -23,7 +24,7 @@ class TimeEntryDialog(FormDialog):
 
         self.date_edit = DateEdit()
         self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDisplayFormat("yyyy 年 M 月 d 日")
+        self.date_edit.setDisplayFormat(tr("yyyy 年 M 月 d 日"))
         self.start_edit = QTimeEdit()
         self.start_edit.setDisplayFormat("HH:mm")
         self.start_edit.setFixedWidth(96)
@@ -36,31 +37,31 @@ class TimeEntryDialog(FormDialog):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(10)
         for label_text, widget in (
-            ("日期", self.date_edit),
-            ("开始", self.start_edit),
-            ("结束", self.end_edit),
+            (tr("日期"), self.date_edit),
+            (tr("开始"), self.start_edit),
+            (tr("结束"), self.end_edit),
         ):
             box = QVBoxLayout()
             box.setSpacing(4)
             box.addWidget(make_label(label_text, "Muted"))
             box.addWidget(widget)
             row.addLayout(box, 2 if label_text == "日期" else 1)
-        self.add_field("时间", time_row)
+        self.add_field(tr("时间"), time_row)
         self.cross_hint = make_label("", "Muted")
         self.form.addWidget(self.cross_hint)
 
         self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText("例如：写论文、英语阅读、跑步")
-        self.add_field("活动名称", self.title_edit)
+        self.title_edit.setPlaceholderText(tr("例如：写论文、英语阅读、跑步"))
+        self.add_field(tr("活动名称"), self.title_edit)
 
         self.category_combo = ComboBox()
-        fill_category_combo(self.category_combo, services.categories.list("time"), "未分类")
-        self.add_field("分类", self.category_combo)
+        fill_category_combo(self.category_combo, services.categories.list("time"), tr("未分类"))
+        self.add_field(tr("分类"), self.category_combo)
 
         self.note_edit = QTextEdit()
         self.note_edit.setFixedHeight(72)
-        self.note_edit.setPlaceholderText("可选：补充说明")
-        self.add_field("备注", self.note_edit)
+        self.note_edit.setPlaceholderText(tr("可选：补充说明"))
+        self.add_field(tr("备注"), self.note_edit)
 
         self.start_edit.timeChanged.connect(self._update_hint)
         self.end_edit.timeChanged.connect(self._update_hint)
@@ -89,10 +90,10 @@ class TimeEntryDialog(FormDialog):
         start = self.start_edit.time().toPyTime()
         end = self.end_edit.time().toPyTime()
         if end <= start:
-            self.cross_hint.setText("结束时间早于开始时间：将记录为次日结束（跨天）。")
+            self.cross_hint.setText(tr("结束时间早于开始时间：将记录为次日结束（跨天）。"))
         else:
             minutes = (datetime.combine(date.today(), end) - datetime.combine(date.today(), start)).seconds // 60
-            self.cross_hint.setText(f"时长约 {minutes} 分钟。")
+            self.cross_hint.setText(tr("时长约 {0} 分钟。", minutes))
 
     def perform_save(self) -> None:
         day = self.date_edit.date().toPyDate()

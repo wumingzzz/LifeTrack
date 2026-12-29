@@ -6,6 +6,8 @@ import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Iterable
+from . import i18n
+from .i18n import tr
 
 DATE_FMT = "%Y-%m-%d"
 DATETIME_FMT = "%Y-%m-%d %H:%M"
@@ -156,7 +158,7 @@ def csv_safe(value) -> str:
 def format_minutes(minutes: int | float, compact: bool = False) -> str:
     minutes = int(round(minutes))
     if minutes <= 0:
-        return "0 分钟"
+        return tr("0 分钟")
     hours, mins = divmod(minutes, 60)
     if compact:
         if hours and mins:
@@ -165,17 +167,17 @@ def format_minutes(minutes: int | float, compact: bool = False) -> str:
             return f"{hours}h"
         return f"{mins}m"
     if hours and mins:
-        return f"{hours} 小时 {mins} 分钟"
+        return tr("{0} 小时 {1} 分钟", hours, mins)
     if hours:
-        return f"{hours} 小时"
-    return f"{mins} 分钟"
+        return tr("{0} 小时", hours)
+    return tr("{0} 分钟", mins)
 
 
 def format_hours(minutes: int | float) -> str:
     """用于统计文案：18.5 小时"""
     hours = round(minutes / 60, 1)
     text = f"{hours:.1f}".rstrip("0").rstrip(".")
-    return f"{text} 小时"
+    return f"{text}h" if i18n.is_english() else f"{text} 小时"
 
 
 # ---------------------------------------------------------------- 区间切分
@@ -213,19 +215,19 @@ def overlaps(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datet
 
 
 def human_date(value: date) -> str:
-    return f"{value.year} 年 {value.month} 月 {value.day} 日"
+    return tr("{0} 年 {1} 月 {2} 日", value.year, value.month, value.day)
 
 
 def human_date_short(value: date) -> str:
-    return f"{value.month} 月 {value.day} 日"
+    return tr("{0} 月 {1} 日", value.month, value.day)
 
 
 def relative_day_label(value: date) -> str:
     delta = (value - today()).days
     if delta == 0:
-        return "今天"
+        return tr("今天")
     if delta == -1:
-        return "昨天"
+        return tr("昨天")
     if delta == 1:
-        return "明天"
+        return tr("明天")
     return ""

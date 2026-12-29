@@ -33,6 +33,7 @@ from ..components import (
 from ..month_calendar import MonthCalendar
 from ..mood_picker import MoodPicker
 from .base import BasePage
+from ...i18n import tr, weekday_name, weekday_short
 
 
 class DiaryListItem(QWidget):
@@ -45,7 +46,7 @@ class DiaryListItem(QWidget):
         top.setSpacing(6)
         try:
             day = date.fromisoformat(entry.date)
-            date_text = f"{day.month} 月 {day.day} 日 · {config.WEEKDAY_SHORT[day.weekday()]}"
+            date_text = tr("{0} 月 {1} 日 · {2}", day.month, day.day, weekday_short(day.weekday()))
         except ValueError:
             date_text = entry.date
         top.addWidget(make_label(date_text, size=11, weight=600, color=theme.PRIMARY))
@@ -56,7 +57,7 @@ class DiaryListItem(QWidget):
             emoji.setStyleSheet('font-family: "Segoe UI Emoji"; font-size: 14px;')
             top.addWidget(emoji)
         layout.addLayout(top)
-        title = entry.title or "无标题"
+        title = entry.title or tr("无标题")
         layout.addWidget(make_label(title, size=13, weight=600))
         snippet = entry.content.strip().replace("\n", " ")
         if snippet:
@@ -88,7 +89,7 @@ class DiaryPage(BasePage):
         outer.setContentsMargins(20, 16, 20, 18)
         outer.setSpacing(12)
 
-        self.header = PageHeader("日记", "每天写一点，自动保存，随时可以回来修改。")
+        self.header = PageHeader(tr("日记"), tr("每天写一点，自动保存，随时可以回来修改。"))
         self.date_nav = DateNav(date.today())
         self.date_nav.changed.connect(self._on_date_changed)
         self.header.actions.addWidget(self.date_nav)
@@ -103,7 +104,7 @@ class DiaryPage(BasePage):
         cal_head.setSpacing(4)
         self.cal_prev = make_button("‹", "Ghost")
         self.cal_prev.setFixedSize(24, 24)
-        self.cal_prev.setToolTip("上一个月")
+        self.cal_prev.setToolTip(tr("上一个月"))
         self.cal_prev.clicked.connect(lambda: self._change_month(-1))
         cal_head.addWidget(self.cal_prev)
         self.cal_month_label = make_label("", "Caption")
@@ -111,7 +112,7 @@ class DiaryPage(BasePage):
         cal_head.addWidget(self.cal_month_label, 1)
         self.cal_next = make_button("›", "Ghost")
         self.cal_next.setFixedSize(24, 24)
-        self.cal_next.setToolTip("下一个月")
+        self.cal_next.setToolTip(tr("下一个月"))
         self.cal_next.clicked.connect(lambda: self._change_month(1))
         cal_head.addWidget(self.cal_next)
         self.list_card.body.addLayout(cal_head)
@@ -120,19 +121,19 @@ class DiaryPage(BasePage):
         self.diary_calendar.clicked.connect(self._on_calendar_click)
         self.list_card.body.addWidget(self.diary_calendar)
         self.list_card.body.addWidget(
-            make_label("有小圆点的日子写过日记，点日期直接翻到那天", "Muted", wrap=True)
+            make_label(tr("有小圆点的日子写过日记，点日期直接翻到那天"), "Muted", wrap=True)
         )
 
         self.search_edit = CompositionLineEdit(lambda: self._search_timer.start())
         self.search_edit.setObjectName("SearchBox")
-        self.search_edit.setPlaceholderText("搜索日记内容…")
+        self.search_edit.setPlaceholderText(tr("搜索日记内容…"))
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.addAction(
             QIcon(icons.icon_pixmap("search", theme.MUTED, 16)), QLineEdit.LeadingPosition
         )
         self.search_edit.textChanged.connect(lambda _text: self._search_timer.start())
         self.list_card.body.addWidget(self.search_edit)
-        self.list_caption = make_label("最近记录", "Caption")
+        self.list_caption = make_label(tr("最近记录"), "Caption")
         self.list_card.body.addWidget(self.list_caption)
         self.list_widget = QListWidget()
         self.list_widget.setSpacing(2)
@@ -150,8 +151,8 @@ class DiaryPage(BasePage):
         top.addWidget(self.date_title)
         self.weekday_label = make_label("", "Muted")
         top.addWidget(self.weekday_label)
-        self.memory_btn = make_button("这天有记忆点", "TinyGhost", "star")
-        self.memory_btn.setToolTip("打开记忆点页看这天的照片和感受")
+        self.memory_btn = make_button(tr("这天有记忆点"), "TinyGhost", "star")
+        self.memory_btn.setToolTip(tr("打开记忆点页看这天的照片和感受"))
         self.memory_btn.clicked.connect(self._open_memory)
         self.memory_btn.hide()
         top.addWidget(self.memory_btn)
@@ -167,27 +168,27 @@ class DiaryPage(BasePage):
 
         self.title_edit = CompositionLineEdit(self._on_composition_finished)
         self.title_edit.setObjectName("TitleInput")
-        self.title_edit.setPlaceholderText("给今天起个标题…")
+        self.title_edit.setPlaceholderText(tr("给今天起个标题…"))
         self.title_edit.textChanged.connect(self._on_edit)
         self.editor_card.body.addWidget(self.title_edit)
 
         self.content_edit = CompositionTextEdit(self._on_composition_finished)
         self.content_edit.setObjectName("DiaryEditor")
-        self.content_edit.setPlaceholderText("今天发生了什么？记录一点也好……")
+        self.content_edit.setPlaceholderText(tr("今天发生了什么？记录一点也好……"))
         self.content_edit.textChanged.connect(self._on_edit)
         self.content_edit.setAcceptRichText(False)
         self.editor_card.body.addWidget(self.content_edit, 1)
 
         footer = QHBoxLayout()
         footer.setSpacing(10)
-        self.word_count = make_label("0 字", "Muted")
+        self.word_count = make_label(tr("0 字"), "Muted")
         footer.addWidget(self.word_count)
         footer.addStretch(1)
-        self.delete_btn = make_button("删除", "Ghost", "trash")
+        self.delete_btn = make_button(tr("删除"), "Ghost", "trash")
         self.delete_btn.clicked.connect(self._delete_entry)
-        self.save_btn = make_button("保存", "Primary")
+        self.save_btn = make_button(tr("保存"), "Primary")
         self.save_btn.clicked.connect(self.save_now)
-        self.save_btn.setToolTip("立即保存（Ctrl + S）；停止输入约 1 秒也会自动保存")
+        self.save_btn.setToolTip(tr("立即保存（Ctrl + S）；停止输入约 1 秒也会自动保存"))
         footer.addWidget(self.delete_btn)
         footer.addWidget(self.save_btn)
         self._save_shortcut = QShortcut(QKeySequence("Ctrl+S"), self)
@@ -200,7 +201,7 @@ class DiaryPage(BasePage):
     def load_date(self, day: date, force: bool = False) -> None:
         if not force and self._dirty:
             if not self.save_now():
-                self.context.toast("当前日记还未保存完成，已保留在本页，请稍后重试", "error")
+                self.context.toast(tr("当前日记还未保存完成，已保留在本页，请稍后重试"), "error")
                 self.date_nav.blockSignals(True)
                 self.date_nav.set_date(self.current_date)
                 self.date_nav.blockSignals(False)
@@ -215,19 +216,19 @@ class DiaryPage(BasePage):
         self.date_nav.blockSignals(True)
         self.date_nav.set_date(day)
         self.date_nav.blockSignals(False)
-        self.date_title.setText(f"{day.month} 月 {day.day} 日")
-        self.weekday_label.setText(config.WEEKDAY_NAMES[day.weekday()])
+        self.date_title.setText(tr("{0} 月 {1} 日", day.month, day.day))
+        self.weekday_label.setText(weekday_name(day.weekday()))
         if entry:
             self.title_edit.setText(entry.title)
             self.content_edit.setPlainText(entry.content)
             self._mood = entry.mood
-            self.status_label.setText(f"已保存 {entry.updated_at[11:16]}" if entry.updated_at else "已保存")
+            self.status_label.setText(tr("已保存 {0}", entry.updated_at[11:16]) if entry.updated_at else tr("已保存"))
             self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         else:
             self.title_edit.clear()
             self.content_edit.clear()
             self._mood = ""
-            self.status_label.setText("尚未记录")
+            self.status_label.setText(tr("尚未记录"))
             self.status_label.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
         self.mood_picker.set_mood(self._mood)
         self._dirty = False
@@ -264,7 +265,7 @@ class DiaryPage(BasePage):
             # 拼音串还在预编辑，此刻 textChanged 的内容不是最终正文
             return
         self._dirty = True
-        self.status_label.setText("未保存")
+        self.status_label.setText(tr("未保存"))
         self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._update_word_count()
         self._autosave.start()
@@ -274,7 +275,7 @@ class DiaryPage(BasePage):
             return
         self._mood = key
         self._dirty = True
-        self.status_label.setText("未保存")
+        self.status_label.setText(tr("未保存"))
         self.status_label.setStyleSheet(f"color: {theme.WARNING_TEXT}; font-size: 12px;")
         self._autosave.start()
 
@@ -286,7 +287,7 @@ class DiaryPage(BasePage):
     def _update_word_count(self) -> None:
         text = self.content_edit.toPlainText()
         count = len("".join(text.split()))
-        self.word_count.setText(f"{count} 字")
+        self.word_count.setText(tr("{0} 字", count))
 
     def save_now(self) -> bool:
         if self._loading:
@@ -297,7 +298,7 @@ class DiaryPage(BasePage):
             return False
         if not self._dirty:
             return True
-        self.status_label.setText("保存中…")
+        self.status_label.setText(tr("保存中…"))
         try:
             kept = self.services.diary.save(
                 self.current_date,
@@ -306,12 +307,12 @@ class DiaryPage(BasePage):
                 self._mood,
             )
         except Exception as exc:  # 磁盘异常等
-            self.status_label.setText(f"保存失败：{exc}")
+            self.status_label.setText(tr("保存失败：{0}", exc))
             self.status_label.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
             self._dirty = True
             return False
         self._dirty = False
-        self.status_label.setText(f"已保存 {datetime.now().strftime('%H:%M')}" if kept else "已清空")
+        self.status_label.setText(tr("已保存 {0}", datetime.now().strftime('%H:%M')) if kept else tr("已清空"))
         self.status_label.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px;")
         self.delete_btn.setEnabled(bool(kept))
         self._refresh_list()
@@ -327,15 +328,15 @@ class DiaryPage(BasePage):
     def _delete_entry(self) -> None:
         if not ConfirmDialog.ask(
             self,
-            "删除这篇日记？",
-            f"{human_date(self.current_date)} 的日记会先进入回收站，之后仍可恢复。",
-            "删除",
+            tr("删除这篇日记？"),
+            tr("{0} 的日记会先进入回收站，之后仍可恢复。", human_date(self.current_date)),
+            tr("删除"),
         ):
             return
         trash_id = self.services.diary.delete(self.current_date)
         self._dirty = False
         self.load_date(self.current_date, force=True)
-        self.context.notify_deleted("日记已删除", trash_id, refresh_current=False)
+        self.context.notify_deleted(tr("日记已删除"), trash_id, refresh_current=False)
 
     # ------------------------------------------------------------ 列表与搜索
     def _refresh_list(self) -> None:
@@ -349,17 +350,17 @@ class DiaryPage(BasePage):
             self.list_widget.addItem(item)
             self.list_widget.setItemWidget(item, DiaryListItem(entry))
         if keyword:
-            self.list_caption.setText(f"搜索结果 · {len(entries)} 条")
+            self.list_caption.setText(tr("搜索结果 · {0} 条", len(entries)))
         else:
-            self.list_caption.setText("最近记录")
+            self.list_caption.setText(tr("最近记录"))
         total = self.services.diary.count()
-        self.list_count.setText(f"共 {total} 篇日记")
+        self.list_count.setText(tr("共 {0} 篇日记", total))
         self._refresh_calendar()
         self._select_current_in_list()
 
     # ------------------------------------------------------------ 月历
     def _refresh_calendar(self) -> None:
-        self.cal_month_label.setText(f"{self._cal_year} 年 {self._cal_month} 月")
+        self.cal_month_label.setText(tr("{0} 年 {1} 月", self._cal_year, self._cal_month))
         self.diary_calendar.set_month(self._cal_year, self._cal_month)
         self.diary_calendar.set_marks(
             self.services.diary.dates_in_month(self._cal_year, self._cal_month)
@@ -391,7 +392,7 @@ class DiaryPage(BasePage):
         self.memory_btn.setVisible(has_memory)
         if has_memory:
             count = len(memory.media)
-            self.memory_btn.setText(f"这天有记忆点 · {count} 项" if count else "这天有记忆点")
+            self.memory_btn.setText(tr("这天有记忆点 · {0} 项", count) if count else tr("这天有记忆点"))
 
     def _open_memory(self) -> None:
         if not self.flush():

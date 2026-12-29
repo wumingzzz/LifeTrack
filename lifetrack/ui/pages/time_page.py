@@ -1,6 +1,8 @@
 """时间记录页：计时器、当日分布、24 小时时间轴与明细管理。"""
 from __future__ import annotations
 
+from ...i18n import cat_label, tr, weekday_name
+
 from datetime import date, datetime, time as dt_time, timedelta
 
 from PyQt5.QtCore import Qt, QTimer
@@ -60,13 +62,13 @@ class TimePage(ScrollPage):
 
     def build_content(self) -> None:
         self.header = PageHeader(
-            "时间记录",
-            "了解每天的时间去向。未记录的时间会单独提示，不会被当作已利用时间。",
+            tr("时间记录"),
+            tr("了解每天的时间去向。未记录的时间会单独提示，不会被当作已利用时间。"),
         )
         self.date_nav = DateNav(self.current_date)
         self.date_nav.changed.connect(self._on_date_changed)
         self.header.actions.addWidget(self.date_nav)
-        add_btn = make_button("新增记录", "Primary", "plus", "#FFFFFF")
+        add_btn = make_button(tr("新增记录"), "Primary", "plus", "#FFFFFF")
         add_btn.clicked.connect(self._add_entry)
         self.header.actions.addWidget(add_btn)
         self.content.addWidget(self.header)
@@ -76,17 +78,17 @@ class TimePage(ScrollPage):
 
         stats = QHBoxLayout()
         stats.setSpacing(10)
-        self.total_card = StatCard("已记录", "clock", theme.PRIMARY)
-        self.free_card = StatCard("未记录", "sun", "#F5A623")
-        self.top_card = StatCard("主要投入", "target", "#2FA8A0")
-        self.count_card = StatCard("记录条数", "book", "#7C5CFC")
+        self.total_card = StatCard(tr("已记录"), "clock", theme.PRIMARY)
+        self.free_card = StatCard(tr("未记录"), "sun", "#F5A623")
+        self.top_card = StatCard(tr("主要投入"), "target", "#2FA8A0")
+        self.count_card = StatCard(tr("记录条数"), "book", "#7C5CFC")
         for card in (self.total_card, self.free_card, self.top_card, self.count_card):
             stats.addWidget(card, 1)
         self.content.addLayout(stats)
 
         # 分布卡片
         self.dist_card = Card()
-        self.dist_card.body.addWidget(SectionHeader("今日分布", "按类别汇总，跨天记录会按自然日拆分"))
+        self.dist_card.body.addWidget(SectionHeader(tr("今日分布"), tr("按类别汇总，跨天记录会按自然日拆分")))
         body = QHBoxLayout()
         body.setSpacing(10)
         self.donut = DonutChart()
@@ -105,7 +107,7 @@ class TimePage(ScrollPage):
         week_panel = QVBoxLayout()
         week_panel.setContentsMargins(4, 4, 4, 4)
         week_panel.setSpacing(2)
-        self.week_title = make_label("近 7 天记录", "Caption")
+        self.week_title = make_label(tr("近 7 天记录"), "Caption")
         week_panel.addWidget(self.week_title)
         self.week_chart = BarChart(
             color=theme.PRIMARY, value_formatter=lambda value: format_minutes(int(value), compact=True)
@@ -125,7 +127,7 @@ class TimePage(ScrollPage):
 
         # 明细卡片
         self.entries_card = Card()
-        entry_head = SectionHeader("时间明细", "")
+        entry_head = SectionHeader(tr("时间明细"), "")
         self.entry_count = make_label("", "Muted")
         entry_head.actions.addWidget(self.entry_count)
         self.entries_card.body.addWidget(entry_head)
@@ -139,19 +141,19 @@ class TimePage(ScrollPage):
         self.timer_card = Card()
         head = QHBoxLayout()
         head.setSpacing(8)
-        head.addWidget(make_label("计时器", "H2"))
+        head.addWidget(make_label(tr("计时器"), "H2"))
         self.timer_status = make_label("", "Muted")
         head.addWidget(self.timer_status)
         self.timer_link = make_label("", "Muted")
         head.addWidget(self.timer_link)
         head.addStretch(1)
-        head.addWidget(make_label("支持暂停、继续；关闭软件时会自动暂停并保留计时状态", "Muted"))
+        head.addWidget(make_label(tr("支持暂停、继续；关闭软件时会自动暂停并保留计时状态"), "Muted"))
         self.timer_card.body.addLayout(head)
 
         row = QHBoxLayout()
         row.setSpacing(10)
         self.timer_title = QLineEdit()
-        self.timer_title.setPlaceholderText("正在做什么？例如：写论文")
+        self.timer_title.setPlaceholderText(tr("正在做什么？例如：写论文"))
         self.timer_title.setMinimumHeight(38)
         row.addWidget(self.timer_title, 3)
         self.timer_category = ComboBox()
@@ -169,11 +171,11 @@ class TimePage(ScrollPage):
         self.timer_display.setMinimumWidth(130)
         row.addWidget(self.timer_display)
 
-        self.start_btn = make_button("开始", "Primary", "play", "#FFFFFF")
-        self.pause_btn = make_button("暂停", "Secondary", "pause")
-        self.resume_btn = make_button("继续", "Primary", "play", "#FFFFFF")
-        self.stop_btn = make_button("结束并保存", "Secondary", "stop")
-        self.cancel_btn = make_button("放弃", "Ghost")
+        self.start_btn = make_button(tr("开始"), "Primary", "play", "#FFFFFF")
+        self.pause_btn = make_button(tr("暂停"), "Secondary", "pause")
+        self.resume_btn = make_button(tr("继续"), "Primary", "play", "#FFFFFF")
+        self.stop_btn = make_button(tr("结束并保存"), "Secondary", "stop")
+        self.cancel_btn = make_button(tr("放弃"), "Ghost")
         self.start_btn.clicked.connect(self._start_timer)
         self.pause_btn.clicked.connect(self._pause_timer)
         self.resume_btn.clicked.connect(self._resume_timer)
@@ -187,12 +189,12 @@ class TimePage(ScrollPage):
         # 常用活动模板：点一下直接开始计时
         template_row = QHBoxLayout()
         template_row.setSpacing(6)
-        template_row.addWidget(make_label("常用活动", "Caption"))
+        template_row.addWidget(make_label(tr("常用活动"), "Caption"))
         self.template_box = QHBoxLayout()
         self.template_box.setSpacing(6)
         template_row.addLayout(self.template_box)
         template_row.addStretch(1)
-        manage_btn = make_button("管理模板", "TinyGhost")
+        manage_btn = make_button(tr("管理模板"), "TinyGhost")
         manage_btn.clicked.connect(self._manage_templates)
         template_row.addWidget(manage_btn)
         self.timer_card.body.addLayout(template_row)
@@ -206,14 +208,13 @@ class TimePage(ScrollPage):
     def _build_quick_add(self) -> None:
         """拖选时间段 + 选事件的快速录入（Toggl 日历视图的补记方式）。"""
         self.quick_card = Card()
-        head = SectionHeader("快速记录", "在时间条上拖出起止时间，再选一个事件即可添加")
+        head = SectionHeader(tr("快速记录"), tr("在时间条上拖出起止时间，再选一个事件即可添加"))
         self.quick_date_label = make_label("", "Muted")
         head.actions.addWidget(self.quick_date_label)
         self.quick_card.body.addWidget(head)
         self.quick_card.body.addWidget(
             make_label(
-                "空白处按住拖动创建时间段；拖两端拉伸、拖中间平移；"
-                "方向键每次微调 15 分钟，Shift + 方向键调整结束时间",
+                tr("空白处按住拖动创建时间段；拖两端拉伸、拖中间平移；方向键每次微调 15 分钟，Shift + 方向键调整结束时间"),
                 "Muted",
                 wrap=True,
             )
@@ -229,7 +230,7 @@ class TimePage(ScrollPage):
         self.quick_event = ComboBox()
         self.quick_event.setEditable(True)
         self.quick_event.setInsertPolicy(QComboBox.NoInsert)
-        self.quick_event.lineEdit().setPlaceholderText("选择事件，或直接输入新的活动名称")
+        self.quick_event.lineEdit().setPlaceholderText(tr("选择事件，或直接输入新的活动名称"))
         self.quick_event.setMinimumHeight(36)
         self.quick_event.currentIndexChanged.connect(self._on_event_changed)
         self.quick_event.editTextChanged.connect(self._update_quick_status)
@@ -240,7 +241,7 @@ class TimePage(ScrollPage):
         self.quick_category.setFixedWidth(140)
         row.addWidget(self.quick_category)
 
-        self.quick_add_btn = make_button("添加记录", "Primary", "plus", "#FFFFFF")
+        self.quick_add_btn = make_button(tr("添加记录"), "Primary", "plus", "#FFFFFF")
         self.quick_add_btn.setFixedHeight(36)
         self.quick_add_btn.clicked.connect(self._add_from_range)
         row.addWidget(self.quick_add_btn)
@@ -322,7 +323,7 @@ class TimePage(ScrollPage):
             if len(recent) >= 8:
                 break
 
-        return [("今日日程", schedules), ("常用活动", templates), ("最近记录", recent)]
+        return [(tr("今日日程"), schedules), (tr("常用活动"), templates), (tr("最近记录"), recent)]
 
     def _reload_events(self) -> None:
         combo = self.quick_event
@@ -383,7 +384,7 @@ class TimePage(ScrollPage):
             return
         start, end = self.range_bar.range()
         day = self.current_date
-        self.quick_date_label.setText(f"{day.month} 月 {day.day} 日")
+        self.quick_date_label.setText(tr("{0} 月 {1} 日", day.month, day.day))
         base = datetime.combine(day, dt_time(0, 0))
         title, _ = self._selected_event()
         conflicts = (
@@ -398,17 +399,17 @@ class TimePage(ScrollPage):
         if conflicts:
             first = conflicts[0]
             self.quick_status.setText(
-                f"{text} · 与「{first.title} {first.start_at[11:]}–{first.end_at[11:]}」重叠，请调整时间段"
+                tr("{0} · 与「{1} {2}–{3}」重叠，请调整时间段", text, first.title, first.start_at[11:], first.end_at[11:])
             )
             self.quick_status.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
             self.quick_add_btn.setEnabled(False)
             return
         if not title:
-            self.quick_status.setText(f"{text} · 请选择或输入活动名称")
+            self.quick_status.setText(tr("{0} · 请选择或输入活动名称", text))
             self.quick_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
             self.quick_add_btn.setEnabled(False)
             return
-        self.quick_status.setText(f"{text} · 将记录到 {day.year}/{day.month:02d}/{day.day:02d}")
+        self.quick_status.setText(tr("{0} · 将记录到 {1}/{2}/{3}", text, day.year, day.month, day.day))
         self.quick_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
         self.quick_add_btn.setEnabled(True)
 
@@ -416,7 +417,7 @@ class TimePage(ScrollPage):
         start, end = self.range_bar.range()
         title, payload = self._selected_event()
         if not title:
-            self.context.toast("请先选择或输入活动名称", "error")
+            self.context.toast(tr("请先选择或输入活动名称"), "error")
             return
         day = self.current_date
         base = datetime.combine(day, dt_time(0, 0))
@@ -438,9 +439,9 @@ class TimePage(ScrollPage):
             self.context.toast(str(exc), "error")
             return
         except Exception as exc:
-            self.context.toast(f"添加失败：{exc}", "error")
+            self.context.toast(tr("添加失败：{0}", exc), "error")
             return
-        self.context.notify(f"已添加「{title}」{clock_text(start)} – {clock_text(end)}")
+        self.context.notify(tr("已添加「{0}」{1} – {2}", title, clock_text(start), clock_text(end)))
         # 补记往往是一段接一段：顺移到下一段等长的时间，避免刚保存就显示「与刚添加的记录重叠」。
         span = end - start
         if end + span <= 1440:
@@ -489,27 +490,27 @@ class TimePage(ScrollPage):
             self.context.toast(str(exc), "error")
             return
         except Exception as exc:
-            self.context.toast(f"计时开始失败：{exc}", "error")
+            self.context.toast(tr("计时开始失败：{0}", exc), "error")
             return
-        self.context.notify("计时开始")
+        self.context.notify(tr("计时开始"))
         self.refresh()
 
     def _pause_timer(self) -> None:
         try:
             self.services.time.pause_timer()
         except Exception as exc:
-            self.context.toast(f"暂停失败：{exc}", "error")
+            self.context.toast(tr("暂停失败：{0}", exc), "error")
             return
-        self.context.notify("计时已暂停")
+        self.context.notify(tr("计时已暂停"))
         self.refresh()
 
     def _resume_timer(self) -> None:
         try:
             self.services.time.resume_timer()
         except Exception as exc:
-            self.context.toast(f"继续计时失败：{exc}", "error")
+            self.context.toast(tr("继续计时失败：{0}", exc), "error")
             return
-        self.context.notify("继续计时")
+        self.context.notify(tr("继续计时"))
         self.refresh()
 
     def _stop_timer(self) -> None:
@@ -519,27 +520,27 @@ class TimePage(ScrollPage):
             self.context.toast(str(exc), "error")
             return
         except Exception as exc:
-            self.context.toast(f"结束计时失败：{exc}", "error")
+            self.context.toast(tr("结束计时失败：{0}", exc), "error")
             return
         if not created:
-            self.context.notify("没有可保存的时间段（可能与已有记录完全重叠）", "error")
+            self.context.notify(tr("没有可保存的时间段（可能与已有记录完全重叠）"), "error")
         else:
-            message = "已结束计时并保存"
+            message = tr("已结束计时并保存")
             if trimmed:
-                message = f"已保存 {len(created)} 段记录，自动避开了 {trimmed} 分钟的已有记录"
+                message = tr("已保存 {0} 段记录，自动避开了 {1} 分钟的已有记录", len(created), trimmed)
             if split:
-                message += f"；计时超过 24 小时，已按天拆分为 {len(created)} 条记录，时长完整保留"
+                message += tr("；计时超过 24 小时，已按天拆分为 {0} 条记录，时长完整保留", len(created))
             self.context.notify(message)
         self.refresh()
 
     def _cancel_timer(self) -> None:
-        if ConfirmDialog.ask(self, "放弃本次计时", "计时时长将不会保存，此操作不可撤销。", "放弃计时"):
+        if ConfirmDialog.ask(self, tr("放弃本次计时"), tr("计时时长将不会保存，此操作不可撤销。"), tr("放弃计时")):
             try:
                 self.services.time.cancel_timer()
             except Exception as exc:
-                self.context.toast(f"放弃计时失败：{exc}", "error")
+                self.context.toast(tr("放弃计时失败：{0}", exc), "error")
                 return
-            self.context.notify("已放弃本次计时")
+            self.context.notify(tr("已放弃本次计时"))
             self.refresh()
 
     def _update_clock(self) -> None:
@@ -570,7 +571,7 @@ class TimePage(ScrollPage):
         if state.schedule_id:
             schedule = self.services.schedule_repo.get(state.schedule_id)
             self.timer_link.setText(
-                f"· 关联日程「{schedule.title}」" if schedule else "· 关联日程已删除"
+                tr("· 关联日程「{0}」", schedule.title) if schedule else tr("· 关联日程已删除")
             )
         else:
             self.timer_link.setText("")
@@ -583,13 +584,13 @@ class TimePage(ScrollPage):
         if not active:
             self.timer_status.setText("")
         elif elapsed > limit:
-            self.timer_status.setText("已超过 24 小时，结束时按 24 小时保存")
+            self.timer_status.setText(tr("已超过 24 小时，结束时按 24 小时保存"))
             self.timer_status.setStyleSheet(f"color: {theme.DANGER_TEXT}; font-size: 12px;")
         elif state.running:
-            self.timer_status.setText("● 计时中")
+            self.timer_status.setText(tr("● 计时中"))
             self.timer_status.setStyleSheet(f"color: {theme.SUCCESS_TEXT}; font-size: 12px; font-weight: 600;")
         else:
-            self.timer_status.setText("已暂停")
+            self.timer_status.setText(tr("已暂停"))
             self.timer_status.setStyleSheet(f"color: {theme.MUTED}; font-size: 12px;")
 
     # ------------------------------------------------------------ 页面交互
@@ -610,30 +611,30 @@ class TimePage(ScrollPage):
     def _add_entry(self) -> None:
         dialog = TimeEntryDialog(self.services, self, initial_date=self.current_date)
         if dialog.exec_():
-            self.context.notify("已保存时间记录")
+            self.context.notify(tr("已保存时间记录"))
             self.refresh()
 
     def _edit_entry(self, entry: TimeEntry) -> None:
         dialog = TimeEntryDialog(self.services, self, entry=entry)
         if dialog.exec_():
-            self.context.notify("时间记录已更新")
+            self.context.notify(tr("时间记录已更新"))
             self.refresh()
 
     def _delete_entry(self, entry: TimeEntry) -> None:
         if ConfirmDialog.ask(
             self,
-            "删除这条时间记录？",
-            f"{entry.start_at[11:]} – {entry.end_at[11:]} · {entry.title}\n删除后会先进入回收站，可以撤销。",
-            "删除",
+            tr("删除这条时间记录？"),
+            tr("{0} – {1} · {2}\n删除后会先进入回收站，可以撤销。", entry.start_at[11:], entry.end_at[11:], entry.title),
+            tr("删除"),
         ):
             trash_id = self.services.time.delete_entry(entry.id)
-            self.context.notify_deleted("时间记录已删除", trash_id)
+            self.context.notify_deleted(tr("时间记录已删除"), trash_id)
             self.refresh()
 
     def _link_entry(self, entry: TimeEntry) -> None:
         dialog = LinkScheduleDialog(self.services, entry, self)
         if dialog.exec_():
-            self.context.notify("日程关联已更新")
+            self.context.notify(tr("日程关联已更新"))
             self.refresh()
 
     # ------------------------------------------------------------ 刷新
@@ -641,13 +642,13 @@ class TimePage(ScrollPage):
         """设置页增删分类后，计时器与快速记录的下拉框要同步刷新。"""
         categories = self.services.categories.list("time")
         current = self.timer_category.currentData()
-        fill_category_combo(self.timer_category, categories, "未分类")
+        fill_category_combo(self.timer_category, categories, tr("未分类"))
         index = self.timer_category.findData(current)
         self.timer_category.setCurrentIndex(index if index >= 0 else 0)
         if not hasattr(self, "quick_category"):
             return
         current_quick = self.quick_category.currentData()
-        fill_category_combo(self.quick_category, categories, "未分类")
+        fill_category_combo(self.quick_category, categories, tr("未分类"))
         index = self.quick_category.findData(current_quick)
         self.quick_category.setCurrentIndex(index if index >= 0 else 0)
 
@@ -658,7 +659,7 @@ class TimePage(ScrollPage):
         clear_layout(self.template_box)
         templates = self.services.templates.list()[:5]
         if not templates:
-            empty = make_button("新建常用活动，一键开始计时", "LinkAction", "plus", theme.PRIMARY_700)
+            empty = make_button(tr("新建常用活动，一键开始计时"), "LinkAction", "plus", theme.PRIMARY_700)
             empty.clicked.connect(self._manage_templates)
             self.template_box.addWidget(empty)
             return
@@ -668,7 +669,7 @@ class TimePage(ScrollPage):
             button.setCursor(Qt.PointingHandCursor)
             button.setIcon(icons.make_icon("play", template.category_color, 12))
             button.setToolTip(
-                f"{template.category_name} · 记录为「{template.title}」"
+                tr("{0} · 记录为「{1}」", cat_label(template.category_name), template.title)
                 + (f"\n{template.note}" if template.note else "")
             )
             button.clicked.connect(lambda _checked=False, t=template: self._run_template(t))
@@ -680,7 +681,7 @@ class TimePage(ScrollPage):
         except ValueError as exc:
             self.context.toast(str(exc), "error")
             return
-        self.context.notify(f"已开始「{template.title}」计时")
+        self.context.notify(tr("已开始「{0}」计时", template.title))
         self.refresh()
 
     def _manage_templates(self) -> None:
@@ -695,43 +696,42 @@ class TimePage(ScrollPage):
         summary = self.services.time.day_summary(day)
         self._refresh_timer()
         self.header.subtitle_label.setText(
-            f"{day.year} 年 {day.month} 月 {day.day} 日 · 已记录 "
-            f"{format_minutes(summary.total_minutes)}"
+            tr("{0} 年 {1} 月 {2} 日 · 已记录 {3}", day.year, day.month, day.day, format_minutes(summary.total_minutes))
         )
 
         self.total_card.set_value(format_minutes(summary.total_minutes))
-        self.total_card.set_sub(f"共 {len(summary.entries)} 条记录")
-        self.total_card.set_delta(f"{len(summary.by_category)} 个分类", "muted")
+        self.total_card.set_sub(tr("共 {0} 条记录", len(summary.entries)))
+        self.total_card.set_delta(tr("{0} 个分类", len(summary.by_category)), "muted")
 
         self.free_card.set_value(
-            format_minutes(summary.unrecorded_minutes) if summary.unrecorded_minutes else "0 分钟"
+            format_minutes(summary.unrecorded_minutes) if summary.unrecorded_minutes else tr("0 分钟")
         )
         if day > today():
-            self.free_card.set_sub("未来日期")
+            self.free_card.set_sub(tr("未来日期"))
         elif summary.total_minutes > summary.elapsed_minutes:
-            self.free_card.set_sub("记录中包含未来时段")
+            self.free_card.set_sub(tr("记录中包含未来时段"))
         else:
-            self.free_card.set_sub(f"已过去 {format_minutes(summary.elapsed_minutes)}")
+            self.free_card.set_sub(tr("已过去 {0}", format_minutes(summary.elapsed_minutes)))
         self.free_card.set_delta(
-            f"{(summary.unrecorded_minutes / 1440 * 100):.0f}% 空闲", "muted"
+            tr("{0}% 空闲", summary.unrecorded_minutes / 1440 * 100), "muted"
         )
 
         if summary.by_category:
             top_name, top_minutes, _ = summary.by_category[0]
-            self.top_card.set_value(top_name)
+            self.top_card.set_value(cat_label(top_name))
             self.top_card.set_sub(format_minutes(top_minutes))
             self.top_card.set_delta(
                 f"{top_minutes / summary.total_minutes * 100:.0f}%", "primary"
             )
         else:
             self.top_card.set_value("—")
-            self.top_card.set_sub("暂无记录")
+            self.top_card.set_sub(tr("暂无记录"))
             self.top_card.set_delta("", "muted")
 
         self.count_card.set_value(str(len(summary.entries)))
-        self.count_card.set_sub("在下方「时间明细」中编辑")
+        self.count_card.set_sub(tr("在下方「时间明细」中编辑"))
         multi = sum(1 for entry in summary.entries if entry.start_at[:10] != entry.end_at[:10])
-        self.count_card.set_delta(f"{multi} 条跨天" if multi else "", "muted")
+        self.count_card.set_delta(tr("{0} 条跨天", multi) if multi else "", "muted")
 
         self._refresh_distribution(summary)
         self._refresh_range_busy(summary)
@@ -743,12 +743,12 @@ class TimePage(ScrollPage):
             center_title=format_minutes(summary.total_minutes, compact=True)
             if summary.total_minutes
             else "0m",
-            center_sub="已记录",
+            center_sub=tr("已记录"),
         )
         clear_layout(self.legend_box)
         if not summary.by_category:
             self.legend_box.addWidget(
-                make_label("这一天还没有时间记录。\n点击右上角「新增记录」或使用计时器开始。", "Muted", wrap=True)
+                make_label(tr("这一天还没有时间记录。\n点击右上角「新增记录」或使用计时器开始。"), "Muted", wrap=True)
             )
             self.legend_box.addStretch(1)
         else:
@@ -758,7 +758,7 @@ class TimePage(ScrollPage):
                 layout.setContentsMargins(0, 0, 0, 0)
                 layout.setSpacing(8)
                 layout.addWidget(Dot(color, 9))
-                layout.addWidget(make_label(name, "Secondary", weight=500))
+                layout.addWidget(make_label(cat_label(name), "Secondary", weight=500))
                 layout.addStretch(1)
                 layout.addWidget(make_label(format_minutes(minutes), "Muted"))
                 percent = minutes / summary.total_minutes * 100
@@ -794,7 +794,7 @@ class TimePage(ScrollPage):
                     start_minute,
                     end_minute,
                     schedule.category_color,
-                    f"计划：{schedule.title} · {schedule.time_text}",
+                    tr("计划：{0} · {1}", schedule.title, schedule.time_text),
                 )
             )
         self.timeline.set_planned(planned)
@@ -805,36 +805,35 @@ class TimePage(ScrollPage):
         _, _, daily = self.services.time.range_summary(week_start, self.current_date)
         days = [week_start + timedelta(days=index) for index in range(7)]
         self.week_title.setText(
-            f"近 7 天记录 · {week_start.month}/{week_start.day} – "
-            f"{self.current_date.month}/{self.current_date.day}"
+            tr("近 7 天记录 · {0}/{1} – {2}/{3}", week_start.month, week_start.day, self.current_date.month, self.current_date.day)
         )
         self.week_chart.set_data(
             [
-                (config.WEEKDAY_NAMES[day.weekday()], daily.get(ds(day), 0))
+                (weekday_name(day.weekday()), daily.get(ds(day), 0))
                 for day in days
             ],
             labels=[
-                f"{ds(day)} {config.WEEKDAY_NAMES[day.weekday()]}" for day in days
+                f"{ds(day)} {weekday_name(day.weekday())}" for day in days
             ],
             color=theme.PRIMARY,
         )
         if summary.total_minutes:
             self.timeline_caption.setText(
-                "上方细条是日程计划，下方色块是实际记录，红色竖线为当前时刻；两者错开的位置就是偏差。"
+                tr("上方细条是日程计划，下方色块是实际记录，红色竖线为当前时刻；两者错开的位置就是偏差。")
             )
         else:
             self.timeline_caption.setText(
-                "上方细条是日程计划，下方色块是实际记录；还没有实际记录时会只显示计划。"
+                tr("上方细条是日程计划，下方色块是实际记录；还没有实际记录时会只显示计划。")
             )
 
     def _refresh_entries(self, summary) -> None:
         clear_layout(self.entries_box)
-        self.entry_count.setText(f"{len(summary.entries)} 条")
+        self.entry_count.setText(tr("{0} 条", len(summary.entries)))
         if not summary.entries:
             self.entries_box.addWidget(
                 EmptyState(
-                    "这一天还没有记录", "记录之后，分类统计和时间轴会同步更新", "clock",
-                    action_text="记录时间", on_action=self._add_entry,
+                    tr("这一天还没有记录"), tr("记录之后，分类统计和时间轴会同步更新"), "clock",
+                    action_text=tr("记录时间"), on_action=self._add_entry,
                 )
             )
             return
@@ -867,16 +866,16 @@ class TimePage(ScrollPage):
         title_row.setSpacing(6)
         title_row.addWidget(make_label(entry.title, "Secondary", weight=600))
         if cross:
-            title_row.addWidget(make_label("跨天", "Muted"))
+            title_row.addWidget(make_label(tr("跨天"), "Muted"))
         if entry.schedule_id:
-            title_row.addWidget(make_label("· 已关联日程", "Muted"))
+            title_row.addWidget(make_label(tr("· 已关联日程"), "Muted"))
         title_row.addStretch(1)
         text_box.addLayout(title_row)
         if entry.note:
             text_box.addWidget(make_label(entry.note, "Muted", wrap=False))
         layout.addLayout(text_box, 1)
 
-        pill = QLabel(entry.category_name)
+        pill = QLabel(cat_label(entry.category_name))
         pill.setTextFormat(Qt.PlainText)
         pill.setStyleSheet(
             f"background: {rgba(entry.category_color, 0.12)}; color: {entry.category_color};"
@@ -889,11 +888,11 @@ class TimePage(ScrollPage):
         minutes.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         layout.addWidget(minutes)
 
-        edit_btn = make_icon_button("edit", "编辑")
+        edit_btn = make_icon_button("edit", tr("编辑"))
         edit_btn.clicked.connect(lambda: self._edit_entry(entry))
-        link_btn = make_icon_button("calendar", "关联到日程")
+        link_btn = make_icon_button("calendar", tr("关联到日程"))
         link_btn.clicked.connect(lambda: self._link_entry(entry))
-        delete_btn = make_icon_button("trash", "删除")
+        delete_btn = make_icon_button("trash", tr("删除"))
         delete_btn.clicked.connect(lambda: self._delete_entry(entry))
         layout.addWidget(link_btn)
         layout.addWidget(edit_btn)

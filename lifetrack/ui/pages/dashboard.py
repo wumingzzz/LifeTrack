@@ -44,6 +44,7 @@ from ..dialogs.quick_add import QuickAddDialog
 from ..dialogs.schedule_dialog import ScheduleDialog
 from ..dialogs.time_dialog import TimeEntryDialog
 from .base import ScrollPage
+from ...i18n import cat_label, tr
 
 
 class DashboardPage(ScrollPage):
@@ -53,17 +54,17 @@ class DashboardPage(ScrollPage):
 
     # ------------------------------------------------------------ 布局
     def build_content(self) -> None:
-        self.header = PageHeader("今日概览", "")
+        self.header = PageHeader(tr("今日概览"), "")
         self.date_nav = DateNav(self.current_date)
         self.date_nav.changed.connect(self._on_date_changed)
         self.header.actions.addWidget(self.date_nav)
-        self.quick_btn = make_button("快速记录", "Primary", "plus", "#FFFFFF")
-        self.quick_btn.setToolTip("快速记录花销 / 时间 / 日程（Ctrl + Shift + A）")
+        self.quick_btn = make_button(tr("快速记录"), "Primary", "plus", "#FFFFFF")
+        self.quick_btn.setToolTip(tr("快速记录花销 / 时间 / 日程（Ctrl + Shift + A）"))
         self.quick_btn.clicked.connect(self._quick_record)
         self.header.actions.addWidget(self.quick_btn)
         self.more_btn = make_button("", "IconButton", "chevron-down")
         self.more_btn.setFixedSize(30, 30)
-        self.more_btn.setToolTip("更多操作")
+        self.more_btn.setToolTip(tr("更多操作"))
         self.more_btn.clicked.connect(self._show_quick_menu)
         self.header.actions.addWidget(self.more_btn)
         self.content.addWidget(self.header)
@@ -88,13 +89,13 @@ class DashboardPage(ScrollPage):
         self.active_hint = make_label("", "Muted")
         active_layout.addWidget(self.active_hint)
         active_layout.addStretch(1)
-        self.active_open_btn = make_button("查看", "Ghost")
+        self.active_open_btn = make_button(tr("查看"), "Ghost")
         self.active_open_btn.clicked.connect(lambda: self._open_module("time"))
         active_layout.addWidget(self.active_open_btn)
-        self.active_pause_btn = make_button("暂停", "Ghost")
+        self.active_pause_btn = make_button(tr("暂停"), "Ghost")
         self.active_pause_btn.clicked.connect(self._toggle_active_timer)
         active_layout.addWidget(self.active_pause_btn)
-        self.active_stop_btn = make_button("结束并保存", "Secondary", "stop")
+        self.active_stop_btn = make_button(tr("结束并保存"), "Secondary", "stop")
         self.active_stop_btn.setFixedHeight(30)
         self.active_stop_btn.clicked.connect(self._stop_active_timer)
         active_layout.addWidget(self.active_stop_btn)
@@ -108,10 +109,10 @@ class DashboardPage(ScrollPage):
 
         # 四张核心指标卡（宽度不足时自动折成 2×2）
         self._stat_cards = [
-            StatCard("时间记录", "clock", theme.PRIMARY, clickable=True),
-            StatCard("花销", "wallet", "#F5A623", clickable=True),
-            StatCard("今日日程", "calendar", theme.PURPLE, clickable=True),
-            StatCard("习惯打卡", "check", "#2FA8A0", clickable=True),
+            StatCard(tr("时间记录"), "clock", theme.PRIMARY, clickable=True),
+            StatCard(tr("花销"), "wallet", "#F5A623", clickable=True),
+            StatCard(tr("今日日程"), "calendar", theme.PURPLE, clickable=True),
+            StatCard(tr("习惯打卡"), "check", "#2FA8A0", clickable=True),
         ]
         self.time_card, self.money_card, self.schedule_card, self.habit_card = self._stat_cards
         for card, target in zip(self._stat_cards, ("time", "expense", "calendar", "habit")):
@@ -128,8 +129,8 @@ class DashboardPage(ScrollPage):
         self.middle_grid.setContentsMargins(0, 0, 0, 0)
         self.middle_grid.setSpacing(10)
         self.time_card_body = Card()
-        time_head = SectionHeader("时间分配", "按活动类别统计当日投入")
-        view_time = make_button("时间记录", "Ghost", "chevron-right")
+        time_head = SectionHeader(tr("时间分配"), tr("按活动类别统计当日投入"))
+        view_time = make_button(tr("时间记录"), "Ghost", "chevron-right")
         view_time.clicked.connect(lambda: self._open_module("time"))
         time_head.actions.addWidget(view_time)
         self.time_card_body.body.addWidget(time_head)
@@ -156,8 +157,8 @@ class DashboardPage(ScrollPage):
         self.middle_grid.setColumnStretch(0, 5)
 
         self.schedule_card_body = Card()
-        schedule_head = SectionHeader("日程", "点击圆圈标记完成")
-        view_calendar = make_button("日历", "Ghost", "chevron-right")
+        schedule_head = SectionHeader(tr("日程"), tr("点击圆圈标记完成"))
+        view_calendar = make_button(tr("日历"), "Ghost", "chevron-right")
         view_calendar.clicked.connect(lambda: self._open_module("calendar"))
         schedule_head.actions.addWidget(view_calendar)
         self.schedule_card_body.body.addWidget(schedule_head)
@@ -165,7 +166,7 @@ class DashboardPage(ScrollPage):
         self.schedule_list.setSpacing(6)
         self.schedule_card_body.body.addLayout(self.schedule_list)
         self.schedule_card_body.body.addStretch(1)
-        self.add_schedule_btn = make_button("添加日程", "Secondary", "plus")
+        self.add_schedule_btn = make_button(tr("添加日程"), "Secondary", "plus")
         self.add_schedule_btn.clicked.connect(self._add_schedule)
         self.schedule_card_body.body.addWidget(self.add_schedule_btn)
         self.middle_grid.addWidget(self.schedule_card_body, 0, 1)
@@ -178,8 +179,8 @@ class DashboardPage(ScrollPage):
         self.bottom_grid.setContentsMargins(0, 0, 0, 0)
         self.bottom_grid.setSpacing(10)
         self.habit_card_body = Card()
-        habit_head = SectionHeader("习惯", "每天一点点")
-        view_habits = make_button("全部习惯", "Ghost", "chevron-right")
+        habit_head = SectionHeader(tr("习惯"), tr("每天一点点"))
+        view_habits = make_button(tr("全部习惯"), "Ghost", "chevron-right")
         view_habits.clicked.connect(lambda: self._open_module("habit"))
         habit_head.actions.addWidget(view_habits)
         self.habit_card_body.body.addWidget(habit_head)
@@ -192,8 +193,8 @@ class DashboardPage(ScrollPage):
 
         self.diary_card_body = ClickableCard()
         self.diary_card_body.clicked.connect(self._open_diary)
-        diary_head = SectionHeader("日记", "记录当天的感受")
-        view_diary = make_button("打开", "Ghost", "chevron-right")
+        diary_head = SectionHeader(tr("日记"), tr("记录当天的感受"))
+        view_diary = make_button(tr("打开"), "Ghost", "chevron-right")
         view_diary.clicked.connect(self._open_diary)
         diary_head.actions.addWidget(view_diary)
         self.diary_card_body.body.addWidget(diary_head)
@@ -297,12 +298,12 @@ class DashboardPage(ScrollPage):
     def _show_quick_menu(self) -> None:
         menu = QMenu(self)
         entries = [
-            ("快速记录（花销 / 时间 / 日程）", "zap", self._quick_record),
-            ("记录时间", "clock", self._quick_time),
-            ("记一笔花销", "wallet", self._quick_expense),
-            ("新建日程", "calendar", self._add_schedule),
-            ("写日记", "book", self._open_diary),
-            ("新建习惯", "check", self._quick_habit),
+            (tr("快速记录（花销 / 时间 / 日程）"), "zap", self._quick_record),
+            (tr("记录时间"), "clock", self._quick_time),
+            (tr("记一笔花销"), "wallet", self._quick_expense),
+            (tr("新建日程"), "calendar", self._add_schedule),
+            (tr("写日记"), "book", self._open_diary),
+            (tr("新建习惯"), "check", self._quick_habit),
         ]
         for text, icon_name, handler in entries:
             action = menu.addAction(icons.make_icon(icon_name, theme.TEXT_SECONDARY, 16), text)
@@ -314,35 +315,35 @@ class DashboardPage(ScrollPage):
         if not dialog.exec_():
             return
         messages = {
-            "expense": "已记录一笔花销",
-            "time": "已保存时间记录",
-            "schedule": "日程已创建",
-            "timer": "计时开始",
+            "expense": tr("已记录一笔花销"),
+            "time": tr("已保存时间记录"),
+            "schedule": tr("日程已创建"),
+            "timer": tr("计时开始"),
         }
-        self.context.notify(messages.get(dialog.saved_kind, "已保存"))
+        self.context.notify(messages.get(dialog.saved_kind, tr("已保存")))
 
     def _quick_time(self) -> None:
         dialog = TimeEntryDialog(self.services, self, initial_date=self.current_date)
         if dialog.exec_():
-            self.context.notify("已保存时间记录")
+            self.context.notify(tr("已保存时间记录"))
             self.refresh()
 
     def _quick_expense(self) -> None:
         dialog = ExpenseDialog(self.services, self, initial_date=self.current_date)
         if dialog.exec_():
-            self.context.notify("已记录花销")
+            self.context.notify(tr("已记录花销"))
             self.refresh()
 
     def _add_schedule(self) -> None:
         dialog = ScheduleDialog(self.services, self, initial_date=self.current_date)
         if dialog.exec_():
-            self.context.notify("日程已创建")
+            self.context.notify(tr("日程已创建"))
             self.refresh()
 
     def _quick_habit(self) -> None:
         dialog = HabitDialog(self.services, self)
         if dialog.exec_():
-            self.context.notify("习惯已创建")
+            self.context.notify(tr("习惯已创建"))
             self.refresh()
 
     def _open_diary(self) -> None:
@@ -351,17 +352,17 @@ class DashboardPage(ScrollPage):
     def _edit_occurrence(self, occurrence: Occurrence) -> None:
         dialog = ScheduleDialog(self.services, self, schedule=occurrence.schedule)
         if dialog.exec_():
-            self.context.notify("日程已更新")
+            self.context.notify(tr("日程已更新"))
             self.refresh()
 
     def _toggle_occurrence(self, occurrence: Occurrence) -> None:
         new_status = self.services.schedule.toggle_done(occurrence)
-        self.context.notify("已标记为已完成" if new_status == "done" else "已恢复为待完成")
+        self.context.notify(tr("已标记为已完成") if new_status == "done" else tr("已恢复为待完成"))
         self.refresh()
 
     def _toggle_habit(self, habit, day: date) -> None:
         done = self.services.habit.toggle(habit.id, day)
-        self.context.notify(f"「{habit.name}」{'已完成' if done else '已取消'}打卡")
+        self.context.notify(tr("「{0}」{1}打卡", habit.name, tr("已完成") if done else tr("已取消")))
         self.refresh()
 
     # ------------------------------------------------------------ 当前活动
@@ -384,26 +385,26 @@ class DashboardPage(ScrollPage):
         self.active_card.setVisible(active)
         if not active:
             return
-        self.active_title.setText(f"正在计时 · {state.title}")
+        self.active_title.setText(tr("正在计时 · {0}", state.title))
         self.active_time.setText(self._clock(state.elapsed_seconds()))
         if state.schedule_id:
-            self.active_hint.setText("已关联日程" if state.running else "已暂停 · 关联日程")
+            self.active_hint.setText(tr("已关联日程") if state.running else tr("已暂停 · 关联日程"))
         else:
-            self.active_hint.setText("计时中" if state.running else "已暂停")
+            self.active_hint.setText(tr("计时中") if state.running else tr("已暂停"))
         self.active_dot.setStyleSheet(
             f"color: {theme.PRIMARY if state.running else theme.MUTED}; font-size: 15px;"
         )
-        self.active_pause_btn.setText("暂停" if state.running else "继续")
+        self.active_pause_btn.setText(tr("暂停") if state.running else tr("继续"))
 
     def _toggle_active_timer(self) -> None:
         try:
             state = self.services.time.timer_state()
             if state.running:
                 self.services.time.pause_timer()
-                message = "计时已暂停"
+                message = tr("计时已暂停")
             else:
                 self.services.time.resume_timer()
-                message = "计时已继续"
+                message = tr("计时已继续")
         except ValueError as exc:
             self.context.toast(str(exc), "error")
             return
@@ -417,11 +418,11 @@ class DashboardPage(ScrollPage):
             self.context.toast(str(exc), "error")
             return
         if not created:
-            self.context.notify("没有可保存的时间段", "error")
+            self.context.notify(tr("没有可保存的时间段"), "error")
         else:
-            message = "已结束计时并保存"
+            message = tr("已结束计时并保存")
             if split:
-                message += f"；超过 24 小时，已按天拆分为 {len(created)} 条记录"
+                message += tr("；超过 24 小时，已按天拆分为 {0} 条记录", len(created))
             self.context.notify(message)
         self.refresh()
 
@@ -433,17 +434,17 @@ class DashboardPage(ScrollPage):
         if day == today:
             hour = datetime.now().hour
             if hour < 6:
-                greeting = "夜深了，注意休息"
+                greeting = tr("夜深了，注意休息")
             elif hour < 11:
-                greeting = "早上好，开始今天"
+                greeting = tr("早上好，开始今天")
             elif hour < 14:
-                greeting = "中午好，稍作休息"
+                greeting = tr("中午好，稍作休息")
             elif hour < 18:
-                greeting = "下午好，继续保持"
+                greeting = tr("下午好，继续保持")
             else:
-                greeting = "晚上好，回顾今天"
+                greeting = tr("晚上好，回顾今天")
         else:
-            greeting = f"{day.month} 月 {day.day} 日的记录"
+            greeting = tr("{0} 月 {1} 日的记录", day.month, day.day)
         self.header.title_label.setText(greeting)
         # 日期已经在右上角的日期控件里，副标题不再重复一遍
         self.header.subtitle_label.setVisible(False)
@@ -458,16 +459,16 @@ class DashboardPage(ScrollPage):
     def _refresh_time(self, day: date) -> None:
         summary = self.services.time.day_summary(day)
         total = summary.total_minutes
-        self.time_card.set_value(format_hours(total) if total else "0 小时")
+        self.time_card.set_value(format_hours(total) if total else tr("0 小时"))
         self.time_card.set_sub(
-            f"已过去 {format_hours(summary.elapsed_minutes)} · 未记录 {format_hours(summary.unrecorded_minutes)}"
+            tr("已过去 {0} · 未记录 {1}", format_hours(summary.elapsed_minutes), format_hours(summary.unrecorded_minutes))
         )
-        self.time_card.set_delta(f"{len(summary.by_category)} 个分类", "muted")
+        self.time_card.set_delta(tr("{0} 个分类", len(summary.by_category)), "muted")
 
         self.donut.set_data(
             [(name, minutes, color) for name, minutes, color in summary.by_category],
             center_title=format_hours(total) if total else "0h",
-            center_sub="已记录",
+            center_sub=tr("已记录"),
         )
         segments = [
             (
@@ -496,16 +497,16 @@ class DashboardPage(ScrollPage):
                     start_clock.hour * 60 + start_clock.minute,
                     end_clock.hour * 60 + end_clock.minute,
                     schedule.category_color,
-                    f"计划：{schedule.title} · {schedule.time_text}",
+                    tr("计划：{0} · {1}", schedule.title, schedule.time_text),
                 )
             )
         self.timeline.set_planned(planned)
         clear_layout(self.legend_box)
         if not summary.by_category:
-            hint = make_label("还没有时间记录。\n点击右上角「快速记录」开始。", "Muted", wrap=True)
+            hint = make_label(tr("还没有时间记录。\n点击右上角「快速记录」开始。"), "Muted", wrap=True)
             self.legend_box.addWidget(hint)
             self.legend_box.addStretch(1)
-            self.time_hint.setText("未记录的时间不会被算作已利用时间。")
+            self.time_hint.setText(tr("未记录的时间不会被算作已利用时间。"))
             return
         for name, minutes, color in summary.by_category[:5]:
             row = QWidget()
@@ -515,7 +516,7 @@ class DashboardPage(ScrollPage):
             from ..components import Dot
 
             layout.addWidget(Dot(color, 8))
-            layout.addWidget(make_label(name, "Secondary"))
+            layout.addWidget(make_label(cat_label(name), "Secondary"))
             layout.addStretch(1)
             layout.addWidget(make_label(format_minutes(minutes, compact=True), "Muted"))
             percent = minutes / total * 100 if total else 0
@@ -527,48 +528,48 @@ class DashboardPage(ScrollPage):
         self.legend_box.addStretch(1)
         if summary.total_minutes > summary.elapsed_minutes:
             self.time_hint.setText(
-                f"已记录 {format_minutes(summary.total_minutes)}，其中包含尚未到来的时段。"
+                tr("已记录 {0}，其中包含尚未到来的时段。", format_minutes(summary.total_minutes))
             )
         elif summary.unrecorded_minutes:
             self.time_hint.setText(
-                f"今天还有 {format_minutes(summary.unrecorded_minutes)} 没有记录，不代表已经浪费。"
+                tr("今天还有 {0} 没有记录，不代表已经浪费。", format_minutes(summary.unrecorded_minutes))
             )
         else:
-            self.time_hint.setText("今天的时间已经全部有记录。")
+            self.time_hint.setText(tr("今天的时间已经全部有记录。"))
 
     def _refresh_money(self, day: date) -> None:
         day_summary = self.services.expense.day_summary(day)
         month = self.services.expense.month_summary(day.year, day.month)
-        self.money_card.title_label.setText("今日花销" if day == date.today() else "当日花销")
+        self.money_card.title_label.setText(tr("今日花销") if day == date.today() else tr("当日花销"))
         self.money_card.set_value(format_money(day_summary.total_fen))
-        self.money_card.set_sub(f"本月累计 {format_money(month['total_fen'])}")
-        self.money_card.set_delta(f"{day_summary.count} 笔", "muted")
+        self.money_card.set_sub(tr("本月累计 {0}", format_money(month['total_fen'])))
+        self.money_card.set_delta(tr("{0} 笔", day_summary.count), "muted")
 
     def _refresh_schedule(self, day: date) -> None:
         occurrences = [o for o in self.services.schedule.day_occurrences(day) if o.status != "cancelled"]
         done = sum(1 for o in occurrences if o.status == "done")
         total = len(occurrences)
-        self.schedule_card.set_value(f"{done} / {total}" if total else "0 项")
+        self.schedule_card.set_value(f"{done} / {total}" if total else tr("0 项"))
         if total:
-            self.schedule_card.set_sub(f"已完成 {done} 项 · 待办 {total - done} 项")
+            self.schedule_card.set_sub(tr("已完成 {0} 项 · 待办 {1} 项", done, total - done))
             self.schedule_card.set_delta(f"{done / total * 100:.0f}%", "primary")
         else:
-            self.schedule_card.set_sub("这一天没有安排")
+            self.schedule_card.set_sub(tr("这一天没有安排"))
             self.schedule_card.set_delta("", "muted")
 
         clear_layout(self.schedule_list)
         if not occurrences:
             self.schedule_list.addWidget(
                 EmptyState(
-                    "还没有日程", "把要做的事安排到这一天", "calendar",
-                    action_text="添加日程", on_action=self._add_schedule,
+                    tr("还没有日程"), tr("把要做的事安排到这一天"), "calendar",
+                    action_text=tr("添加日程"), on_action=self._add_schedule,
                 )
             )
             return
         for occurrence in occurrences[:4]:
             self.schedule_list.addWidget(self._schedule_row(occurrence))
         if len(occurrences) > 4:
-            self.schedule_list.addWidget(make_label(f"还有 {len(occurrences) - 4} 项日程…", "Muted"))
+            self.schedule_list.addWidget(make_label(tr("还有 {0} 项日程…", len(occurrences) - 4), "Muted"))
 
     def _schedule_row(self, occurrence: Occurrence) -> QWidget:
         row = QWidget()
@@ -579,7 +580,7 @@ class DashboardPage(ScrollPage):
         status_btn = QPushButton()
         status_btn.setFixedSize(24, 24)
         status_btn.setCursor(QCursor(Qt.PointingHandCursor))
-        status_btn.setToolTip("标记完成 / 取消完成")
+        status_btn.setToolTip(tr("标记完成 / 取消完成"))
         if done:
             status_btn.setIcon(icons.make_icon("check", "#FFFFFF", 15))
             status_btn.setStyleSheet(
@@ -607,15 +608,14 @@ class DashboardPage(ScrollPage):
         card.body.addLayout(top)
         plan = self.services.schedule.plan_actual(occurrence)
         if plan.planned_minutes:
-            meta = f"计划 {format_minutes(plan.planned_minutes, compact=True)}"
+            meta = tr("计划 {0}", format_minutes(plan.planned_minutes, compact=True))
             if plan.actual_minutes:
                 meta += (
-                    f" · 实际 {format_minutes(plan.actual_minutes, compact=True)}"
-                    f" · {plan.ratio:.0f}%"
+                    tr(" · 实际 {0} · {1}%", format_minutes(plan.actual_minutes, compact=True), f"{plan.ratio:.0f}")
                 )
             card.body.addWidget(make_label(meta, "Muted"))
         elif occurrence.is_recurring:
-            card.body.addWidget(make_label("重复日程", "Muted"))
+            card.body.addWidget(make_label(tr("重复日程"), "Muted"))
         layout.addWidget(card, 1)
         return row
 
@@ -623,21 +623,21 @@ class DashboardPage(ScrollPage):
         habits = self.services.habit.summaries(day)
         done = sum(1 for habit in habits if habit.done_today)
         total = len(habits)
-        self.habit_card.set_value(f"{done} / {total}" if total else "0 项")
+        self.habit_card.set_value(f"{done} / {total}" if total else tr("0 项"))
         if total:
-            self.habit_card.set_sub(f"完成率 {done / total * 100:.0f}%")
+            self.habit_card.set_sub(tr("完成率 {0}%", f"{done / total * 100:.0f}"))
             longest = max((habit.streak for habit in habits), default=0)
-            self.habit_card.set_delta(f"最长连续 {longest} 天", "muted")
+            self.habit_card.set_delta(tr("最长连续 {0} 天", longest), "muted")
         else:
-            self.habit_card.set_sub("还没有建立习惯")
+            self.habit_card.set_sub(tr("还没有建立习惯"))
             self.habit_card.set_delta("", "muted")
 
         clear_layout(self.habit_list)
         if not habits:
             self.habit_list.addWidget(
                 EmptyState(
-                    "还没有打卡项目", "从一个小习惯开始", "check",
-                    action_text="新建习惯", on_action=self._quick_habit,
+                    tr("还没有打卡项目"), tr("从一个小习惯开始"), "check",
+                    action_text=tr("新建习惯"), on_action=self._quick_habit,
                 )
             )
             return
@@ -658,9 +658,9 @@ class DashboardPage(ScrollPage):
             text_box = QVBoxLayout()
             text_box.setSpacing(1)
             text_box.addWidget(make_label(habit.name, "Secondary", weight=500))
-            text_box.addWidget(make_label(f"连续 {habit.streak} 天 · 累计 {habit.total_done} 天", "Muted"))
+            text_box.addWidget(make_label(tr("连续 {0} 天 · 累计 {1} 天", habit.streak, habit.total_done), "Muted"))
             layout.addLayout(text_box, 1)
-            check = QPushButton("已完成" if habit.done_today else "打卡")
+            check = QPushButton(tr("已完成") if habit.done_today else tr("打卡"))
             check.setCursor(QCursor(Qt.PointingHandCursor))
             check.setFixedHeight(28)
             check.setMinimumWidth(64)
@@ -686,12 +686,12 @@ class DashboardPage(ScrollPage):
             mood_label = mood[1] if mood else ""
             self.diary_mood.setText(mood_label)
             self.diary_mood.setVisible(bool(mood_label))
-            self.diary_title.setText(entry.title or "无标题")
+            self.diary_title.setText(entry.title or tr("无标题"))
             snippet = entry.content.strip().replace("\n", " ")
-            self.diary_snippet.setText(snippet[:90] + ("…" if len(snippet) > 90 else "") or "（空白日记）")
-            self.diary_meta.setText(f"最后更新 {entry.updated_at[11:16]}" if entry.updated_at else "")
+            self.diary_snippet.setText(snippet[:90] + ("…" if len(snippet) > 90 else "") or tr("（空白日记）"))
+            self.diary_meta.setText(tr("最后更新 {0}", entry.updated_at[11:16]) if entry.updated_at else "")
         else:
             self.diary_mood.setVisible(False)
-            self.diary_title.setText("今天还没有写日记")
-            self.diary_snippet.setText("点一下这张卡片，花几分钟记录今天。")
-            self.diary_meta.setText("点击开始书写 →")
+            self.diary_title.setText(tr("今天还没有写日记"))
+            self.diary_snippet.setText(tr("点一下这张卡片，花几分钟记录今天。"))
+            self.diary_meta.setText(tr("点击开始书写 →"))
