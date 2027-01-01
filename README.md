@@ -9,7 +9,7 @@ A **local-first, fully offline** personal life tracker for Windows: time trackin
 
 > **Windows 10/11 · Python 3.11 · PyQt5 · SQLite · Zero network requests**
 >
-> Current version **1.6.0** · See [CHANGELOG.md](CHANGELOG.md)
+> Current version **1.7.0** · See [CHANGELOG.md](CHANGELOG.md)
 
 > **UI languages**: **English** and **简体中文** are both built in. Switch anytime in **Settings → Appearance → Interface language** and click **Restart now** to apply.
 
@@ -36,6 +36,7 @@ A **local-first, fully offline** personal life tracker for Windows: time trackin
 | Global Search | `Ctrl+K` across time, expenses, schedules, diary, and habits; grouped results, keyboard navigation, jump to exact page & date; works as a command palette when query is empty; **create directly from your search keyword** when nothing matches |
 | Trash & Undo | Deleted items go to trash with 12-second undo (`Ctrl+Shift+Z`); single-item restore or permanent delete; 30-day auto-purge; habits are restored together with their check-in history |
 | Interface Language | Built-in **English** and **Simplified Chinese** UI; switch in **Settings → Appearance → Interface language** (restart or one-click "Restart now"); built-in categories display localized labels while stored data stays unchanged |
+| Interface Theme | Built-in **Classic Navy** (default, the original look) and **Light** themes; switch in **Settings → Appearance → Interface theme** (restart or one-click "Restart now") |
 | Desktop Integration | Single-instance launch (second launch wakes existing window); remembers window size/position/last page; optional auto-start minimized to tray; schedule reminders with configurable lead time; sleep-resume handling |
 
 More screenshots are in [`docs/screenshots/`](docs/screenshots/).
@@ -46,7 +47,7 @@ More screenshots are in [`docs/screenshots/`](docs/screenshots/).
 
 ### Option 1: Download the portable build (recommended)
 
-1. Download `LifeTrack-v1.6.0-win64.zip` from the [Releases page](https://github.com/wumingzzz/LifeTrack/releases/tag/v1.6.0).
+1. Download `LifeTrack-v1.7.0-win64.zip` from the [Releases page](https://github.com/wumingzzz/LifeTrack/releases/tag/v1.7.0).
 2. Extract the folder anywhere (a non-system drive is recommended).
 3. Run `LifeTrack\LifeTrack.exe` — no Python installation needed.
 
@@ -151,7 +152,7 @@ LifeTrack/
 │     ├─ main_window.py       Sidebar navigation + page stack + shortcuts + tray
 │     ├─ pages/               9 main pages
 │     └─ dialogs/             Entry/schedule/habit/bill-import/quick-add/command-palette dialogs
-├─ tests/                     255 unit & stability tests
+├─ tests/                     261 unit & stability tests
 ├─ tools/                     Demo seed, UI acceptance (99 checks), perf test, week scenario
 ├─ docs/                      Design notes, performance baseline, screenshots
 └─ LifeTrack.spec             PyInstaller configuration
@@ -164,7 +165,7 @@ LifeTrack/
 ## Development & Testing
 
 ```bash
-# 255 unit tests (use this runner so package discovery doesn't skip modules)
+# 261 unit tests (use this runner so package discovery doesn't skip modules)
 python tools/run_tests.py
 python tools/run_tests.py -k diary
 
