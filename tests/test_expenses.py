@@ -116,7 +116,8 @@ class ExpenseYearSummaryTest(ServiceTestCase):
 
     def test_current_year_stops_today(self):
         today = date.today()
-        self.make_expense(f"{today.year}-01-10", "120")
+        # 1 月 1 日当天两条记录会同属 1 月，因此月累计需要按实际日期动态期望
+        self.make_expense(date(today.year, 1, 1).isoformat(), "120")
         self.make_expense(today.isoformat(), "30")
         year = self.svc.expense.year_summary(today.year)
         self.assertEqual(year.end, today)
@@ -125,13 +126,13 @@ class ExpenseYearSummaryTest(ServiceTestCase):
         self.assertEqual(year.average_fen, 15000 // today.month)
         self.assertEqual(len(year.month_series()), today.month)
         self.assertEqual(year.month_series()[-1][0], f"{today.month} 月")
-        self.assertEqual(year.month_series()[-1][1], 3000)
+        self.assertEqual(year.month_series()[-1][1], 15000 if today.month == 1 else 3000)
 
     def test_compares_same_period_last_year(self):
         today = date.today()
         prev_year = today.year - 1
-        self.make_expense(f"{prev_year}-01-15", "100")
-        self.make_expense(f"{today.year}-02-10", "150")
+        self.make_expense(date(prev_year, 1, 1).isoformat(), "100")
+        self.make_expense(today.isoformat(), "150")
         year = self.svc.expense.year_summary(today.year)
         self.assertEqual(year.prev_total_fen, 10000)
         self.assertAlmostEqual(year.delta_percent, 50.0, places=2)
