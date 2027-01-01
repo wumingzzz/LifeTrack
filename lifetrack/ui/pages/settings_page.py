@@ -26,6 +26,8 @@ from ...services.preferences import (
     FONT_RENDER_SYSTEM,
     LANG_EN,
     LANG_ZH,
+    THEME_CLASSIC,
+    THEME_LIGHT,
 )
 from ...utils import format_money, today
 from .. import theme
@@ -162,6 +164,23 @@ class SettingsPage(ScrollPage):
         lang_row.addWidget(self.lang_restart_btn)
         lang_row.addStretch(1)
         appearance_card.body.addLayout(lang_row)
+
+        theme_row = QHBoxLayout()
+        theme_row.setSpacing(8)
+        theme_row.addWidget(make_label(tr("界面主题"), "Secondary"))
+        self.theme_combo = ComboBox()
+        self.theme_combo.addItem(tr("经典深蓝"), THEME_CLASSIC)
+        self.theme_combo.addItem(tr("清爽浅色"), THEME_LIGHT)
+        index = self.theme_combo.findData(self.services.preferences.ui_theme)
+        self.theme_combo.setCurrentIndex(index if index >= 0 else 0)
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
+        theme_row.addWidget(self.theme_combo)
+        self.theme_restart_btn = make_button(tr("立即重启"), "Primary")
+        self.theme_restart_btn.clicked.connect(self._restart_now)
+        self.theme_restart_btn.setVisible(self._theme_differs_from_running())
+        theme_row.addWidget(self.theme_restart_btn)
+        theme_row.addStretch(1)
+        appearance_card.body.addLayout(theme_row)
         appearance_card.body.addWidget(
             make_label(
                 tr("ClearType 用 RGB 子像素拼字形，笔画边缘会有红蓝彩边，中文小字看着发毛；灰度抗锯齿边缘中性，但 emoji 会变成黑白线稿。「自动」= 125% 以上缩放用灰度。切换后重启软件生效。"),
@@ -442,6 +461,19 @@ class SettingsPage(ScrollPage):
             self.context.notify(tr("语言已保存，点击「立即重启」或下次启动后生效"))
         else:
             self.context.notify(tr("已恢复为当前使用的语言"))
+
+    def _theme_differs_from_running(self) -> bool:
+        return self.theme_combo.currentData() != theme.active_theme()
+
+    def _on_theme_changed(self) -> None:
+        value = self.theme_combo.currentData()
+        self.services.preferences.ui_theme = value
+        differs = self._theme_differs_from_running()
+        self.theme_restart_btn.setVisible(differs)
+        if differs:
+            self.context.notify(tr("主题已保存，点击「立即重启」或下次启动后生效"))
+        else:
+            self.context.notify(tr("已恢复为当前使用的主题"))
 
     def _restart_now(self) -> None:
         main = self.context.main

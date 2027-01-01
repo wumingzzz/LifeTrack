@@ -117,7 +117,7 @@ class NavButton(QPushButton):
         self._sync_icon(False)
 
     def _sync_icon(self, checked: bool) -> None:
-        color = theme.PRIMARY_700 if checked else theme.SIDEBAR_TEXT
+        color = theme.NAV_CHECKED_TEXT if checked else theme.SIDEBAR_TEXT
         self.setIcon(icons.make_icon(self._icon_name, color, 18))
 
 
@@ -298,7 +298,8 @@ class MainWindow(QMainWindow):
 
         footer = QFrame()
         footer.setStyleSheet(
-            "QFrame { background: #F5F8FD; border: 1px solid #E9EEF7; border-radius: 12px; }"
+            f"QFrame {{ background: {theme.FOOTER_BG}; border: 1px solid {theme.FOOTER_BORDER};"
+            " border-radius: 12px; }"
         )
         footer_layout = QVBoxLayout(footer)
         footer_layout.setContentsMargins(12, 10, 12, 10)

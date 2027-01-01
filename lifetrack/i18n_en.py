@@ -805,3 +805,11 @@ EN.update({
     "{0}还没有产生可统计的记录。": "No countable records yet for {0}.",
     "{0}：{1}": "{0}: {1}",
 })
+
+EN.update({
+    "界面主题": "Theme",
+    "经典深蓝": "Classic Navy",
+    "清爽浅色": "Light",
+    "主题已保存，点击「立即重启」或下次启动后生效": "Theme saved. Click \"Restart now\", or it takes effect on next launch.",
+    "已恢复为当前使用的主题": "Restored to the theme in use",
+})

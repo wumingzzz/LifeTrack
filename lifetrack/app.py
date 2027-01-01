@@ -248,6 +248,14 @@ def main(argv: list[str] | None = None) -> int:
     if i18n.is_english():
         app.setApplicationDisplayName(config.APP_NAME)
 
+    # 界面配色在创建任何窗口前确定；LIFETRACK_THEME 供自动化测试覆盖。
+    # 早期 setStyleSheet 用的是默认配色，这里按偏好切换后重设一次。
+    theme_name = os.environ.get("LIFETRACK_THEME", "").strip().lower()
+    if theme_name not in theme.THEME_CHOICES:
+        theme_name = services.preferences.ui_theme
+    theme.set_theme(theme_name)
+    app.setStyleSheet(theme.qss())
+
     try:
         services.backup.maybe_auto_backup()
     except Exception:

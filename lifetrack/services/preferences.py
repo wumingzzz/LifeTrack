@@ -27,6 +27,12 @@ LANG_ZH = "zh"
 LANG_EN = "en"
 LANG_CHOICES = (LANG_ZH, LANG_EN)
 
+# 界面配色主题：classic 经典深蓝（原配色），light 清爽浅色
+THEME_CLASSIC = "classic"
+THEME_LIGHT = "light"
+THEME_CHOICES = (THEME_CLASSIC, THEME_LIGHT)
+THEME_DEFAULT = THEME_CLASSIC
+
 
 class PreferencesService:
     def __init__(self, repo: SettingsRepo) -> None:
@@ -124,6 +130,18 @@ class PreferencesService:
         if value not in FONT_RENDER_CHOICES:
             value = FONT_RENDER_AUTO
         self.repo.set("font_render", value)
+
+    @property
+    def ui_theme(self) -> str:
+        """界面配色主题：classic（经典深蓝）/ light（清爽浅色）。"""
+        raw = self.repo.get("ui_theme", "")
+        return raw if raw in THEME_CHOICES else THEME_DEFAULT
+
+    @ui_theme.setter
+    def ui_theme(self, value: str) -> None:
+        if value not in THEME_CHOICES:
+            value = THEME_DEFAULT
+        self.repo.set("ui_theme", value)
 
     @property
     def language(self) -> str:
