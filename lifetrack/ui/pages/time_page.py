@@ -17,7 +17,6 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from ... import config
 from ...models import TimeEntry
 from ...utils import ds, format_minutes, parse_hhmm, today
 from .. import icons, theme

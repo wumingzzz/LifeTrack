@@ -10,6 +10,7 @@ from PyQt5.QtCore import (
     QEasingCurve,
     QEvent,
     QObject,
+    QPoint,
     QPropertyAnimation,
     QRectF,
     QSize,
@@ -186,7 +187,7 @@ def select_combo_data(combo, value) -> None:
 
 
 # ------------------------------------------------------------------ 卡片
-def _apply_shadow(widget: QWidget, radius: int = 20, y_offset: int = 2, alpha: int = 26) -> None:
+def _apply_shadow(widget: QWidget, radius: int = 28, y_offset: int = 6, alpha: int = 20) -> None:
     """给卡片加一层柔和阴影，让白卡从浅灰背景里「浮」起来，摆脱扁平感。"""
     effect = QGraphicsDropShadowEffect(widget)
     effect.setBlurRadius(radius)
@@ -196,7 +197,7 @@ def _apply_shadow(widget: QWidget, radius: int = 20, y_offset: int = 2, alpha: i
 
 
 class Card(QFrame):
-    def __init__(self, parent=None, padding: tuple[int, int, int, int] = (16, 13, 16, 13), spacing: int = 8):
+    def __init__(self, parent=None, padding: tuple[int, int, int, int] = (18, 16, 18, 16), spacing: int = 10):
         super().__init__(parent)
         self.setObjectName("Card")
         self.body = QVBoxLayout(self)
@@ -248,31 +249,30 @@ class StatCard(Card):
         parent=None,
         clickable: bool = False,
     ):
-        super().__init__(parent, padding=(14, 11, 14, 11), spacing=4)
+        super().__init__(parent, padding=(16, 14, 16, 14), spacing=6)
         self.accent = accent
         self._clickable = clickable
         if clickable:
             self.setCursor(QCursor(Qt.PointingHandCursor))
             self.setToolTip(tr("点击查看对应模块的明细"))
             self.setFocusPolicy(Qt.TabFocus)
-        # 顶部品牌色细条：让同类统计卡在视觉上有色彩层次
-        self.setStyleSheet(f"QFrame#Card {{ border-top: 2px solid {accent}; }}")
         top = QHBoxLayout()
         top.setSpacing(8)
-        self.title_label = make_label(title, "Muted")
+        self.title_label = make_label(title, "Secondary", weight=600)
         top.addWidget(self.title_label)
         top.addStretch(1)
 
         self.badge = QLabel()
-        self.badge.setFixedSize(28, 28)
+        self.badge.setFixedSize(32, 32)
         self.badge.setAlignment(Qt.AlignCenter)
-        self.badge.setPixmap(icons.icon_pixmap(icon_name, accent, 16))
-        self.badge.setStyleSheet(f"background: {rgba(accent, 0.11)}; border-radius: 14px;")
+        self.badge.setPixmap(icons.icon_pixmap(icon_name, accent, 17))
+        self.badge.setStyleSheet(f"background: {rgba(accent, 0.12)}; border-radius: 10px;")
         top.addWidget(self.badge)
         self.body.addLayout(top)
 
         self.value_label = make_label("—", "StatValue")
         self.body.addWidget(self.value_label)
+        self.body.addSpacing(2)
 
         bottom = QHBoxLayout()
         bottom.setSpacing(6)
@@ -298,12 +298,6 @@ class StatCard(Card):
         }
         self.delta_label.setStyleSheet(f"color: {colors.get(tone, theme.MUTED)}; font-size: 12px; font-weight: 600;")
         self.delta_label.setText(text)
-
-    def set_icon(self, icon_name: str, accent: str | None = None) -> None:
-        if accent:
-            self.accent = accent
-            self.badge.setStyleSheet(f"background: {rgba(accent, 0.11)}; border-radius: 14px;")
-        self.badge.setPixmap(icons.icon_pixmap(icon_name, self.accent, 19))
 
     def mouseReleaseEvent(self, event):
         if self._clickable and event.button() == Qt.LeftButton:
@@ -377,7 +371,7 @@ class EmptyState(QWidget):
         badge.setFixedSize(52, 52)
         badge.setAlignment(Qt.AlignCenter)
         badge.setPixmap(icons.icon_pixmap(icon_name, theme.MUTED, 24))
-        badge.setStyleSheet("background: #F2F5FB; border-radius: 16px;")
+        badge.setStyleSheet("background: #F1F5FC; border-radius: 18px;")
         layout.addWidget(badge, 0, Qt.AlignHCenter)
         self.title_label = make_label(title, "H3")
         self.title_label.setAlignment(Qt.AlignCenter)
@@ -391,10 +385,6 @@ class EmptyState(QWidget):
             self.action_btn.clicked.connect(on_action)
             layout.addWidget(self.action_btn, 0, Qt.AlignHCenter)
         layout.addStretch(1)
-
-    def set_text(self, title: str, hint: str = "") -> None:
-        self.title_label.setText(title)
-        self.hint_label.setText(hint)
 
 
 class Pill(QLabel):
@@ -445,12 +435,53 @@ class ComboBox(QComboBox):
         painter.drawPath(path)
 
 
-class DateEdit(QDateEdit):
-    """带日历图标的日期选择器（原生下拉箭头在浅色主题里显示为黑块）。"""
+class DateEdit(QPushButton):
+    """轻量日期选择器：外观与输入框一致，点击弹出日历。
+
+    原生 QDateEdit 首次构造会连带初始化日历/本地化数据，实测一次性阻塞 ~500ms
+    （启动时第一个 DateNav 就踩中）；这里改为按钮 + 首次点击才创建 QCalendarWidget，
+    启动零成本，交互与接口（date/setDate/dateChanged/setDisplayFormat）保持兼容。
+    """
+
+    dateChanged = pyqtSignal(QDate)
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setCalendarPopup(True)
+        self.setObjectName("DateField")
+        self.setCursor(QCursor(Qt.PointingHandCursor))
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setMinimumHeight(34)
+        self._date = QDate.currentDate()
+        self._format = "yyyy 年 M 月 d 日"
+        self._popup = None
+        self._calendar = None
+        self.clicked.connect(self._open_popup)
+        self._sync_text()
+
+    # —— 兼容 QDateEdit 的常用接口 ——
+    def setCalendarPopup(self, enabled: bool) -> None:
+        self._popup_enabled = bool(enabled)
+
+    def setAlignment(self, *_args) -> None:
+        """文本始终居中（保留 QDateEdit 调用兼容）。"""
+
+    def setDisplayFormat(self, fmt: str) -> None:
+        self._format = fmt
+        self._sync_text()
+
+    def setDate(self, value: QDate) -> None:
+        value = QDate(value)
+        if value == self._date:
+            return
+        self._date = value
+        self._sync_text()
+        self.dateChanged.emit(QDate(value))
+
+    def date(self) -> QDate:
+        return QDate(self._date)
+
+    def _sync_text(self) -> None:
+        self.setText(self._date.toString(self._format))
 
     def paintEvent(self, event):
         super().paintEvent(event)
@@ -462,6 +493,32 @@ class DateEdit(QDateEdit):
             theme.MUTED,
             1.8,
         )
+
+    def _open_popup(self) -> None:
+        if self._calendar is None:
+            from PyQt5.QtWidgets import QCalendarWidget
+
+            self._popup = QFrame(self, Qt.Popup)
+            self._popup.setObjectName("CalendarPopup")
+            popup_layout = QVBoxLayout(self._popup)
+            popup_layout.setContentsMargins(8, 8, 8, 8)
+            popup_layout.setSpacing(0)
+            self._calendar = QCalendarWidget(self._popup)
+            self._calendar.setGridVisible(False)
+            self._calendar.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
+            self._calendar.setFirstDayOfWeek(Qt.Monday)
+            self._calendar.clicked.connect(self._on_picked)
+            popup_layout.addWidget(self._calendar)
+        self._calendar.setSelectedDate(self._date)
+        self._calendar.setCurrentPage(self._date.year(), self._date.month())
+        self._popup.adjustSize()
+        self._popup.move(self.mapToGlobal(QPoint(0, self.height() + 4)))
+        self._popup.show()
+
+    def _on_picked(self, picked: QDate) -> None:
+        self.setDate(picked)
+        if self._popup is not None:
+            self._popup.hide()
 
 
 class CheckBox(QCheckBox):
@@ -583,7 +640,7 @@ class ProgressLine(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         radius = self.height() / 2
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor("#EEF2F9"))
+        painter.setBrush(QColor("#EDF1F8"))
         painter.drawRoundedRect(self.rect(), radius, radius)
         if self._percent <= 0:
             return

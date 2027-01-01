@@ -32,15 +32,6 @@ from .components import CloseBehaviorDialog, ConfirmDialog, Dot, Toast, UndoBar,
 from .context import AppContext
 from .dialogs.command_palette import CommandPalette
 from .dialogs.quick_add import QuickAddDialog
-from .pages.calendar_page import CalendarPage
-from .pages.dashboard import DashboardPage
-from .pages.diary_page import DiaryPage
-from .pages.expense_page import ExpensePage
-from .pages.habit_page import HabitPage
-from .pages.memory_page import MemoryPage
-from .pages.settings_page import SettingsPage
-from .pages.stats_page import StatsPage
-from .pages.time_page import TimePage
 from .tray import ReminderBanner, TrayController
 from .window_state import decode_geometry, encode_geometry
 from .window_theme import apply_dark_titlebar
@@ -59,6 +50,60 @@ NAV_ITEMS = [
 ]
 
 
+class LazyPages:
+    """按需构造页面：启动只建首屏，其余页面首次访问时才创建并入栈。
+
+    兼容原 dict 用法：``pages[key]`` / ``.get()`` 会创建缺失页面；
+    ``.loaded()`` 只返回已经建好的页面，供刷新广播使用，不会触发构造。
+    """
+
+    def __init__(self, window, stack: QStackedWidget, factories: dict):
+        self._window = window
+        self._stack = stack
+        self._factories = factories
+        self._built: dict[str, QWidget] = {}
+
+    def __getitem__(self, key: str):
+        page = self._built.get(key)
+        if page is None:
+            factory = self._factories.get(key)
+            if factory is None:
+                raise KeyError(key)
+            page = factory()
+            self._built[key] = page
+            self._stack.addWidget(page)
+        return page
+
+    def get(self, key: str, default=None):
+        if key in self._factories:
+            return self[key]
+        return default
+
+    def loaded(self, key: str):
+        return self._built.get(key)
+
+    def loaded_pages(self) -> list:
+        return list(self._built.values())
+
+    def __contains__(self, key) -> bool:
+        return key in self._factories
+
+    def __len__(self) -> int:
+        return len(self._factories)
+
+    def __iter__(self):
+        return iter(self._factories)
+
+    def keys(self):
+        return list(self._factories)
+
+    def values(self):
+        return [self[key] for key in self._factories]
+
+    def items(self):
+        return [(key, self[key]) for key in self._factories]
+
+
 class NavButton(QPushButton):
     def __init__(self, text: str, icon_name: str, parent=None):
         super().__init__(text, parent)
@@ -66,13 +111,13 @@ class NavButton(QPushButton):
         self.setObjectName("NavButton")
         self.setCheckable(True)
         self.setCursor(QCursor(Qt.PointingHandCursor))
-        self.setFixedHeight(38)
+        self.setFixedHeight(40)
         self.setIconSize(QSize(18, 18))
         self.toggled.connect(self._sync_icon)
         self._sync_icon(False)
 
     def _sync_icon(self, checked: bool) -> None:
-        color = "#FFFFFF" if checked else theme.SIDEBAR_TEXT
+        color = theme.PRIMARY_700 if checked else theme.SIDEBAR_TEXT
         self.setIcon(icons.make_icon(self._icon_name, color, 18))
 
 
@@ -137,30 +182,37 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self.stack)
         layout.addWidget(content, 1)
 
-        self.pages = {
-            "dashboard": DashboardPage(self.services, self.context),
-            "time": TimePage(self.services, self.context),
-            "expense": ExpensePage(self.services, self.context),
-            "calendar": CalendarPage(self.services, self.context),
-            "diary": DiaryPage(self.services, self.context),
-            "memory": MemoryPage(self.services, self.context),
-            "habit": HabitPage(self.services, self.context),
-            "stats": StatsPage(self.services, self.context),
-            "settings": SettingsPage(self.services, self.context),
-        }
-        for page in self.pages.values():
-            self.stack.addWidget(page)
+        factories = {key: (lambda k=key: self._create_page(k)) for key in self.PAGE_CLASSES}
+        self.pages = LazyPages(self, self.stack, factories)
 
         self.toast = Toast(self)
         self.undo_bar = UndoBar(self)
         self.undo_bar.undoRequested.connect(self.undo_last_delete)
 
+    # ------------------------------------------------------------ 页面工厂（延迟导入 + 延迟构造）
+    PAGE_CLASSES = {
+        "dashboard": ("dashboard", "DashboardPage"),
+        "time": ("time_page", "TimePage"),
+        "expense": ("expense_page", "ExpensePage"),
+        "calendar": ("calendar_page", "CalendarPage"),
+        "diary": ("diary_page", "DiaryPage"),
+        "memory": ("memory_page", "MemoryPage"),
+        "habit": ("habit_page", "HabitPage"),
+        "stats": ("stats_page", "StatsPage"),
+        "settings": ("settings_page", "SettingsPage"),
+    }
+
+    def _create_page(self, key: str):
+        module_name, class_name = self.PAGE_CLASSES[key]
+        module = __import__(f"{__package__}.pages.{module_name}", fromlist=[class_name])
+        return getattr(module, class_name)(self.services, self.context)
+
     def _build_sidebar(self) -> QFrame:
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(196)
+        sidebar.setFixedWidth(212)
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(14, 22, 14, 18)
+        layout.setContentsMargins(16, 24, 16, 18)
         layout.setSpacing(3)
 
         brand = QHBoxLayout()
@@ -179,7 +231,7 @@ class MainWindow(QMainWindow):
 
         search_btn = QPushButton()
         search_btn.setObjectName("SidebarSearch")
-        search_btn.setFixedHeight(34)
+        search_btn.setFixedHeight(36)
         search_btn.setCursor(QCursor(Qt.PointingHandCursor))
         search_btn.setToolTip(tr("全局搜索（Ctrl+K）"))
         search_layout = QHBoxLayout(search_btn)
@@ -223,10 +275,12 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
 
         footer = QFrame()
-        footer.setStyleSheet("QFrame { background: #1B2740; border-radius: 12px; }")
+        footer.setStyleSheet(
+            "QFrame { background: #F5F8FD; border: 1px solid #E9EEF7; border-radius: 12px; }"
+        )
         footer_layout = QVBoxLayout(footer)
         footer_layout.setContentsMargins(12, 10, 12, 10)
-        footer_layout.setSpacing(5)
+        footer_layout.setSpacing(4)
         status_row = QHBoxLayout()
         status_row.setSpacing(6)
         status_row.addWidget(Dot("#3FB984", 7))
@@ -426,17 +480,16 @@ class MainWindow(QMainWindow):
 
     def _on_data_changed(self, refresh_current: bool = True) -> None:
         current = self.stack.currentWidget()
-        dashboard = self.pages.get("dashboard")
+        dashboard = self.pages.loaded("dashboard")
         if refresh_current and current is not None and hasattr(current, "refresh"):
             self._safe_refresh(current)
         # 概览页只在真正打开时刷新：日记/记忆点每 900ms 自动保存一次，
         # 没必要每次都把概览的时间、花销、日程、习惯全部重算一遍。
-        if dashboard is not None and dashboard is not current:
-            dashboard.mark_dirty()
-        for page in self.pages.values():
-            if page is not current and page is not dashboard:
-                if hasattr(page, "mark_dirty"):
-                    page.mark_dirty()
+        for page in self.pages.loaded_pages():
+            if page is current:
+                continue
+            if hasattr(page, "mark_dirty"):
+                page.mark_dirty()
 
     def _safe_refresh(self, page) -> None:
         try:
@@ -696,7 +749,7 @@ class MainWindow(QMainWindow):
         """保存日记、暂停计时、关闭数据库。返回是否可以退出。"""
         if save_state:
             self._save_window_state()
-        diary = self.pages.get("diary")
+        diary = self.pages.loaded("diary")
         try:
             saved = diary.flush() if diary is not None else True
         except Exception:

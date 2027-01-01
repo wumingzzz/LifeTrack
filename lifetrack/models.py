@@ -61,10 +61,6 @@ class TimeEntry:
     def minutes(self) -> int:
         return max(0, int(round((self.end_dt - self.start_dt).total_seconds() / 60)))
 
-    @property
-    def is_linked(self) -> bool:
-        return self.schedule_id is not None
-
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "TimeEntry":
         return cls(
@@ -337,14 +333,6 @@ class Memory:
     @property
     def is_empty(self) -> bool:
         return not (self.title.strip() or self.feeling.strip() or self.mood or self.media)
-
-    @property
-    def image_count(self) -> int:
-        return sum(1 for item in self.media if not item.is_video)
-
-    @property
-    def video_count(self) -> int:
-        return sum(1 for item in self.media if item.is_video)
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Memory":

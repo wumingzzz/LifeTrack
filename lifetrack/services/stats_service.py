@@ -34,20 +34,6 @@ class StatsService:
 
     # ------------------------------------------------------------ 周期
     @staticmethod
-    def week_period(reference: date | None = None) -> tuple[date, date]:
-        return week_bounds(reference or today())
-
-    @staticmethod
-    def month_period(reference: date | None = None) -> tuple[date, date]:
-        ref = reference or today()
-        start = ref.replace(day=1)
-        if ref.month == 12:
-            end = ref.replace(year=ref.year + 1, month=1, day=1) - timedelta(days=1)
-        else:
-            end = ref.replace(month=ref.month + 1, day=1) - timedelta(days=1)
-        return start, end
-
-    @staticmethod
     def previous_period(start: date, end: date) -> tuple[date, date]:
         """上一对比周期。
 

@@ -5,7 +5,7 @@ import calendar
 from datetime import date, timedelta
 
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtGui import QCursor, QPixmap
+from PyQt5.QtGui import QColor, QCursor, QPainter, QPixmap
 from PyQt5.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -39,6 +39,35 @@ from .base import BasePage
 from ...i18n import tr, tr_pair, weekday_name, weekday_short
 
 
+class ColorBar(QWidget):
+    """日历格里的日程色条：自绘，避免每格反复 setStyleSheet。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._color = QColor(theme.PRIMARY)
+        self.setFixedSize(7, 7)
+
+    def set_color(self, color: str) -> None:
+        self._color = QColor(color)
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(self._color)
+        painter.drawRoundedRect(self.rect(), 3, 3)
+
+
+def _set_state(widget, prop: str, value: str) -> None:
+    """动态属性切样式：只在状态变化时重抛光，比逐控件 setStyleSheet 快得多。"""
+    if widget.property(prop) == value:
+        return
+    widget.setProperty(prop, value)
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
+
+
 class DayCell(QFrame):
     clicked = pyqtSignal(object)
     activated = pyqtSignal(object)
@@ -47,6 +76,7 @@ class DayCell(QFrame):
         super().__init__(parent)
         self._date: date | None = None
         self.setObjectName("DayCell")
+        self.setProperty("cellState", "muted")
         self.setMinimumHeight(62)
         self.setCursor(QCursor(Qt.PointingHandCursor))
         layout = QVBoxLayout(self)
@@ -54,7 +84,7 @@ class DayCell(QFrame):
         layout.setSpacing(3)
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        self.day_label = make_label("", weight=600, size=11)
+        self.day_label = make_label("", "DayNum")
         self.day_label.setFixedSize(20, 20)
         self.day_label.setAlignment(Qt.AlignCenter)
         top.addWidget(self.day_label)
@@ -69,9 +99,7 @@ class DayCell(QFrame):
         self.events_row.setSpacing(3)
         self.bars = []
         for _ in range(3):
-            bar = QFrame()
-            bar.setFixedSize(7, 7)
-            bar.setStyleSheet("border-radius: 3px; background: transparent;")
+            bar = ColorBar()
             bar.setVisible(False)
             self.events_row.addWidget(bar)
             self.bars.append(bar)
@@ -88,10 +116,7 @@ class DayCell(QFrame):
         self.footer.addWidget(self.diary_mark)
         self.footer.addWidget(self.habit_mark)
         self.footer.addStretch(1)
-        self.time_label = make_label("", size=10, color=theme.MUTED)
-        self.time_label.setStyleSheet(
-            f'font-family: {theme.FONT_NUM}; font-size: 10px; color: {theme.MUTED}; background: transparent;'
-        )
+        self.time_label = make_label("", "DayTime")
         self.footer.addWidget(self.time_label)
         self.more_label = make_label("", size=10, color=theme.MUTED)
         self.footer.addWidget(self.more_label)
@@ -102,41 +127,28 @@ class DayCell(QFrame):
         self.day_label.setText(str(day.day))
         self.today_badge.setVisible(False)
         if is_today and in_month:
-            # 今天：蓝底白字，与选中态的浅蓝底区分开
-            self.day_label.setStyleSheet(
-                f"font-size: 12px; font-weight: 700; color: #FFFFFF; background: {theme.PRIMARY};"
-                " border-radius: 10px;"
-            )
+            day_state = "today"
         elif selected:
-            self.day_label.setStyleSheet(
-                f"font-size: 12px; font-weight: 700; color: {theme.PRIMARY_700};"
-                f" background: {theme.PRIMARY_SOFT}; border-radius: 10px;"
-            )
+            day_state = "selected"
+        elif in_month:
+            day_state = "normal"
         else:
-            color = theme.TEXT if in_month else "#B9C2D0"
-            self.day_label.setStyleSheet(
-                f"font-size: 12px; font-weight: 600; color: {color}; background: transparent;"
-            )
+            day_state = "muted"
+        _set_state(self.day_label, "dayState", day_state)
 
         if selected:
-            background, border = theme.SURFACE, theme.PRIMARY
+            cell_state = "selected"
         elif is_today:
-            background, border = theme.SURFACE, "#C6D6F7"
+            cell_state = "today"
         elif in_month:
-            background, border = theme.SURFACE, theme.BORDER_SOFT
+            cell_state = "normal"
         else:
-            background, border = "transparent", "transparent"
-        style_key = (background, border)
-        if getattr(self, "_style_key", None) != style_key:
-            self._style_key = style_key
-            self.setStyleSheet(
-                f"QFrame#DayCell {{ background: {background}; border: 1px solid {border}; border-radius: 7px; }}"
-                "QFrame#DayCell:hover { border: 1px solid #AFC4EE; }"
-            )
+            cell_state = "muted"
+        _set_state(self, "cellState", cell_state)
 
         for index, bar in enumerate(self.bars):
             if index < len(colors[:3]):
-                bar.setStyleSheet(f"border-radius: 3px; background: {colors[index]};")
+                bar.set_color(colors[index])
                 bar.setVisible(True)
             else:
                 bar.setVisible(False)
@@ -489,10 +501,6 @@ class CalendarPage(BasePage):
                 button.setChecked(button.property("mode") == "day")
         elif day.month != self.month or day.year != self.year:
             self.year, self.month = day.year, day.month
-
-    def focus_date(self, day: date) -> None:
-        """供全局搜索跳转使用：选中当天并进入日视图。"""
-        self.set_date(day, focus=True)
 
     def open_occurrence(self, occurrence: Occurrence) -> None:
         """从提醒/托盘跳转到某次日程：进入日视图并选中当天。"""

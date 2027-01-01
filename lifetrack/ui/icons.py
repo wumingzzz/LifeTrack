@@ -347,9 +347,3 @@ def _logo_pixmap(size: int, dpr: int) -> QPixmap:
     return pixmap
 
 
-def make_tray_icon() -> QIcon:
-    """系统托盘图标：多尺寸、按物理像素绘制（Windows 托盘不做高 DPI 缩放）。"""
-    icon = QIcon()
-    for size in (16, 24, 32, 48, 64):
-        icon.addPixmap(_logo_pixmap(size, dpr=1))
-    return icon

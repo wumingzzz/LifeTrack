@@ -170,6 +170,3 @@ class ScheduleRepo:
             (schedule_id, occurrence_date, status, now_iso()),
         )
 
-    def delete_single_occurrence(self, schedule_id: int, occurrence_date: str) -> None:
-        """把重复日程中的某一次标记为取消（不删除整个重复规则）。"""
-        self.set_status(schedule_id, occurrence_date, "cancelled")

@@ -94,9 +94,6 @@ class HabitService:
         done = self.repo.done_dates(habit_id)
         return [(day, ds(day) in done) for day in daterange(start, week_end)]
 
-    def any_data(self) -> bool:
-        return bool(self.repo.list(include_inactive=True))
-
 
 def _streak_from_dates(dates: set[str], as_of: date) -> int:
     """与 HabitRepo.streak 同口径：今天没打卡就从昨天开始数。"""

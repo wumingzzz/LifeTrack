@@ -218,12 +218,6 @@ class TrashRepo:
             self.db.scalar("SELECT COUNT(*) FROM trash WHERE restored_at IS NULL", default=0)
         )
 
-    def payload_of(self, trash_id: int) -> dict[str, Any]:
-        raw = self.db.scalar("SELECT payload FROM trash WHERE id = ?", (trash_id,))
-        if raw is None:
-            raise ValueError("回收站记录不存在")
-        return json.loads(raw)
-
     def purge(self, trash_id: int) -> None:
         self.db.execute("DELETE FROM trash WHERE id = ?", (trash_id,))
 

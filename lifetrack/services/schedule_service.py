@@ -178,25 +178,6 @@ class ScheduleService:
             result.setdefault(occ.date, []).append(occ)
         return result
 
-    def month_markers(self, year: int, month: int) -> dict[str, DayMarkers]:
-        start, end = month_bounds(year, month)
-        markers: dict[str, DayMarkers] = {}
-        for occ in self.repo.occurrences(start, end):
-            if occ.status == "cancelled":
-                continue
-            markers.setdefault(occ.date, DayMarkers()).schedules += 1
-        if self.diary:
-            for day_text in self.diary.dates_with_content(start, end):
-                markers.setdefault(day_text, DayMarkers()).diary = True
-        if self.habits:
-            counts: dict[str, int] = {}
-            for (_, date_text), done in self.habits.logs_in_range(start, end).items():
-                if done:
-                    counts[date_text] = counts.get(date_text, 0) + 1
-            for day_text, count in counts.items():
-                markers.setdefault(day_text, DayMarkers()).habits_done = count
-        return markers
-
     # ------------------------------------------------------------ 计划 vs 实际
     @staticmethod
     def planned_minutes(occurrence: Occurrence) -> int:
@@ -263,16 +244,6 @@ class ScheduleService:
             schedule_id=occurrence.schedule.id,
             occurrence_date=occurrence.date,
         )
-
-    def upcoming(self, days: int = 7, reference: date | None = None) -> list[Occurrence]:
-        reference = reference or today()
-        end = reference + timedelta(days=days - 1)
-        result = [
-            occ
-            for occ in self.repo.occurrences(reference, end)
-            if occ.status == "pending"
-        ]
-        return result
 
     # ------------------------------------------------------------ 统计
     def stats(self, start: date, end: date) -> dict:

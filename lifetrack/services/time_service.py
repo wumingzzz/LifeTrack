@@ -219,15 +219,6 @@ class TimeService:
         )
         return total, ordered, daily
 
-    def minutes_by_category(self, start: date, end: date) -> dict[int | None, int]:
-        entries = self.repo.list_range(start, end)
-        result: dict[int | None, int] = {}
-        for entry in entries:
-            for day_text, minutes in split_interval_by_day(entry.start_dt, entry.end_dt):
-                if ds(start) <= day_text <= ds(end):
-                    result[entry.category_id] = result.get(entry.category_id, 0) + minutes
-        return result
-
     # ------------------------------------------------------------ 计时器
     def timer_state(self) -> TimerState:
         return self.repo.get_timer()

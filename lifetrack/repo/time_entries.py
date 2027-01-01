@@ -156,16 +156,6 @@ class TimeEntryRepo:
         )
         return [self._to_entry(r) for r in rows]
 
-    def link_summary(
-        self, schedule_id: int, occurrence_date: str
-    ) -> tuple[int, int, datetime | None, datetime | None]:
-        """返回 (总分钟, 条数, 最早开始, 最晚结束)。只统计关联到这一次日程的记录。"""
-        entries = self.linked_entries(schedule_id, occurrence_date)
-        if not entries:
-            return 0, 0, None, None
-        total = sum(entry.minutes for entry in entries)
-        return total, len(entries), min(e.start_dt for e in entries), max(e.end_dt for e in entries)
-
     def delete(self, entry_id: int) -> None:
         self.db.execute("DELETE FROM time_entries WHERE id = ?", (entry_id,))
 
@@ -180,23 +170,8 @@ class TimeEntryRepo:
         sql += " ORDER BY t.start_at"
         return [self._to_entry(r) for r in self.db.query(sql, params)]
 
-    def count_for_category(self, category_id: int) -> int:
-        return int(self.db.scalar("SELECT COUNT(*) FROM time_entries WHERE category_id = ?", (category_id,), 0))
-
     def schedule_exists(self, schedule_id: int) -> bool:
         return self.db.query_one("SELECT 1 FROM schedules WHERE id = ?", (schedule_id,)) is not None
-
-    def minutes_on_day(self, day: date) -> int:
-        """当天被占用的分钟数（跨天记录按自然日裁剪）。"""
-        total = 0
-        lo = day_start(day)
-        hi = day_end(day)
-        for entry in self.list_for_day(day):
-            seg_start = max(entry.start_dt, lo)
-            seg_end = min(entry.end_dt, hi)
-            if seg_end > seg_start:
-                total += int(round((seg_end - seg_start).total_seconds() / 60))
-        return total
 
     def earliest_date(self) -> str | None:
         return self.db.scalar("SELECT MIN(date) FROM time_entries")

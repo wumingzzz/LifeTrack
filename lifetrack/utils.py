@@ -30,9 +30,6 @@ def pd(value: str) -> date:
     return datetime.strptime(value, DATE_FMT).date()
 
 
-def now_str() -> str:
-    return datetime.now().strftime(DATETIME_FMT)
-
 
 def now_iso() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -54,10 +51,6 @@ def month_bounds(year: int, month: int) -> tuple[date, date]:
 def month_key(value: date) -> str:
     return value.strftime("%Y-%m")
 
-
-def parse_month_key(key: str) -> tuple[int, int]:
-    year, month = key.split("-")
-    return int(year), int(month)
 
 
 def week_bounds(value: date, week_start: int = 0) -> tuple[date, date]:

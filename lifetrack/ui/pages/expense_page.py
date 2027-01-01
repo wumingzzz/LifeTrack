@@ -283,12 +283,6 @@ class ExpensePage(ScrollPage):
             self.quick_date.setDate(QDate(year, month, 1))
         self.refresh()
 
-    def _quick_date_value(self) -> date:
-        selected = self.quick_date.date().toPyDate()
-        if selected.year == self.year and selected.month == self.month:
-            return selected
-        return date(self.year, self.month, 1)
-
     # ------------------------------------------------------------ 操作
     def _quick_add(self) -> None:
         try:

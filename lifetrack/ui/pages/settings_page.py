@@ -532,8 +532,9 @@ class SettingsPage(ScrollPage):
     def _fill_categories(self, kind: str, box: QVBoxLayout) -> None:
         clear_layout(box)
         categories = self.services.categories.list(kind, include_inactive=True)
+        counts = self.services.categories.usage_counts(kind)
         for index, category in enumerate(categories):
-            used = self.services.categories.usage_count(category.id)
+            used = counts.get(category.id, 0)
             row = QWidget()
             layout = QHBoxLayout(row)
             layout.setContentsMargins(2, 7, 2, 7)

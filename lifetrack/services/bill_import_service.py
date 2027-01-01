@@ -96,9 +96,3 @@ class BillImportService:
                 outcome.total_fen += row.amount_fen
         return outcome
 
-    def category_id_for(self, name: str) -> int | None:
-        """按分类名找 expense 分类 id，找不到返回 None（未分类）。"""
-        category = self.expenses.db.query_one(
-            "SELECT id FROM categories WHERE name = ? AND kind = 'expense'", (name.strip(),)
-        )
-        return int(category["id"]) if category else None

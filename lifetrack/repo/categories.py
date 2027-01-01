@@ -70,6 +70,12 @@ class CategoryRepo:
     def set_active(self, category_id: int, active: bool) -> None:
         self.db.execute("UPDATE categories SET is_active = ? WHERE id = ?", (int(active), category_id))
 
+    def usage_counts(self, kind: str) -> dict[int, int]:
+        """一次聚合取该类全部分类的使用次数（设置页列表用，避免逐分类 COUNT）。"""
+        table = "time_entries" if kind == "time" else "expenses"
+        rows = self.db.query(f"SELECT category_id, COUNT(*) AS n FROM {table} GROUP BY category_id")
+        return {int(row["category_id"]): int(row["n"]) for row in rows if row["category_id"] is not None}
+
     def usage_count(self, category_id: int) -> int:
         time_used = int(
             self.db.scalar("SELECT COUNT(*) FROM time_entries WHERE category_id = ?", (category_id,), 0)

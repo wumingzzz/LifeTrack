@@ -24,8 +24,5 @@ class ReminderRepo:
             (schedule_id, occurrence_date, lead_minutes, now_iso()),
         )
 
-    def clear_schedule(self, schedule_id: int) -> None:
-        self.db.execute("DELETE FROM reminder_log WHERE schedule_id = ?", (schedule_id,))
-
     def clear_all(self) -> None:
         self.db.execute("DELETE FROM reminder_log")

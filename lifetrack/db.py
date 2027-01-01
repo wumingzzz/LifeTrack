@@ -441,10 +441,6 @@ class Database:
         self._db.commit()
         return int(cur.lastrowid or 0)
 
-    def execute_many(self, sql: str, rows: Iterable[Sequence[Any]]) -> None:
-        self._db.executemany(sql, rows)
-        self._db.commit()
-
     @contextmanager
     def transaction(self):
         try:

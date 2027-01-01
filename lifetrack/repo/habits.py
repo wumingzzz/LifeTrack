@@ -168,5 +168,3 @@ class HabitRepo:
         done = self.done_count(habit_id, effective_start, end)
         return min(100.0, done / total_days * 100)
 
-    def active_habits_count(self) -> int:
-        return int(self.db.scalar("SELECT COUNT(*) FROM habits WHERE is_active = 1", default=0))

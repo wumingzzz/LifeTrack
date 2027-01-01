@@ -39,7 +39,6 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from ... import config
 from ...models import MemoryMedia
 from ...utils import human_date, month_bounds
 from .. import theme

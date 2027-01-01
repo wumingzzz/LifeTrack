@@ -187,7 +187,3 @@ class BillImportDialog(QDialog):
         return items
 
 
-def describe_results(results: list[BillParseResult]) -> str:
-    """给 toast 用的简短摘要。"""
-    files = ", ".join(Path(r.file_name).name for r in results if r.file_name)
-    return tr("已解析 {0}", files)
