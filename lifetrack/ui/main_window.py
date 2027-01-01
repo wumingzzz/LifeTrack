@@ -191,21 +191,43 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ 页面工厂（延迟导入 + 延迟构造）
     PAGE_CLASSES = {
-        "dashboard": ("dashboard", "DashboardPage"),
-        "time": ("time_page", "TimePage"),
-        "expense": ("expense_page", "ExpensePage"),
-        "calendar": ("calendar_page", "CalendarPage"),
-        "diary": ("diary_page", "DiaryPage"),
-        "memory": ("memory_page", "MemoryPage"),
-        "habit": ("habit_page", "HabitPage"),
-        "stats": ("stats_page", "StatsPage"),
-        "settings": ("settings_page", "SettingsPage"),
+        "dashboard": "DashboardPage",
+        "time": "TimePage",
+        "expense": "ExpensePage",
+        "calendar": "CalendarPage",
+        "diary": "DiaryPage",
+        "memory": "MemoryPage",
+        "habit": "HabitPage",
+        "stats": "StatsPage",
+        "settings": "SettingsPage",
     }
 
     def _create_page(self, key: str):
-        module_name, class_name = self.PAGE_CLASSES[key]
-        module = __import__(f"{__package__}.pages.{module_name}", fromlist=[class_name])
-        return getattr(module, class_name)(self.services, self.context)
+        # 延迟导入：页面模块首次访问才加载。保留静态 import 语句，打包工具才能收录这些模块。
+        from .pages import (
+            calendar_page,
+            dashboard,
+            diary_page,
+            expense_page,
+            habit_page,
+            memory_page,
+            settings_page,
+            stats_page,
+            time_page,
+        )
+
+        modules = {
+            "dashboard": dashboard,
+            "time": time_page,
+            "expense": expense_page,
+            "calendar": calendar_page,
+            "diary": diary_page,
+            "memory": memory_page,
+            "habit": habit_page,
+            "stats": stats_page,
+            "settings": settings_page,
+        }
+        return getattr(modules[key], self.PAGE_CLASSES[key])(self.services, self.context)
 
     def _build_sidebar(self) -> QFrame:
         sidebar = QFrame()
